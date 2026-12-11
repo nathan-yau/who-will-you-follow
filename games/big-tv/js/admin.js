@@ -219,6 +219,7 @@
     renderReview(s);
     $('fx').querySelectorAll('[data-fx]').forEach(function (b) { var on = b.getAttribute('data-fx') === c.effect; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     $('revealBox').hidden = c.effect === 'off'; if (document.activeElement !== $('revIn')) $('revIn').value = c.revealSec;
+    $('txtDelayBox').hidden = c.effect === 'off'; if (document.activeElement !== $('txtDelayIn')) $('txtDelayIn').value = c.textDelaySec == null ? 3 : c.textDelaySec;
     $('bgPick').innerHTML = BT.BG_ORDER.map(function (k) { return '<button type="button" class="bt-bg' + (c.bg === k ? ' is-on' : '') + '" data-bg="' + k + '" aria-pressed="' + (c.bg === k) + '"><img src="' + BT.bgUrl(k) + '" alt="" loading="lazy" /><span>' + BT.esc(BT.BGS[k].name) + '</span></button>'; }).join('');
     $('usedHint').textContent = s.usedN + ' 題';
   }
@@ -328,6 +329,12 @@
   });
   $('rvGo').addEventListener('click', function () { setTab('play'); });
   $('fx').addEventListener('click', function (e) { var b = e.target.closest('[data-fx]'); if (b) cfg({ effect: b.getAttribute('data-fx') }, 'dealMsg'); });
+  $('txtDelayIn').addEventListener('change', function () {
+    var n = Math.round(Number(this.value));
+    if (!Number.isFinite(n) || this.value === '') { this.value = st.config.textDelaySec; return; }
+    n = Math.min(30, Math.max(0, n)); this.value = n;
+    cfg({ textDelaySec: n }, 'dealMsg');
+  });
   $('revIn').addEventListener('change', function () {
     var n = Math.round(Number(this.value));
     if (!Number.isFinite(n) || this.value === '') { this.value = st.config.revealSec; return; }

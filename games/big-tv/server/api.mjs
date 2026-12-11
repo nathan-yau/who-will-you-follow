@@ -109,7 +109,7 @@ async function getConfig(s) {
     perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 1), total: intIn(c.total, 0, 400, 0),
     catN: c.catN && typeof c.catN === 'object' && !Array.isArray(c.catN) ? Object.fromEntries(Object.entries(c.catN).filter(([k, v]) => typeof k === 'string' && Number.isInteger(v) && v >= 0).map(([k, v]) => [k, Math.min(40, v)])) : null,
     effect: EFFECTS.includes(c.effect) ? c.effect : 'pixel',
-    revealSec: intIn(c.revealSec, 1, 60, 10), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
+    revealSec: intIn(c.revealSec, 1, 60, 10), textDelaySec: intIn(c.textDelaySec, 0, 30, 3), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
 }
 const elapsed = (t, at = now()) => (t.accMs || 0) + (t.resumedAt ? Math.max(0, at - t.resumedAt) : 0);
@@ -321,7 +321,7 @@ function turnView(meta, cfg, host) {
     n: t.n, qi: t.log.length, team: t.team, mode: t.mode, reason: t.reason || null,
     word: showWord ? t.word : null, cat: showWord ? t.cat : null, empty: !t.key,
     img: showWord ? t.img || null : null, hide: !!t.hide, cover: showWord && (coverText || false),
-    effect: cfg.effect, revealMs, qMs, clear,
+    effect: cfg.effect, revealMs, qMs, clear, textDelayMs: cfg.textDelaySec * 1000,
     countMs: meta.phase === 'count' ? Math.max(0, t.goAt - at) : null,
   };
   // scores, counters and the clock are for the host only: the TV never gets them
@@ -412,6 +412,7 @@ async function setConfig(req, s) {
     if (b.skipBack !== undefined) c.skipBack = !!b.skipBack;
     if (b.bg !== undefined) { if (!BGS.includes(b.bg)) fail(400, 'bad_bg', '未知背景'); c.bg = b.bg; }
     if (b.effect !== undefined) { if (!EFFECTS.includes(b.effect)) fail(400, 'bad_effect', '未知效果'); c.effect = b.effect; }
+    if (b.textDelaySec !== undefined) { const n = Math.round(Number(b.textDelaySec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '秒數唔啱'); c.textDelaySec = Math.min(30, Math.max(0, n)); }
     if (b.revealSec !== undefined) { const n = Math.round(Number(b.revealSec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.revealSec = Math.min(60, Math.max(1, n)); }
     return c;
   }, true);

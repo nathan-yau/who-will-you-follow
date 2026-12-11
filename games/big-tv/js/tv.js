@@ -163,15 +163,30 @@
     }
     return { block: blk, blur: fl };
   }
+  /* text timing (Nathan: 「文字應該要遲過圖片變得清楚」, 「文字遲個圖片開始變清」): with a picture, the text stays covered until
+     textDelaySec seconds AFTER the picture starts clearing, then clears gradually over the same duration as the picture (revealSec),
+     so the two overlap, offset by the delay. Text-only questions and the 唔遮 effect keep the old timing. */
+  function qClock() { var s = last, t = s.turn; return t.qMs + (s.phase === 'play' ? Date.now() - got : 0); }
+  function textProgress(p, t) {
+    if (!t.img || t.effect === 'off' || !t.revealMs) return p;
+    var delay = t.textDelayMs == null ? 3000 : t.textDelayMs, q = qClock();
+    var tp = Math.min(1, Math.max(0, (q - delay) / t.revealMs));
+    if (t.clear && tp < 1) {   // 即刻顯示清楚: the text follows the picture's quick clear, keeping the same offset idea (starts right away, same speed-up)
+      if (!txtAnim) txtAnim = { t0: Date.now(), from: tp };
+      tp = txtAnim.from + (1 - txtAnim.from) * Math.min(1, (Date.now() - txtAnim.t0) / 450);
+    }
+    return tp;
+  }
+  var txtAnim = null;
   function frame() {
     rafId = 0;
     var t = last && last.turn;
     if (!t || $('play').hidden || t.empty) return;
-    var p = progress(), eff = t.effect;
+    var p = progress(), eff = t.effect, pt = textProgress(p, t);
     var imgOn = !!t.img, txtOn = !!t.cover;
-    var a = paintLayer(cvImg, baseImg, layer.img, p, eff, imgOn), b = paintLayer(cvTxt, baseTxt, layer.txt, p, eff, txtOn);
-    pic.p = p; pic.block = Math.max(a.block, b.block); pic.blur = a.blur || b.blur;
-    pic.imgCover = imgOn && eff !== 'off' && p < 0.999; pic.txtCover = txtOn && eff !== 'off' && p < 0.999; pic.cover = pic.imgCover || pic.txtCover;
+    var a = paintLayer(cvImg, baseImg, layer.img, p, eff, imgOn), b = paintLayer(cvTxt, baseTxt, layer.txt, pt, eff, txtOn);
+    pic.p = p; pic.tp = pt; pic.block = Math.max(a.block, b.block); pic.blur = a.blur || b.blur;
+    pic.imgCover = imgOn && eff !== 'off' && p < 0.999; pic.txtCover = txtOn && eff !== 'off' && pt < 0.999; pic.cover = pic.imgCover || pic.txtCover;
     if (pic.cover || (imgOn && !imgReady)) rafId = requestAnimationFrame(frame);
   }
   function kick() { if (!rafId) rafId = requestAnimationFrame(frame); }
@@ -184,7 +199,7 @@
     $('cat').textContent = t.cat ? '類別：' + t.cat : '';
     $('word').textContent = t.empty ? '' : t.word || '';
     if (!fresh) { kick(); return; }
-    qKey = key; clearAnim = null; layer = { img: {}, txt: {} };
+    qKey = key; clearAnim = null; txtAnim = null; layer = { img: {}, txt: {} };
     if (t.img && imgId !== t.img) { imgId = t.img; imgReady = false; img.src = BT.imgUrl(t.img); }
     else if (!t.img) { imgId = ''; imgReady = false; }
     paintBase();
@@ -308,7 +323,7 @@
     get word() { return $('word').textContent; },
     get cat() { return $('cat').textContent; },
     /* the cover: p = how clear (0..1), block = pixel size (馬賽克), blur = css filter (模糊), cover flags per layer */
-    get reveal() { var t = last && last.turn; return t ? { effect: t.effect, p: pic.p, block: pic.block, blur: pic.blur, cover: pic.cover, imgCover: pic.imgCover, txtCover: pic.txtCover, hasImg: !!t.img, hasText: !!t.word, clear: !!t.clear, loaded: imgReady, natural: img.naturalWidth, imgBox: pic.imgBox, txtBox: pic.txtBox, lines: pic.lines, font: pic.font } : null; },
+    get reveal() { var t = last && last.turn; return t ? { effect: t.effect, p: pic.p, tp: pic.tp, block: pic.block, blur: pic.blur, cover: pic.cover, imgCover: pic.imgCover, txtCover: pic.txtCover, hasImg: !!t.img, hasText: !!t.word, clear: !!t.clear, loaded: imgReady, natural: img.naturalWidth, imgBox: pic.imgBox, txtBox: pic.txtBox, lines: pic.lines, font: pic.font } : null; },
     get content() { var r = $('content').getBoundingClientRect(); return { w: r.width, h: r.height, x: r.left, y: r.top }; },
     get bg() { return bgKey; },
     get cardBox() { var e = $('card'); if (e.hidden) return null; var r = e.getBoundingClientRect(), st = stage.getBoundingClientRect(), k = st.width / 1024; return { x: (r.left - st.left) / k, y: (r.top - st.top) / k, w: r.width / k, h: r.height / k }; },

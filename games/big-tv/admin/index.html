@@ -207,6 +207,11 @@
             <input class="input bt-in bt-num" id="revIn" type="number" inputmode="numeric" min="1" max="60" step="1" value="7" />
             <span class="bt-set__u">秒（1–60）</span>
           </div>
+          <div class="bt-step" id="txtDelayBox">
+            <label class="bt-set__l" for="txtDelayIn">圖片開始變清之後，文字遲幾多秒先開始變清</label>
+            <input class="input bt-in bt-num" id="txtDelayIn" type="number" inputmode="numeric" min="0" max="30" step="1" value="3" />
+            <span class="bt-set__u">秒（0–30）</span>
+          </div>
         </div>
         </section>
 
@@ -312,6 +317,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=16"></script>
-  <script src="../js/admin.js?v=20"></script>
+  <script src="../js/admin.js?v=21"></script>
 </body>
 </html>
