@@ -166,6 +166,20 @@
   /* text timing (Nathan: 「文字應該要遲過圖片變得清楚」, 「文字遲個圖片開始變清」): with a picture, the text stays covered until
      textDelaySec seconds AFTER the picture starts clearing, then clears gradually over the same duration as the picture (revealSec),
      so the two overlap, offset by the delay. Text-only questions and the 唔遮 effect keep the old timing. */
+  /* IMAGE reveal easing (Nathan: 「first 50% faster but last 50% slower」, e.g. 12 s: 50% clear at 5 s): a smooth ease-out
+     p = 1 - (1 - t)^k with k = ln(0.5) / ln(1 - 5/12) ≈ 1.286, so p(5/12) = 0.5 and p(1) = 1, no kink. Picture only; the text keeps its linear timing. */
+  /* k solved so that p(midSec / revealSec) = midPct / 100. midSec is clamped to 0.5 .. revealSec - 0.5 (so a stored
+     prod revealSec that is not 12 still gives a sensible point), midPct to 5 .. 95. k = 1 is linear; k < 1 is ease-in. */
+  function imgEaseK(t) {
+    if (t.revealCurve === 'linear') return 1;
+    var R = (t.revealMs || 0) / 1000; if (!(R > 0)) return 1;
+    var ms = t.revealMidSec == null ? 5 : t.revealMidSec, pct = t.revealMidPct == null ? 50 : t.revealMidPct;
+    ms = Math.min(Math.max(ms, 0.5), Math.max(0.5, R - 0.5)); pct = Math.min(95, Math.max(5, pct));
+    var tm = ms / R; if (!(tm > 0 && tm < 1)) return 1;
+    var k = Math.log(1 - pct / 100) / Math.log(1 - tm);
+    return Math.min(20, Math.max(0.05, k));
+  }
+  function imgEase(t, k) { return t >= 1 ? 1 : t <= 0 ? 0 : 1 - Math.pow(1 - t, k == null ? 1 : k); }
   function qClock() { var s = last, t = s.turn; return t.qMs + (s.phase === 'play' ? Date.now() - got : 0); }
   function textProgress(p, t) {
     if (!t.img || t.effect === 'off' || !t.revealMs) return p;
@@ -184,8 +198,8 @@
     if (!t || $('play').hidden || t.empty) return;
     var p = progress(), eff = t.effect, pt = textProgress(p, t);
     var imgOn = !!t.img, txtOn = !!t.cover;
-    var a = paintLayer(cvImg, baseImg, layer.img, p, eff, imgOn), b = paintLayer(cvTxt, baseTxt, layer.txt, pt, eff, txtOn);
-    pic.p = p; pic.tp = pt; pic.block = Math.max(a.block, b.block); pic.blur = a.blur || b.blur;
+    var a = paintLayer(cvImg, baseImg, layer.img, imgEase(p, imgEaseK(t)), eff, imgOn), b = paintLayer(cvTxt, baseTxt, layer.txt, pt, eff, txtOn);
+    pic.p = imgEase(p, imgEaseK(t)); pic.k = imgEaseK(t); pic.tp = pt; pic.block = Math.max(a.block, b.block); pic.blur = a.blur || b.blur;
     pic.imgCover = imgOn && eff !== 'off' && p < 0.999; pic.txtCover = txtOn && eff !== 'off' && pt < 0.999; pic.cover = pic.imgCover || pic.txtCover;
     if (pic.cover || (imgOn && !imgReady)) rafId = requestAnimationFrame(frame);
   }
@@ -323,7 +337,7 @@
     get word() { return $('word').textContent; },
     get cat() { return $('cat').textContent; },
     /* the cover: p = how clear (0..1), block = pixel size (馬賽克), blur = css filter (模糊), cover flags per layer */
-    get reveal() { var t = last && last.turn; return t ? { effect: t.effect, p: pic.p, tp: pic.tp, block: pic.block, blur: pic.blur, cover: pic.cover, imgCover: pic.imgCover, txtCover: pic.txtCover, hasImg: !!t.img, hasText: !!t.word, clear: !!t.clear, loaded: imgReady, natural: img.naturalWidth, imgBox: pic.imgBox, txtBox: pic.txtBox, lines: pic.lines, font: pic.font } : null; },
+    get reveal() { var t = last && last.turn; return t ? { effect: t.effect, p: pic.p, tp: pic.tp, k: pic.k, block: pic.block, blur: pic.blur, cover: pic.cover, imgCover: pic.imgCover, txtCover: pic.txtCover, hasImg: !!t.img, hasText: !!t.word, clear: !!t.clear, loaded: imgReady, natural: img.naturalWidth, imgBox: pic.imgBox, txtBox: pic.txtBox, lines: pic.lines, font: pic.font } : null; },
     get content() { var r = $('content').getBoundingClientRect(); return { w: r.width, h: r.height, x: r.left, y: r.top }; },
     get bg() { return bgKey; },
     get cardBox() { var e = $('card'); if (e.hidden) return null; var r = e.getBoundingClientRect(), st = stage.getBoundingClientRect(), k = st.width / 1024; return { x: (r.left - st.left) / k, y: (r.top - st.top) / k, w: r.width / k, h: r.height / k }; },

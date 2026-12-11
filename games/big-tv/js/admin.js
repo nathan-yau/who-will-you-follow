@@ -220,6 +220,7 @@
     $('fx').querySelectorAll('[data-fx]').forEach(function (b) { var on = b.getAttribute('data-fx') === c.effect; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     $('revealBox').hidden = c.effect === 'off'; if (document.activeElement !== $('revIn')) $('revIn').value = c.revealSec;
     $('txtDelayBox').hidden = c.effect === 'off'; if (document.activeElement !== $('txtDelayIn')) $('txtDelayIn').value = c.textDelaySec == null ? 3 : c.textDelaySec;
+    $('easeBox').hidden = c.effect === 'off'; $('curveSeg').hidden = c.effect === 'off'; var lin = c.revealCurve === 'linear'; $('easeBox').classList.toggle('is-off', lin); ['midSecIn', 'midPctIn'].forEach(function (id) { $(id).disabled = lin; }); Array.prototype.forEach.call($('curveSeg').children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-curve') === 'linear') === lin)); }); if (document.activeElement !== $('midSecIn')) $('midSecIn').value = c.revealMidSec == null ? 5 : c.revealMidSec; if (document.activeElement !== $('midPctIn')) $('midPctIn').value = c.revealMidPct == null ? 50 : c.revealMidPct;
     $('bgPick').innerHTML = BT.BG_ORDER.map(function (k) { return '<button type="button" class="bt-bg' + (c.bg === k ? ' is-on' : '') + '" data-bg="' + k + '" aria-pressed="' + (c.bg === k) + '"><img src="' + BT.bgUrl(k) + '" alt="" loading="lazy" /><span>' + BT.esc(BT.BGS[k].name) + '</span></button>'; }).join('');
     $('usedHint').textContent = s.usedN + ' 題';
   }
@@ -329,6 +330,19 @@
   });
   $('rvGo').addEventListener('click', function () { setTab('play'); });
   $('fx').addEventListener('click', function (e) { var b = e.target.closest('[data-fx]'); if (b) cfg({ effect: b.getAttribute('data-fx') }, 'dealMsg'); });
+  $('curveSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-curve]'); if (b) cfg({ revealCurve: b.getAttribute('data-curve') }, 'dealMsg'); });
+  $('midSecIn').addEventListener('change', function () {
+    var n = Number(this.value);
+    if (!Number.isFinite(n) || this.value === '') { this.value = st.config.revealMidSec; return; }
+    n = Math.min(59.5, Math.max(0.5, Math.round(n * 10) / 10)); this.value = n;
+    cfg({ revealMidSec: n }, 'dealMsg');
+  });
+  $('midPctIn').addEventListener('change', function () {
+    var n = Math.round(Number(this.value));
+    if (!Number.isFinite(n) || this.value === '') { this.value = st.config.revealMidPct; return; }
+    n = Math.min(95, Math.max(5, n)); this.value = n;
+    cfg({ revealMidPct: n }, 'dealMsg');
+  });
   $('txtDelayIn').addEventListener('change', function () {
     var n = Math.round(Number(this.value));
     if (!Number.isFinite(n) || this.value === '') { this.value = st.config.textDelaySec; return; }
