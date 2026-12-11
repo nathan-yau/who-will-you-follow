@@ -1,0 +1,22 @@
+/* 在座各位都係_ _ — admin extras (base: platform/css/admin.css). */
+.top__back { font-size: 12px; font-weight: 700; color: var(--green-d); text-decoration: none; padding: 4px 8px; border-radius: 999px; border: 1.5px solid #c9d7bd; background: #fff; white-space: nowrap; }
+.top h1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uc-status { margin: 0 0 8px; font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+.uc-status small { font-weight: 500; color: var(--ink2); }
+.uc-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+.uc-ghost { background: #fff; border-color: #c9d7bd; color: var(--green-d); }
+.uc-danger { border-color: #ecc0b1; color: var(--coral-d); }
+.btn.is-confirm, .chip.is-confirm { background: var(--coral); border-color: var(--coral); color: #fff; }
+.uc-cyc { min-height: 34px; }
+.uc-page { font-family: "Fredoka", sans-serif; font-weight: 700; color: var(--ink2); min-width: 44px; text-align: center; }
+.uc-words { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: end; }
+.uc-words label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 700; color: var(--ink2); }
+.uc-words .input { width: 100%; }
+.uc-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+.uc-tiles .tile { padding-right: 24px; }
+.uc-tiles .tile > div { min-width: 0; display: flex; flex-direction: column; }
+.uc-tiles .tile small { font-size: 11px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uc-tiles .tile small b { color: var(--coral-d); }
+.uc-tiles .tile small b.civ { color: var(--green-d); }
+.uc-tiles .tile.is-out { opacity: .5; }
+.uc-tiles .tile .n { position: absolute; left: -4px; bottom: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: #f3c14b; color: #3b2a1b; font: 700 10px/16px "Fredoka", sans-serif; text-align: center; padding: 0 3px; }

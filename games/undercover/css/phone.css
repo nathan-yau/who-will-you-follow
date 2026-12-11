@@ -1,0 +1,47 @@
+/* 在座各位都係_ _ — phone (one screen, no scrolling; colours from the theme). */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--gn-bg, #1b1638); }
+body { font-family: var(--gn-font); color: var(--gn-ink); -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; }
+.ph { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom)); background: var(--gn-page-bg, var(--gn-bg)); overflow: hidden; position: relative; }
+.ph-top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 44px; }
+.ph-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 2px; white-space: nowrap; text-shadow: 0 0 10px rgba(255, 95, 162, 0.7); }
+.ch--blank { color: var(--gn-hot); }
+.ph-me { margin: 0; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 10px 2px 2px; border-radius: 999px; background: var(--gn-card2); font-size: 14px; font-weight: 700; }
+.ph-me img { width: 32px; height: 32px; object-fit: contain; }
+.ph-me span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
+.ph-sec { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 6px; }
+.ph-hero { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.ph-hero img { max-width: 70%; max-height: 100%; object-fit: contain; }
+.ph-big { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: 2px; text-align: center; }
+.ph-hint { margin: 0; font-size: 14px; color: var(--gn-ink2); text-align: center; }
+.dots i { animation: gnpulse 1.2s infinite; font-style: normal; }
+.dots i:nth-child(2) { animation-delay: 0.2s; } .dots i:nth-child(3) { animation-delay: 0.4s; }
+.ph-pad { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.ph-pad__b { height: 72px; font-size: 21px; }
+.ph-pad__b.is-hit { animation: gnpop 0.3s; }
+.ph-pad__b.is-wait { animation: phshake 0.3s; }
+.ph-pad__b.is-cooling { opacity: 0.6; }
+@keyframes phshake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.ph-round { margin: 0; flex: none; font-size: 16px; font-weight: 700; letter-spacing: 2px; color: var(--gn-cyan, var(--gn-ink)); }
+.ph-word { flex: none; width: 100%; height: 150px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ph-word__f, .ph-word__b { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: var(--gn-radius); box-shadow: var(--gn-shadow); }
+.ph-word__f { background: var(--gn-accent); color: var(--gn-accent-ink); }
+.ph-word__f b { font-size: 24px; letter-spacing: 3px; }
+.ph-word__b { background: var(--gn-card); }
+.ph-word__b b { font-size: 40px; letter-spacing: 6px; color: var(--gn-hot); }
+.ph-word small { font-size: 13px; opacity: 0.85; }
+.ph-panel { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; overflow: hidden; }
+.ph-panel .gn-pick { width: 100%; max-height: 100%; overflow: hidden; grid-template-columns: repeat(auto-fill, minmax(var(--pw, 76px), 1fr)); }
+.ph-panel .ph-votebox { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ph-panel .ph-votebox > div { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.ph-time { font: 700 28px var(--gn-font-latin); color: var(--gn-hot); }
+.ph-out { padding: 8px 16px; border-radius: 14px; background: var(--gn-card2); color: var(--gn-bad); font-weight: 700; letter-spacing: 2px; }
+.ph-resimg { width: 120px; height: 120px; object-fit: contain; }
+.ph-over { justify-content: center; text-align: center; }
+.ph-over__t { margin: 0; font-size: 40px; letter-spacing: 6px; color: var(--gn-hot); }
+.ph-over__me { margin: 0; font-size: 20px; font-weight: 700; }
+.ph-over__w { margin: 0; font-size: 17px; line-height: 1.7; color: var(--gn-ink2); }
+.ph-over__w b { color: var(--gn-ink); }
+.ph-toast { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 8px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 14px; white-space: nowrap; z-index: 10; }

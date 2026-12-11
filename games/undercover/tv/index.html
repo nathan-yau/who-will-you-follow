@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="neon">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>TV · 在座各位都係_ _</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../../shared/themes/neon/v1/theme.css?v=1" id="gn-theme" />
+  <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/bubble.css?v=1" />
+  <link rel="stylesheet" href="../../../shared/components/waiting/waiting.css?v=1" />
+  <link rel="stylesheet" href="../css/tv.css?v=1" />
+</head>
+<body>
+  <main class="tv" id="tv">
+    <div class="tv-stage" id="stage">
+      <!-- 等候畫面 (shared bubble-battle@v1) is inserted here by GNWaiting -->
+      <section class="gn-howto" id="howto" hidden aria-live="polite"></section>
+
+      <section class="uc-game" id="game" hidden>
+        <header class="uc-head">
+          <span class="uc-round" id="round">第 1 輪</span>
+          <span class="uc-step" id="step">輪流描述</span>
+          <span class="uc-alive">仲喺場 <b id="aliveN">0</b> 人</span>
+          <div class="gn-vote" id="vote" hidden aria-live="polite"></div>
+        </header>
+        <p class="uc-hint" id="hint"></p>
+        <div class="uc-grid" id="grid"></div>
+      </section>
+
+      <!-- 投票結果: elimination reveal (role is public once out) / tie -->
+      <section class="uc-result" id="result" hidden aria-live="polite">
+        <div class="uc-result__card" id="resultCard"></div>
+        <ul class="uc-tally" id="tally"></ul>
+      </section>
+
+      <!-- 遊戲結束: winner + both words + who the undercovers were -->
+      <section class="uc-over" id="over" hidden aria-live="polite">
+        <h2 class="uc-over__t" id="overTitle"></h2>
+        <p class="uc-over__words" id="overWords"></p>
+        <p class="uc-over__lbl">臥底係……</p>
+        <div class="uc-over__uc" id="overUc"></div>
+      </section>
+      <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
+    </div>
+  </main>
+  <script src="../../../platform/js/api.js?v=13" data-api="undercover"></script>
+  <script src="../../../platform/js/night.js?v=2" data-game="undercover" data-role="tv"></script>
+  <script src="../../../shared/components/countdown.js?v=1"></script>
+  <script src="../../../shared/components/vote.js?v=1"></script>
+  <script src="../../../shared/components/reveal.js?v=1"></script>
+  <script src="../../../shared/components/confetti.js?v=1"></script>
+  <script src="../../../shared/components/howto.js?v=1"></script>
+  <script src="../../../shared/components/bubble-battle/engine.js?v=1"></script>
+  <script src="../../../shared/components/waiting/waiting.js?v=1"></script>
+  <script src="../js/common.js?v=1"></script>
+  <script src="../js/tv.js?v=1"></script>
+</body>
+</html>

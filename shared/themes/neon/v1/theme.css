@@ -1,0 +1,51 @@
+/* Theme neon@v1 「夜光派對」 (frozen — make v2 for changes). Variables for the shared pages + a skin for the
+   shared character picker (platform/css/picker.css, drawn in meadow by default) and the hub. */
+:root {
+  --gn-bg: #1b1638; --gn-bg2: #2b1f5c; --gn-ink: #fff6e9; --gn-ink2: #d9cff5; --gn-muted: #9c90c8;
+  --gn-card: #251d4d; --gn-card2: #31266a; --gn-line: #463a86; --gn-edge: #ff5fa2;
+  --gn-accent: #ff5fa2; --gn-accent-d: #e04387; --gn-accent-ink: #fff; --gn-soft: #3a2e78;
+  --gn-hot: #ffd23f; --gn-gold: #ffd23f; --gn-good: #4de1a8; --gn-bad: #ff6b6b; --gn-cyan: #4de1ff;
+  --gn-font: "Chiron GoRound TC", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --gn-font-latin: "Fredoka", system-ui, sans-serif;
+  --gn-radius: 22px; --gn-btn-radius: 16px;
+  --gn-shadow: 0 0 0 2px rgba(255, 95, 162, 0.35), 0 10px 30px rgba(0, 0, 0, 0.35);
+  --gn-tv-bg: radial-gradient(circle at 20% 15%, rgba(255, 95, 162, 0.28), transparent 42%), radial-gradient(circle at 85% 80%, rgba(77, 225, 255, 0.22), transparent 45%), linear-gradient(160deg, #1b1638, #2b1f5c 60%, #1d1a44);
+  --gn-page-bg: radial-gradient(circle at 15% 10%, rgba(255, 95, 162, 0.30), transparent 45%), radial-gradient(circle at 90% 85%, rgba(77, 225, 255, 0.22), transparent 45%), linear-gradient(165deg, #1b1638, #2b1f5c 65%, #1d1a44);
+  --sky-top: #1b1638;
+}
+
+/* ---------- skin: shared character picker + hub (html[data-theme="neon"]) ---------- */
+html[data-theme="neon"], html[data-theme="neon"] body { background: #1b1638; }
+html[data-theme="neon"] .cs-app, html[data-theme="neon"] .app { background: var(--gn-page-bg); color: var(--gn-ink); }
+html[data-theme="neon"] .cs-bg, html[data-theme="neon"] .scene, html[data-theme="neon"] .ground,
+html[data-theme="neon"] .tuft, html[data-theme="neon"] .ready__sign, html[data-theme="neon"] .sprout, html[data-theme="neon"] .deco { display: none; }
+html[data-theme="neon"] .title { color: #fff6e9; text-shadow: 0 0 calc(10 * var(--u)) rgba(255, 95, 162, 0.9), 0 0 calc(26 * var(--u)) rgba(255, 95, 162, 0.55); }
+html[data-theme="neon"] .title--zh { font-family: var(--gn-font); font-weight: 700; letter-spacing: calc(6 * var(--u)); --t1x: 0; --t2x: 0; --t1s: 70; --t2s: 70; --t1y: 112; --t2y: 192; }
+html[data-theme="neon"] .title--zh .ch--blank { color: #ffd23f; text-shadow: 0 0 calc(12 * var(--u)) rgba(255, 210, 63, 0.95); }
+html[data-theme="neon"] .subtitle { color: #4de1ff; text-shadow: 0 0 calc(10 * var(--u)) rgba(77, 225, 255, 0.8); --sx: 0; }
+html[data-theme="neon"] .card { background: rgba(37, 29, 77, 0.92); box-shadow: var(--gn-shadow); }
+html[data-theme="neon"] .cs-head { color: #fff6e9; }
+html[data-theme="neon"] .cs-head svg g { fill: #ff5fa2; }
+html[data-theme="neon"] .cs-sub, html[data-theme="neon"] .tagline { color: #d9cff5; }
+html[data-theme="neon"] .hero { background: radial-gradient(circle, #3a2e78 55%, #2b1f5c); box-shadow: 0 0 0 calc(3 * var(--U)) rgba(77, 225, 255, 0.55), 0 0 calc(30 * var(--U)) rgba(77, 225, 255, 0.35); }
+html[data-theme="neon"] .name { color: #fff6e9; }
+html[data-theme="neon"] .name svg path:first-child { fill: #ffd23f; }
+html[data-theme="neon"] .arrow--prev { background: #3a2e78; color: #4de1ff; }
+html[data-theme="neon"] .arrow--next { background: #ff5fa2; color: #fff; }
+html[data-theme="neon"] .thumb { background: #31266a; }
+html[data-theme="neon"] .thumb[aria-pressed="true"] { background: #463a86; box-shadow: inset 0 0 0 calc(2.4 * var(--U)) #4de1ff, 0 0 calc(10 * var(--U)) rgba(77, 225, 255, 0.5); }
+html[data-theme="neon"] .thumb.taken { background: #241c48; }
+html[data-theme="neon"] .thumb.host { background: #3d2f2a; box-shadow: inset 0 0 0 calc(2 * var(--U)) #ffd23f; }
+html[data-theme="neon"] .dot::before { background: #463a86; }
+html[data-theme="neon"] .dot[aria-current="true"]::before { background: #ff5fa2; }
+html[data-theme="neon"] .ready { background: #31266a; }
+html[data-theme="neon"] .ready__title { color: #ffd23f; }
+html[data-theme="neon"] .ready__text { color: #d9cff5; }
+html[data-theme="neon"] .ready__spark path { fill: #ffd23f; }
+html[data-theme="neon"] .cs-join, html[data-theme="neon"] .btn--primary { background: #ff5fa2; box-shadow: 0 0 calc(18 * var(--U, 1px)) rgba(255, 95, 162, 0.6); color: #fff; }
+html[data-theme="neon"] .cs-join:hover, html[data-theme="neon"] .btn--primary:hover { background: #ff74b0; }
+html[data-theme="neon"] .cs-join:active, html[data-theme="neon"] .btn--primary:active { background: #e04387; }
+html[data-theme="neon"] .toast { background: rgba(255, 95, 162, 0.95); color: #fff; }
+html[data-theme="neon"] .egg__card, html[data-theme="neon"] .entering__card { background: #251d4d; color: #fff6e9; border-color: #ff5fa2; }
+html[data-theme="neon"] .egg__text { color: #fff6e9; }
+html[data-theme="neon"] .entering { background: rgba(27, 22, 56, 0.72); }

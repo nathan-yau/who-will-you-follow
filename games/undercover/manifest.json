@@ -1,0 +1,13 @@
+{
+  "id": "undercover",
+  "name": "在座各位都係_ _",
+  "shortName": "在座各位都係_ _",
+  "description": "誰是臥底：每人得到一個詞語，臥底的詞語同大家有少少唔同。輪流描述、投票，搵出臥底！",
+  "players": { "min": 4, "max": 19, "best": "6–12" },
+  "durationMin": 15,
+  "theme": "neon@v1",
+  "waitingScreen": "bubble-battle@v1",
+  "api": "undercover",
+  "entry": { "tv": "tv/", "phone": "phone/", "admin": "admin/" },
+  "title": "title.html"
+}

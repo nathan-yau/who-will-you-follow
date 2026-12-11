@@ -2,9 +2,7 @@
   "_doc": "Game library: every game lives in games/<id>/ with a manifest.json. Order here = order in the hub and the admin game switcher. default = the game a fresh game night starts on.",
   "default": "who-will-you-follow",
   "games": [
-    {
-      "id": "who-will-you-follow",
-      "api": "wwyf"
-    }
+    { "id": "who-will-you-follow", "api": "wwyf" },
+    { "id": "undercover", "api": "undercover" }
   ]
 }
