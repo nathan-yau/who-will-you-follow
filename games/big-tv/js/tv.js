@@ -323,6 +323,7 @@
     tickSync(s);
     firstApply = false;
     if (cover) v = 'cover';
+    $('idle').hidden = !(v === 'cover' || v === 'lobby');
     if (v !== view) { view = v; document.body.setAttribute('data-view', v); }
     tick();
   }
