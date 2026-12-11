@@ -266,7 +266,7 @@
     $('rvTeams').hidden = false;
     if (rvSlot >= 0 && (!d.lists[rvRound] || !d.editable[rvRound][rvTeam] || rvSlot >= d.lists[rvRound][rvTeam].length)) rvSlot = -1;
     $('rvMain').hidden = rvSlot >= 0; $('rvPick').hidden = rvSlot < 0;
-    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，（撳「換題」揀同類別嘅另一題；🔀 隨機換一條）';
+    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，（「換題」隨機同其他隊互換一條同類別嘅題；🔀 換一條未派過嘅）';
     $('rvList').innerHTML = d.lists.map(function (rl, r) {
       var list = rl[rvTeam] || [], ok = d.editable[r][rvTeam];
       return '<h3 class="bt-rv__h">第' + BT.zhNum(r + 1) + '回合 <small>' + list.length + ' 題' + (ok ? '' : ' · 已經開始 / 玩完，唔可以換') + '</small></h3>' + list.map(function (id, k) {
@@ -292,7 +292,16 @@
   $('rvTeams').addEventListener('click', function (e) { var b = e.target.closest('[data-rv]'); if (!b) return; rvTeam = +b.getAttribute('data-rv'); rvSlot = -1; $('rvSearch').value = ''; msg('rvMsg', ''); renderReview(st); });
   $('rvList').addEventListener('click', function (e) {
     var b = e.target.closest('[data-rvswap]'), r = e.target.closest('[data-rvroll]');
-    if (b) { var q0 = rk(b.getAttribute('data-rvswap')); rvRound = q0.r; rvSlot = q0.k; $('rvSearch').value = ''; msg('rvMsg', ''); renderReview(st); window.scrollTo(0, $('secReview').offsetTop - 60); }
+    if (b) {
+      var q0 = rk(b.getAttribute('data-rvswap')), k0 = q0.k, me = rvTeam;
+      var oldId = st.deal.lists[q0.r][me][k0], oldT = qLabel(qById(oldId));
+      b.disabled = true;
+      WWYF.admin('POST', 'deal-exchange', { round: q0.r, team: me, index: k0 }).then(function (res) {
+        render(res.state);
+        var nw = qLabel(qById(res.to));
+        msg('rvMsg', res.mode === 'exchange' ? '已經同' + res.state.teams[res.otherTeam] + '互換：「' + oldT + '」換咗做「' + nw + '」（' + res.state.teams[res.otherTeam] + '就攞返「' + oldT + '」）' : '其他隊冇同類題目可以換，改為換一條未派過嘅「' + nw + '」');
+      }).catch(function (er) { b.disabled = false; fail(er, 'rvMsg'); });
+    }
     else if (r) {
       var q1 = rk(r.getAttribute('data-rvroll')), k = q1.k, old = qLabel(qById(st.deal.lists[q1.r][rvTeam][k]));
       WWYF.admin('POST', 'deal-reroll', { round: q1.r, team: rvTeam, index: k }).then(function (res) { render(res.state); var nw = qById(res.to); msg('rvMsg', '已將「' + old + '」洗成「' + qLabel(nw) + '」'); }).catch(function (er) { fail(er, 'rvMsg'); });

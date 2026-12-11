@@ -648,6 +648,52 @@ async function dealSwap(req, s, reroll) {
   if (err) fail(...err);
   return { ok: true, ...res };
 }
+/** 換題 (Nathan: 「換題應該求其random去同一個category question from other team, like swap」):
+ *  exchange this slot with a RANDOM not-yet-shown question of the SAME category that sits in ANOTHER team's queue
+ *  (any round of that team). Both teams keep their per-category counts and nothing new is drawn from the bank.
+ *  Only queues are eligible: a question on screen or already played is out of its queue (a skipped one put back at the end
+ *  of the queue was shown, so it is excluded through `used`). The source slot itself must not be a shown question either.
+ *  If no other team has one, fall back to the old behaviour (an unused question from the pool); if there is none, refuse. */
+async function dealExchange(req, s) {
+  const b = await body(req), db = await getDb(s), co = catMapOf(db);
+  const ri = Math.round(Number(b.round === undefined ? 0 : b.round)), team = Math.round(Number(b.team)), index = Math.round(Number(b.index));
+  let err = null, res = null;
+  await update(s, 'meta', (m) => {
+    settleMeta(m);
+    const d = m.deal;
+    if (!d || !d.rounds) { err = [409, 'no_deal', '未派題，請先撳「派題（準備）」']; return undefined; }
+    const list = d.rounds[ri] && d.rounds[ri][team];
+    if (!list) { err = [400, 'bad_slot', '回合、隊伍或者題號唔啱']; return undefined; }
+    const live = m.turn && (m.phase === 'count' || m.phase === 'play' || m.phase === 'paused') ? m.turn : null;
+    if (m.phase === 'over' || (live && live.team === team && live.ri === ri) || m.history.some((h) => h.team === team && h.round === ri + 1)) { err = [409, 'team_started', '呢隊呢個回合已經開始（或者玩完），唔可以再換題']; return undefined; }
+    if (!(index >= 0 && index < list.length)) { err = [400, 'bad_slot', '回合、隊伍或者題號唔啱']; return undefined; }
+    const curId = list[index], cur = db.qs.find((q) => q.id === curId);
+    if (!cur) { err = [409, 'gone', '呢條題目已經被刪除，請重新派題']; return undefined; }
+    if (m.used.includes(curId)) { err = [409, 'shown', '呢條題目已經顯示過（跳過咗再排返），唔可以換']; return undefined; }
+    const used = new Set(m.used), cands = [];
+    d.rounds.forEach((r, rj) => r.forEach((l, t) => {
+      if (t === team) return;
+      if (m.history.some((h) => h.team === t && h.round === rj + 1)) return;   // that team already played this round
+      l.forEach((id, k) => { if (co[id] === cur.cat && !used.has(id)) cands.push([rj, t, k]); });
+    }));
+    if (cands.length) {
+      const [rj, t, k] = cands[Math.floor(Math.random() * cands.length)];
+      const other = d.rounds[rj][t][k];
+      d.rounds[rj][t][k] = curId; list[index] = other; d.swaps = (d.swaps || 0) + 1;
+      res = { mode: 'exchange', from: curId, to: other, otherTeam: t, otherRound: rj };
+      return m;
+    }
+    const taken = new Set([...m.used, ...d.rounds.flat(2)]);
+    const pool = db.qs.filter((q) => q.cat === cur.cat && !taken.has(q.id));
+    if (!pool.length) { err = [409, 'no_candidate', '其他隊冇同類題目可以換，「' + cur.cat + '」亦冇未派、未用過嘅題目']; return undefined; }
+    const to = pool[Math.floor(Math.random() * pool.length)];
+    list[index] = to.id; d.swaps = (d.swaps || 0) + 1;
+    res = { mode: 'pool', from: curId, to: to.id };
+    return m;
+  });
+  if (err) fail(...err);
+  return { ok: true, ...res };
+}
 /** 跳過此回合: this team (or every team that has not played yet in the round) forfeits its turn of the round — no score, nothing shown */
 async function skipTurn(req, s) {
   const b = await body(req), cfg = await getConfig(s), n = cfg.teams.length;
@@ -884,6 +930,7 @@ const ROUTES = {
   'POST admin/adjust': withState(adjust),
   'POST admin/skip-turn': withState(skipTurn),
   'POST admin/deal-swap': withState((req, s) => dealSwap(req, s, false)),
+  'POST admin/deal-exchange': withState(dealExchange),
   'POST admin/deal-reroll': withState((req, s) => dealSwap(req, s, true)),
   'POST admin/next': next,
   'POST admin/finish': finish,
