@@ -2,183 +2,32 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#e0f1e4" />
-  <meta name="robots" content="noindex" />
-  <title>TV · Who Will You Follow? 你會跟隨誰？</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="../assets/img/tv-meadow.webp?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=22" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TV · 遊戲之夜</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #e9f2e3; color: #45301e; font-family: "Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif; }
+    .tvs { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 4vh; font-weight: 700; letter-spacing: .3em; }
+  </style>
 </head>
 <body>
-  <main class="tv" id="tv">
-    <!-- 1024 x 576 design stage, scaled to fit (letterbox filled by the extended artwork) -->
-    <div class="tv-stage" id="stage">
-      <div class="tv-ext" aria-hidden="true"></div>
-      <img class="tv-bg" src="../assets/img/tv-meadow.webp?v=1" alt="" draggable="false" />
-
-      <div class="tv-field" id="field" aria-hidden="true">
-        <div class="tv-shadows" id="shadows"></div>
-        <div class="tv-bubbles" id="bubbles"></div>
-        <div class="tv-fx" id="fx"></div>
-      </div>
-      <p class="tv-empty" id="empty">用手機選好角色，就會在這裡出現喔！</p>
-
-      <!-- 泡泡大戰 (lobby) only: join QR -> https://who-will-you-follow.netlify.app/ (pre-generated SVG, 4-module white quiet zone; no external API) -->
-      <figure class="tv-qr" id="joinQr">
-        <img class="tv-qr__img" src="../assets/img/join-qr.svg?v=1" alt="加入遊戲 QR code：who-will-you-follow.netlify.app" draggable="false" />
-        <figcaption class="tv-qr__cap">掃碼加入</figcaption>
-      </figure>
-      <section class="tv-banner" aria-live="polite">
-        <div class="tv-banner__l">
-          <p class="tv-title" id="title" lang="en">Waiting for everyone...</p>
-          <p class="tv-sub" id="sub">等齊所有玩家，一齊開始遊戲！</p>
-        </div>
-        <i class="tv-divider" aria-hidden="true"></i>
-        <div class="tv-banner__r">
-          <p class="tv-joined"><svg class="tv-paw" viewBox="0 0 32 32" aria-hidden="true"><g fill="#86ad79"><ellipse cx="16" cy="21.5" rx="7.6" ry="6.4"/><ellipse cx="7" cy="13.5" rx="3.1" ry="3.9" transform="rotate(-18 7 13.5)"/><ellipse cx="12.4" cy="7.8" rx="3.1" ry="4" transform="rotate(-6 12.4 7.8)"/><ellipse cx="19.6" cy="7.8" rx="3.1" ry="4" transform="rotate(6 19.6 7.8)"/><ellipse cx="25" cy="13.5" rx="3.1" ry="3.9" transform="rotate(18 25 13.5)"/></g></svg>已加入</p>
-          <p class="tv-count"><b id="count" lang="en">0</b></p>
-        </div>
-        <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
-      </section>
-
-      <!-- placeholder once the host starts the game (the real game flow comes later) -->
-      <section class="tv-started" id="started" hidden>
-        <p class="tv-started__big">遊戲開始！</p>
-        <p class="tv-started__sub">大家準備好了嗎？</p>
-        <div class="tv-started__row" id="startedRow"></div>
-      </section>
-
-      <!-- round title screens (Round 1–3), chosen by the host in admin → meta.tvScreen -->
-      <section class="tv-round" id="round" data-r="r1" hidden>
-        <div class="tv-round__ext" aria-hidden="true"></div>
-        <img class="tv-round__bg" id="roundBg" alt="" draggable="false" />
-        <img class="tv-round__banner" id="roundBanner" alt="" draggable="false" />
-        <h1 class="tv-round__sr" id="roundTitle"></h1>
-        <div class="tv-cards" id="cards"></div>
-        <!-- 投票中: countdown + aggregate 已投票 X / N only (never who voted or for whom); 已封票 once everyone voted -->
-        <div class="tv-vote" id="tvVote" hidden aria-live="polite">
-          <p class="tv-vote__row"><span class="tv-vote__tag" id="tvVoteTag">投票中</span><b class="tv-vote__time" id="tvVoteTime" lang="en">00:00</b><span class="tv-vote__cnt">已投票 <b id="tvVoted">0</b> / <b id="tvTotal">0</b></span></p>
-          <div class="tv-vote__bar"><i id="tvVoteBar"></i></div>
-        </div>
-        <!-- 發言中 (admin → 開始發言): the speaking countdown only, while no vote is shown -->
-        <div class="tv-vote tv-speak" id="tvSpeak" hidden aria-live="off">
-          <p class="tv-vote__row"><span class="tv-vote__tag">發言中</span><b class="tv-vote__time" id="tvSpeakTime" lang="en">00:00</b></p>
-        </div>
-        <!-- Round 3 破解密碼 (admin → Round 3 問答): the current question + 解鎖進度 + aggregate 已作答 X / N only.
-             The correct answer and 成功 / 未達標 appear only after 結束作答; then the final clue once unlocked. Hidden while a vote is shown. -->
-        <div class="tv-quiz" id="tvQuiz" hidden aria-live="polite" data-q="open">
-          <div class="tq-head">
-            <span class="tq-badge" id="tqBadge">問題 1 / 5</span>
-            <span class="tq-dots" id="tqDots"></span>
-            <span class="tq-st" id="tqSt"></span>
-          </div>
-          <p class="tq-q" id="tqQ"></p>
-          <div class="tq-opts" id="tqOpts"></div>
-          <p class="tq-foot" id="tqFoot"></p>
-          <div class="tq-clue" id="tqClue"><p class="tq-clue__t">最後的線索 <b>已解鎖！</b></p><p class="tq-clue__x" id="tqClueX"></p></div>
-        </div>
-        <!-- Easter egg: lambs in the bottom-right corner, below the signpost (renderLambs(n) in tv.js).
-             The server sends one integer (mini/state lambs): Round 1 = exactly 1 lamb (Nathan already knows who the
-             real leader is); Round 2 / 3 = how many players voted for the true leader in the previous round's vote. -->
-        <div id="lambs" class="lambs" hidden aria-hidden="true"></div>
-      </section>
-
-      <!-- 身份揭曉 stage (admin → 身份揭曉): banner + calm phone illustration only — never any per-player info -->
-      <section class="tv-round tv-reveal" id="reveal" data-r="r2" hidden>
-        <div class="tv-round__ext" aria-hidden="true"></div>
-        <img class="tv-round__bg" src="../assets/img/round-r2-bg.webp?v=1" alt="" draggable="false" />
-        <div class="rv-banner">
-          <img class="rv-banner__img" src="../assets/img/banner-blank.webp?v=1" alt="" draggable="false" />
-          <p class="rv-banner__pill">秘密身份</p>
-          <h1 class="rv-banner__title">身份揭曉</h1>
-          <p class="rv-banner__sub">請看你的手機，揭曉你的秘密身份！</p>
-        </div>
-        <!-- calm "look at your phone" illustration + aggregate count only (no per-player icons/names/checks) -->
-        <div class="rv-phone" aria-hidden="true">
-          <i class="rv-ring"></i><i class="rv-ring rv-ring--2"></i>
-          <svg class="rv-phone__svg" viewBox="0 0 120 190">
-            <rect x="8" y="6" width="104" height="178" rx="22" fill="#fdfaf1" stroke="#6f5a43" stroke-width="5"/>
-            <rect x="20" y="24" width="80" height="128" rx="10" fill="#e4eed8"/>
-            <rect x="46" y="13" width="28" height="5" rx="2.5" fill="#cdbfa6"/>
-            <circle cx="60" cy="168" r="6" fill="none" stroke="#cdbfa6" stroke-width="3"/>
-            <path d="M60 58c-12 0-21 9-21 20v6h42v-6c0-11-9-20-21-20z" fill="#b8cfa6"/>
-            <circle cx="60" cy="56" r="13" fill="#b8cfa6"/>
-            <text x="60" y="128" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-weight="700" font-size="34" fill="#6f9a63">?</text>
-          </svg>
-          <svg class="rv-spark rv-spark--1" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#f2c14e"/></svg>
-          <svg class="rv-spark rv-spark--2" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#f5ab9b"/></svg>
-          <svg class="rv-spark rv-spark--3" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#9fbedd"/></svg>
-        </div>
-        <div class="rv-count" id="rvCount" aria-live="polite">
-          <p class="rv-count__txt">已揭曉 <b id="rvDone">0</b> / <b id="rvTotal">0</b></p>
-          <div class="rv-count__bar"><i id="rvBar"></i></div>
-        </div>
-      </section>
-
-      <!-- 最終揭曉 (admin → 最終揭曉): the leader cards on the lobby meadow; the host flips them in any order.
-           mini/state `final` only carries roles / supporters of cards that are already flipped / revealed. -->
-      <section class="tv-round tv-final" id="final" hidden>
-        <div class="fn-title"><h1>最終揭曉</h1><p id="fnSub">誰才是真正領袖？</p></div>
-        <div class="fn-cards" id="fnCards"></div>
-        <div class="fn-fx" id="fnFx" aria-hidden="true"></div>
-      </section>
-      <!-- 玩法說明 (screen 'howto', before 身份揭曉): the host pages through the slides (admin 上一頁 / 下一頁).
-           General rules only — leader cards are mystery "?" cards (nobody is shown as a leader before Round 1). Copy: js/tv.js HDEF / data/texts.json "howto". -->
-      <section class="tv-round tv-howto" id="howto" hidden>
-        <div class="fn-title"><h1 id="hwTitle">玩法說明</h1><p id="hwSub"></p></div>
-        <!-- page 0 = cover (the 自動播放 loop starts and ends here): the landing-page title art + 遊戲玩法 -->
-        <div class="hw-cover" id="hwCover" hidden>
-          <img class="hw-cover__spark hw-cover__spark--l" src="../assets/img/spark-l.png?v=5" alt="" draggable="false" />
-          <img class="hw-cover__spark hw-cover__spark--r" src="../assets/img/spark-r.png?v=5" alt="" draggable="false" />
-          <h2 class="hw-cover__title" lang="en" aria-label="Who Will You Follow?">
-            <span class="hw-cover__line hw-cover__line--1" aria-hidden="true"><span class="ch" style="--r:-10.9;--dy:17.6">W</span><span class="ch" style="--r:-7.6;--dy:8.5">h</span><span class="ch" style="--r:-5.3;--dy:4.1">o</span><span class="sp"> </span><span class="ch" style="--r:-1.2;--dy:0.2">W</span><span class="ch" style="--r:1.5;--dy:0.3">i</span><span class="ch" style="--r:2.7;--dy:1.1">l</span><span class="ch" style="--r:4.0;--dy:2.4">l</span><span class="sp"> </span><span class="ch" style="--r:6.9;--dy:7.0">Y</span><span class="ch" style="--r:9.4;--dy:13.1">o</span><span class="ch" style="--r:11.7;--dy:20.1">u</span></span>
-            <span class="hw-cover__line hw-cover__line--2" aria-hidden="true"><span class="ch" style="--r:-2;--dy:0">F</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch">l</span><span class="ch">l</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch" style="--r:2;--dy:1">w</span><span class="ch" style="--r:8;--dy:3">?</span></span>
-          </h2>
-          <p class="hw-cover__sub">你會跟隨誰？</p>
-          <p class="hw-cover__pill">遊戲玩法</p>
-        </div>
-        <div class="hw-card" id="hwCard">
-          <div class="hw-art" id="hwArt" aria-hidden="true"></div>
-          <div class="hw-text"><p class="hw-l1" id="hwL1"></p><p class="hw-l2" id="hwL2"></p></div>
-        </div>
-        <div class="hw-dots" id="hwDots" aria-hidden="true"></div>
-        <div class="hw-prog" id="hwProg" hidden aria-hidden="true"><i id="hwProgFill"></i></div>
-      </section>
-      <!-- 結局 (screen 'ending'): meter -> 勝利！ / 差一點點… ; aggregate counts only (no voter names) -->
-      <section class="tv-round tv-ending" id="ending" hidden>
-        <div class="fn-title"><h1 id="enTitle">結局</h1><p id="enSub">最後投票：有幾多人跟隨了真正的領袖？</p></div>
-        <div class="en-meter" id="enMeter">
-          <p class="en-meter__label" id="enLabel">跟隨真正領袖</p>
-          <p class="en-meter__count" id="enCount" lang="en"></p>
-          <div class="en-bar"><i class="en-bar__fill" id="enFill"></i><b class="en-bar__pct" id="enPct" lang="en">0%</b>
-            <span class="en-bar__target" id="enTarget"><em id="enTargetText">目標 70%</em></span></div>
-        </div>
-        <div class="en-result" id="enResult"><h2 id="enResTitle"></h2><p id="enResLine"></p></div>
-        <div class="en-scene" id="enScene" aria-hidden="true"></div>
-        <div class="en-lambs" id="enLambs" aria-hidden="true"></div>
-        <div class="en-chips" id="enChips"></div>
-        <div class="en-conf" id="enConf" aria-hidden="true"></div>
-      </section>
-    </div>
-  </main>
+  <!-- TV shell (platform): opens the TV page of tonight's active game. The game pages follow later switches
+       themselves (X-Night), so this page is only the entry point (/tv/ — bookmark / cast this URL). -->
+  <div class="tvs" id="msg">載入中…</div>
+  <script src="../platform/js/api.js?v=12" data-api="platform"></script>
+  <script src="../platform/js/night.js?v=1" data-role="tv-shell"></script>
   <script>
-    // The TV page never scrolls: block touch panning / rubber-band and pinch zoom (iOS Safari).
     (function () {
-      var stop = function (e) { e.preventDefault(); };
-      document.addEventListener('touchmove', stop, { passive: false });
-      document.addEventListener('gesturestart', stop, { passive: false });
-      document.addEventListener('gesturechange', stop, { passive: false });
-      document.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
-      var reset = function () { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); };
-      window.addEventListener('scroll', reset, { passive: true });
+      var done = false;
+      function go(id) {
+        if (done) return; done = true;
+        GameNight.manifest(id).then(function (m) { location.replace(m.base + m.entry.tv + location.search); })
+          .catch(function () { location.replace('../games/who-will-you-follow/tv/' + location.search); });
+      }
+      GameNight.active().then(function (id) { go(id || 'who-will-you-follow'); }).catch(function () {
+        document.getElementById('msg').textContent = '連線失敗，重試中…';
+        setTimeout(function () { location.reload(); }, 3000);
+      });
     })();
   </script>
-  <script src="../js/api.js?v=11"></script>
-  <script src="../js/sprite-fit.js?v=2"></script>
-  <script src="../js/rt.js?v=1"></script>
-  <script src="../js/tv.js?v=23"></script>
 </body>
 </html>

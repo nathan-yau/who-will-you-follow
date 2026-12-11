@@ -1,4 +1,32 @@
-# Who Will You Follow? 你會跟隨誰？
+# 遊戲之夜 Game Night — platform + game library
+
+One Netlify site, many small party games. Players pick a character **once** and stay joined while the host
+switches games. Four layers:
+
+| Layer | Folder | What lives there |
+|---|---|---|
+| Platform | `index.html` (hub), `characters/` (the ONE shared character picker), `admin/` (遊戲之夜 host page), `tv/` (TV shell → active game's TV), `platform/` (js/css: API client `api.js`, game-night switching `night.js`, picker, Ably `rt.js`), `netlify/functions/api.mjs` (router), `netlify/lib/` (`core.mjs` shared server helpers, `platform.mjs` /api/platform) | host login (one PIN for every game), game-night identity, active game, QR join, shared roster admin |
+| Shared library | `shared/` | `themes/<name>/<ver>/` (versioned, frozen once used: `meadow@v1` = the original look, `neon@v1`), `characters/` (base roster + art), `components/` (bubble-battle waiting screen + phone pad, countdown, voting, reveal, confetti, lamb, how-to slides + autoplay, `components.css`), `img/join-qr.svg` |
+| Game library | `games/<id>/` + `games/registry.json` | each game is self-contained: `manifest.json` (name, players, duration, **theme**, waiting screen, entry pages), `title.html`, `tv/ phone/ admin/`, `js/ css/ data/ assets/`, `server/api.mjs` (mounted at `/api/<api>/*`, own blob store) |
+| Game night | blob store `wwyf-platform` | active game (`night`), players (id + token + character), shared roster additions (`roster`, `charimg/<id>`) |
+
+* **Theme per game**: the manifest's `theme` (e.g. `"neon@v1"`) is applied to the shared picker, the hub and that game's TV/phone (`GameNight.applyTheme`, `html[data-theme]`). The picker page itself is the same for every game.
+* **Switching games**: 遊戲之夜 admin → tap a game, tap again. Every game API response carries `X-Night: <active game>`; TVs jump to the new game's TV, phones go through the picker (auto-rejoin, same character) into the new game. No extra polling.
+* **Shared roster**: base characters in `shared/characters/characters.json`; the host adds (name + picture, stored in blobs, served at `/shared/characters/<id>/<frame>.webp` via a `_redirects` rewrite), renames, removes / restores characters in 遊戲之夜 admin → 角色管理. Removed ids (e.g. `character_14`) are refused by every join.
+* **Old URLs** (`/lobby/`, `/identity/`, `/round/`, `/vote/`, `/assets/...`, `/js/...`, `/css/...`, `/data/...`) 301 to their new homes (`_redirects`); legacy `/api/<path>` still maps to Who Will You Follow (`/api/wwyf/<path>`).
+* **Adding a game**: copy a game folder, write its `manifest.json`, add it to `games/registry.json`, mount its `server/api.mjs` in `netlify/functions/api.mjs` (`GAMES`), and export `clearNight()` so 新的一晚 clears it.
+
+| Game | id / API | Theme | Pages |
+|---|---|---|---|
+| Who Will You Follow? 你會跟隨誰？ | `who-will-you-follow` / `/api/wwyf/` | `meadow@v1` | `games/who-will-you-follow/{tv,lobby,identity,round,vote,admin}/` |
+| 在座各位都係_ _（誰是臥底） | `undercover` / `/api/undercover/` | `neon@v1` | `games/undercover/{tv,phone,admin}/` |
+
+Local test server: `/workspace/pwt/dev/server.mjs` (`ROOT=<repo> PORT=8787 WWYF_PIN=1234 node server.mjs`, in-memory blobs, honours `_redirects`).
+
+---
+
+## Who Will You Follow? (game docs — paths below are relative to `games/who-will-you-follow/` unless they start with `shared/` or `platform/`; its API is `/api/wwyf/…`, the `/api/…` paths still work)
+
 
 Mobile web game, page 1: the player welcome screen.
 

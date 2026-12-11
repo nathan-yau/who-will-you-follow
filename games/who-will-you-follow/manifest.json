@@ -1,0 +1,13 @@
+{
+  "id": "who-will-you-follow",
+  "name": "Who Will You Follow? 你會跟隨誰？",
+  "shortName": "你會跟隨誰？",
+  "description": "真假領袖推理遊戲：三個回合之後，大家要揀出真正的領袖。",
+  "players": { "min": 6, "max": 19, "best": "12–16" },
+  "durationMin": 18,
+  "theme": "meadow@v1",
+  "waitingScreen": "bubble-battle@v1",
+  "api": "wwyf",
+  "entry": { "tv": "tv/", "phone": "lobby/", "admin": "admin/" },
+  "title": "title.html"
+}

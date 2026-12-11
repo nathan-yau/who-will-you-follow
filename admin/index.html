@@ -5,31 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#e9f2e3" />
   <meta name="robots" content="noindex" />
-  <title>主持人控制台 · Who Will You Follow?</title>
+  <title>主持人 · 遊戲之夜</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../css/admin.css?v=29" />
+  <link rel="stylesheet" href="../platform/css/admin.css?v=1" />
 </head>
 <body>
+  <!-- Platform admin (遊戲之夜): pick tonight's active game (TV + phones follow), the players of the night,
+       and the shared character roster (add with an uploaded picture / rename / remove). Each game has its own
+       控制台 (game admin) for running the game itself. -->
   <header class="top">
-    <div class="top__brand">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ec8c7b"><ellipse cx="16" cy="21.5" rx="7.6" ry="6.4"/><ellipse cx="7" cy="13.5" rx="3.1" ry="3.8"/><ellipse cx="12.4" cy="7.6" rx="3.1" ry="3.9"/><ellipse cx="19.6" cy="7.6" rx="3.1" ry="3.9"/><ellipse cx="25" cy="13.5" rx="3.1" ry="3.8"/></g></svg>
-      <h1>主持人</h1>
-    </div>
+    <h1>遊戲之夜 · 主持人</h1>
     <div class="top__right" id="topRight" hidden>
-      <span class="sync" id="sync" hidden>連線中斷…</span>
-      <span class="stat" title="已加入人數"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="3" fill="currentColor"/><path d="M2.5 14c0-3 2.5-5 5.5-5s5.5 2 5.5 5" fill="currentColor"/></svg><b id="joined">0</b></span>
-      <span class="stat" title="在線人數"><i class="dot on"></i><b id="online">0</b></span>
-      <button class="iconbtn" id="logout" type="button" title="登出" aria-label="登出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l-4 4 4 4M5 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <span class="stat" title="已加入人數">玩家 <b id="joined">0</b></span>
+      <button class="iconbtn" id="logout" type="button" title="登出" aria-label="登出">⎋</button>
     </div>
   </header>
-
   <main>
-    <!-- login -->
     <section class="login card" id="login" hidden>
       <h2>主持人登入</h2>
-      <p>請輸入管理密碼以查看玩家與分配身分。</p>
+      <p>請輸入管理密碼。</p>
       <form id="loginForm" autocomplete="on">
         <input type="text" name="username" value="admin" autocomplete="username" hidden />
         <input class="input input--pin" id="pw" type="password" name="password" inputmode="numeric" autocomplete="current-password" placeholder="管理密碼" maxlength="64" required />
@@ -38,287 +34,38 @@
       <p class="login__err" id="loginErr" role="alert"></p>
     </section>
 
-    <!-- dashboard: a stack of collapsible sections (.acc). To add one, copy the markup with a new data-acc id. -->
-    <div id="dash" class="stack" hidden>
-      <section class="acc" data-acc="players" id="accPlayers">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accPlayersBody">
-            <span class="acc__title">玩家管理</span>
-            <span class="acc__sum"><b id="sumJoined">0</b> 人 · 領袖 <b id="sumLeaders">0</b>/<span id="sumLeadersMax">4</span> · 支持者 <b id="sumSup">0</b>/<span id="sumSupMax">3</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <div class="acc__tools lockwrap">
-            <span class="lock__hint" id="lockHint">先解鎖</span>
-            <button class="lock" id="lock" type="button" aria-pressed="false" title="鎖定可避免誤觸"><span id="lockIcon" aria-hidden="true">🔒</span><span id="lockText">已鎖定</span></button>
-          </div>
-        </div>
-        <div class="acc__body" id="accPlayersBody">
-          <div class="rc" id="roleCfg" aria-label="身份人數"></div>
-          <ul class="warnings" id="warnings"></ul>
-          <div class="grid is-locked" id="grid"></div>
-          <div class="fsp" id="fsPick" hidden>
-            <div class="fsp__head"><span class="fsp__title">假領袖支持者 · 支持對象</span><span class="fsp__note" id="fsNote"></span></div>
-            <div class="fsp__list" id="fsList"></div>
-          </div>
-          <p class="empty" id="empty" hidden>目前還沒有玩家加入</p>
-          <div class="acc__foot">
-            <button class="btn btn--primary" id="random" type="button">隨機分配</button>
-            <button class="btn btn--ghost" id="clear" type="button">清除角色</button>
-            <button class="btn btn--danger" id="reset" type="button">新一場</button>
-          </div>
+    <div id="app" hidden>
+      <section class="sec card" id="secGames">
+        <h2 class="sec__h">今晚遊戲 <small>撳一下揀遊戲，再撳一次確認；TV 同所有手機會一齊轉</small></h2>
+        <div class="games" id="games"></div>
+        <p class="hint" id="nightMsg" role="status"></p>
+      </section>
+
+      <section class="sec card" id="secPlayers">
+        <h2 class="sec__h"><button class="fold" type="button" data-fold="players" aria-expanded="true">玩家 <b id="pCount">0</b></button>
+          <button class="chip chip--danger" id="clearNight" type="button">新的一晚</button></h2>
+        <div class="fold__body" id="fold-players">
+          <div class="tiles" id="players"></div>
+          <p class="hint">「✕」= 將玩家移出成個遊戲之夜（所有遊戲）。「新的一晚」= 全部玩家要重新揀角色。</p>
         </div>
       </section>
 
-      <!-- 玩法說明 (before 身份揭曉): TV slideshow, paged by the host; phones show 「請睇 TV 玩法說明」 -->
-      <section class="acc" data-acc="howto" id="accHowto">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accHowtoBody">
-            <span class="acc__title">玩法說明</span>
-            <span class="acc__sum"><i class="dot" id="hwDot"></i> <span id="hwSum">未開始</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accHowtoBody">
-          <p class="tvnote" id="hwNote">身份揭曉之前，可在 TV 逐頁講解玩法（約 15 分鐘的遊戲流程）。</p>
-          <div class="fn-row">
-            <button class="btn btn--primary" id="hwEnter" type="button">開始玩法說明</button>
-            <button class="btn btn--ghost" id="hwExit" type="button">結束</button>
-          </div>
-          <div class="fn-row hw-nav">
-            <button class="btn btn--ghost" id="hwPrev" type="button">上一頁</button>
-            <span class="hw-page" id="hwPage" aria-live="polite">— / 8</span>
-            <button class="btn btn--primary" id="hwNext" type="button">下一頁</button>
-          </div>
-          <!-- 自動播放: TV advances every N 秒 and loops back to slide 1 (server-timed: meta.howto.auto) -->
-          <div class="seg hw-auto" id="hwAuto" role="group" aria-label="自動播放">
-            <span class="seg__label">自動播放</span>
-            <div class="seg__btns hw-auto__on">
-              <button type="button" class="seg__btn" data-auto="on" aria-pressed="false">開</button>
-              <button type="button" class="seg__btn" data-auto="off" aria-pressed="true">關</button>
-            </div>
-            <div class="seg__btns hw-auto__sec" aria-label="每頁秒數">
-              <button type="button" class="seg__btn" data-sec="6" aria-pressed="false">6 秒</button>
-              <button type="button" class="seg__btn" data-sec="10" aria-pressed="true">10 秒</button>
-              <button type="button" class="seg__btn" data-sec="15" aria-pressed="false">15 秒</button>
-            </div>
-          </div>
-          <span class="hw-bar" id="hwBar" hidden aria-hidden="true"><i id="hwBarFill"></i></span>
-        </div>
-      </section>
-
-      <section class="acc" data-acc="reveal" id="accReveal">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accRevealBody">
-            <span class="acc__title">身份揭曉</span>
-            <span class="acc__sum"><i class="dot" id="rvDot"></i> <span id="rvText">未開始</span> · 已揭曉 <b id="rvDone">0</b>/<span id="rvTotal">0</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accRevealBody">
-          <p class="tvnote" id="rvNote">開始後，每位玩家的手機會顯示「揭曉我的身份」，TV 只顯示「請看你的手機」（不會顯示任何玩家資料或進度）。</p>
-          <div class="rvbar" aria-hidden="true"><i id="rvBar"></i></div>
-          <div class="rvlist" id="rvList"></div>
-          <div class="acc__foot">
-            <button class="btn btn--primary" id="rvStart" type="button">開始身份揭曉</button>
-            <button class="btn btn--ghost" id="rvEnd" type="button">結束揭曉</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="acc" data-acc="tv" id="accTv">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accTvBody">
-            <span class="acc__title">TV／遊戲</span>
-            <span class="acc__sum"><i class="dot" id="phaseDot"></i> <span id="phaseText">等候中</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accTvBody">
-          <p class="tvnote" id="tvNote">等候中：玩家可在手機按「避開啊／衝過去」玩 TV 上的泡泡大戰。</p>
-          <!-- 即時連線 (Ably) for the lobby bubble battle: on = phones' taps go over Ably (if the server has ABLY_API_KEY and
-               the TV is connected), off = the polling path. Live: phones and the TV pick it up on their next poll. -->
-          <div class="seg rtseg" id="rtSeg" role="group" aria-label="即時連線 (Ably)">
-            <span class="seg__label">即時連線 (Ably)</span>
-            <div class="seg__btns">
-              <button type="button" class="seg__btn" data-rt="on" aria-pressed="true">開</button>
-              <button type="button" class="seg__btn" data-rt="off" aria-pressed="false">關</button>
-            </div>
-          </div>
-          <p class="tvnote rtnote" id="rtNote"><i class="dot" id="rtDot"></i> <b id="rtMode">輪詢 (後備)</b> <span id="rtWhy"></span></p>
-          <!-- flow: 等候 → 身份揭曉 → Round 1 → 2 → 3. Shown after the reveal stage started, until a round is on the TV.
-               All revealed -> one tap; otherwise locked (X / N 已揭曉) and a tap arms 「仍然開始」 (2nd tap within 3 s). -->
-          <div class="r1go" id="r1go" hidden>
-            <span class="r1go__cnt">已揭曉 <b id="r1Done">0</b> / <span id="r1Total">0</span></span>
-            <button class="btn btn--primary r1go__btn" id="goR1" type="button">開始 Round 1</button>
-          </div>
-          <div class="seg" id="tvSeg" role="group" aria-label="TV 畫面">
-            <span class="seg__label">TV 畫面</span>
-            <div class="seg__btns">
-              <button type="button" class="seg__btn" data-screen="lobby" aria-pressed="true">等候</button>
-              <button type="button" class="seg__btn" data-screen="r1" aria-pressed="false" lang="en">Round 1</button>
-              <button type="button" class="seg__btn" data-screen="r2" aria-pressed="false" lang="en">Round 2</button>
-              <button type="button" class="seg__btn" data-screen="r3" aria-pressed="false" lang="en">Round 3</button>
-            </div>
-          </div>
-          <!-- 投票: pick the round (defaults to the TV's round), the time limit (tap to cycle), then 開始投票 / 結束投票.
-               Phones switch to the vote page by themselves; the TV shows only 投票中 + countdown + 已投票 X / N. -->
-          <div class="vote" id="voteBox">
-            <div class="seg" id="voteSeg" role="group" aria-label="投票回合">
-              <span class="seg__label">投票</span>
-              <div class="seg__btns">
-                <button type="button" class="seg__btn" data-round="r1" aria-pressed="true" lang="en">Round 1</button>
-                <button type="button" class="seg__btn" data-round="r2" aria-pressed="false" lang="en">Round 2</button>
-                <button type="button" class="seg__btn" data-round="r3" aria-pressed="false">最後投票</button>
-              </div>
-            </div>
-            <div class="vote__row">
-              <button class="btn btn--ghost vote__dur" id="voteDur" type="button" title="點一下切換投票時間">時限 45 秒</button>
-              <span class="vote__live" id="voteLive"><i class="dot" id="voteDot"></i> <span id="voteText">未開始</span></span>
-              <button class="btn btn--primary vote__go" id="voteGo" type="button">開始投票</button>
-            </div>
-            <!-- 跟隨人數: per leader (character name), live while voting, final after close. Admin only (never on the TV). -->
-            <p class="vote__tally" id="voteTally" hidden></p>
-          </div>
-          <!-- 發言 timer for the round on the TV (phones: 準備中 → 發言中 + countdown → 提問時間) -->
-          <div class="vote speak" id="speakBox">
-            <div class="vote__row">
-              <button class="btn btn--ghost vote__dur" id="speakDur" type="button" title="點一下切換發言時間">發言 60 秒</button>
-              <span class="vote__live" id="speakLive"><i class="dot" id="speakDot"></i> <span id="speakText">未開始</span></span>
-              <button class="btn btn--primary vote__go" id="speakGo" type="button">開始發言</button>
-            </div>
-          </div>
-          <div class="acc__foot">
-            <a class="btn btn--ghost" id="openTv" href="../tv/" target="_blank" rel="noopener">開啟 TV 畫面</a>
-            <button class="btn btn--ghost" id="toLobby" type="button">回到等候</button>
-            <button class="btn btn--primary" id="startGame" type="button">開始遊戲</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Round 3 破解密碼: run the 5 questions one by one. Phones answer (leaders read-only), the TV shows the question +
-           已作答 X / N; the answer and 成功 / 未達標 appear on the TV + phones only after 結束作答. -->
-      <section class="acc" data-acc="quiz" id="accQuiz">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accQuizBody">
-            <span class="acc__title">Round 3 問答</span>
-            <span class="acc__sum"><i class="dot" id="qzDot"></i> <span id="qzSum">未開始</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accQuizBody">
-          <p class="tvnote" id="qzNote">TV 切到 Round 3 後，逐題按「開始第 N 題」，大家作答後按「結束作答」公佈結果。</p>
-          <div class="qz-dots" id="qzDots"></div>
-          <div class="seg" id="qzSeg" role="group" aria-label="題目">
-            <span class="seg__label">題目</span>
-            <div class="seg__btns" id="qzSegBtns"></div>
-          </div>
-          <div class="qz-cur" id="qzCur"></div>
-          <div class="vote__row">
-            <button class="btn btn--ghost vote__dur" id="qzDur" type="button" title="點一下切換作答時間">作答 10 秒</button>
-            <span class="vote__live" id="qzLive"><i class="dot" id="qzLiveDot"></i> <span id="qzLiveText">未開始</span></span>
-            <button class="btn btn--primary vote__go" id="qzGo" type="button">開始第 1 題</button>
-          </div>
-          <div class="acc__foot">
-            <button class="btn btn--danger" id="qzReset" type="button">重設問答進度</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 最終揭曉: TV shows every leader card with a '?' badge; flip them in ANY order (假領袖 stamp / 真正領袖 celebration),
-           then 揭曉支持者 pops out who secretly backed that leader. The TV / phones only get what has been flipped. -->
-      <section class="acc" data-acc="final" id="accFinal">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accFinalBody">
-            <span class="acc__title">最終揭曉</span>
-            <span class="acc__sum"><i class="dot" id="fnDot"></i> <span id="fnSum">未開始</span></span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accFinalBody">
-          <p class="tvnote" id="fnNote">最後投票後按「進入最終揭曉」，再逐張翻卡（任何次序都可以）。</p>
-          <div class="fn-row">
-            <button class="btn btn--primary" id="fnEnter" type="button">進入最終揭曉</button>
-            <button class="btn btn--ghost fn-votes" id="fnVotes" type="button" aria-pressed="false">顯示最後投票結果</button>
-          </div>
-          <div class="fn-tiles" id="fnTiles"></div>
-          <div class="acc__foot">
-            <button class="btn btn--ghost" id="fnAll" type="button">全部翻開</button>
-            <button class="btn btn--danger" id="fnReset" type="button">重設揭曉</button>
-          </div>
-          <!-- 結局 (after the reveal): TV + phones show win / lose; nothing is sent before 顯示結局 -->
-          <div class="fn-end" id="fnEnd">
-            <p class="fn-end__h">結局</p>
-            <p class="fn-end__res" id="fnEndRes"></p>
-            <div class="fn-row">
-              <button class="btn btn--primary" id="fnEnding" type="button">顯示結局</button>
-              <button class="btn btn--ghost" id="fnBack" type="button" hidden>返回揭曉</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 遊戲內容 (saved on the server, kept across games): Round 2 神秘描述 + Round 3 questions / threshold / clue -->
-      <section class="acc" data-acc="content" id="accContent">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accContentBody">
-            <span class="acc__title">遊戲內容</span>
-            <span class="acc__sum" id="ctSum">Round 2 神秘描述 · Round 3 題目</span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accContentBody">
-          <form id="ctForm" class="ct" autocomplete="off">
-            <!-- Round 2 (undercover style): civilians get the 神秘描述, each leader only their own word, via /api/me; the TV none -->
-            <p class="ct__lbl">Round 2 「誰是真領袖？」<small>（每部手機只會看到自己那一份；TV 不會顯示）</small></p>
-            <label class="ct__lbl ct__lbl--sub" for="ctMyst">神秘描述（平民）<em class="ct__ex" data-ex="all" hidden>例子</em><small>（平民、真領袖支持者、假領袖支持者；領袖看不到）</small></label>
-            <textarea class="ct__ta" id="ctMyst" maxlength="400" rows="3"></textarea>
-            <label class="ct__lbl ct__lbl--sub" for="ctMystT">真領袖詞語<em class="ct__ex" data-ex="true" hidden>例子</em><small>（完全符合神秘描述）</small></label>
-            <input class="ct__in" id="ctMystT" maxlength="20" />
-            <label class="ct__lbl ct__lbl--sub" for="ctMystF1"><span id="ctFakeL1">假領袖詞語 1</span><em class="ct__ex" data-ex="f0" hidden>例子</em><small>（大致符合神秘描述）</small></label>
-            <input class="ct__in" id="ctMystF1" maxlength="20" />
-            <label class="ct__lbl ct__lbl--sub" for="ctMystF2"><span id="ctFakeL2">假領袖詞語 2</span><em class="ct__ex" data-ex="f1" hidden>例子</em><small>（留空 = 用詞語 1）</small></label>
-            <input class="ct__in" id="ctMystF2" maxlength="20" />
-            <label class="ct__lbl ct__lbl--sub" for="ctMystF3"><span id="ctFakeL3">假領袖詞語 3</span><em class="ct__ex" data-ex="f2" hidden>例子</em><small>（留空 = 用詞語 1）</small></label>
-            <input class="ct__in" id="ctMystF3" maxlength="20" />
-            <p class="ct__note" id="ctFakeNote">每位假領袖只會看到自己那個詞語（按 TV 領袖卡次序）。</p>
-            <div class="ct__row">
-              <label class="ct__lbl ct__lbl--in" for="ctPct">每題門檻</label><input class="ct__num" id="ctPct" type="number" min="1" max="100" inputmode="numeric" /><span class="ct__unit">% 答對</span>
-              <label class="ct__lbl ct__lbl--in" for="ctNeed">成功</label><input class="ct__num" id="ctNeed" type="number" min="1" max="5" inputmode="numeric" /><span class="ct__unit">題解鎖</span>
-            </div>
-            <div class="ct__row">
-              <label class="ct__lbl ct__lbl--in" for="ctEnd">結局：勝利門檻</label><input class="ct__num" id="ctEnd" type="number" min="1" max="100" inputmode="numeric" /><span class="ct__unit">% 投票者跟隨真正領袖</span>
-            </div>
-            <label class="ct__lbl" for="ctClue">最後的線索<small>（解鎖後顯示在 TV 及手機）</small></label>
-            <textarea class="ct__ta" id="ctClue" maxlength="300" rows="2"></textarea>
-            <div id="ctQs"></div>
-            <p class="ct__err" id="ctErr"></p>
-            <div class="acc__foot">
-              <button class="btn btn--ghost" id="ctUndo" type="button">還原</button>
-              <button class="btn btn--primary" id="ctSave" type="submit">儲存內容</button>
-            </div>
+      <section class="sec card" id="secChars">
+        <h2 class="sec__h"><button class="fold" type="button" data-fold="chars" aria-expanded="false">角色管理 <b id="cCount">0</b></button></h2>
+        <div class="fold__body" id="fold-chars" hidden>
+          <form class="addc" id="addForm">
+            <label class="addc__pic" id="addPic" title="揀圖片"><input type="file" id="addFile" accept="image/png,image/jpeg,image/webp" hidden /><img id="addPrev" alt="" hidden /><span id="addPicTxt">＋ 圖片</span></label>
+            <input class="input" id="addName" maxlength="24" placeholder="角色名稱" autocomplete="off" />
+            <button class="btn btn--primary btn--sm" id="addBtn" type="submit">加入角色</button>
           </form>
-        </div>
-      </section>
-
-      <section class="acc" data-acc="votes" id="accVotes">
-        <div class="acc__head">
-          <button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accVotesBody">
-            <span class="acc__title">投票結果</span>
-            <span class="acc__sum" id="vrSum">尚未投票</span>
-            <svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <div class="acc__body" id="accVotesBody">
-          <p class="tvnote">只有主持人看得到：每一輪誰投給誰、真正領袖的「私下敲門」敲了誰（以及他們投給哪位假領袖）。</p>
-          <div class="vr" id="vrList"></div>
+          <p class="hint" id="charMsg" role="status">新角色會即刻出現喺所有遊戲嘅角色選擇頁。圖片會完整顯示（唔會裁走）。</p>
+          <div class="chars" id="chars"></div>
         </div>
       </section>
     </div>
   </main>
-
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <script src="../js/api.js?v=11"></script>
-  <script src="../js/admin.js?v=34"></script>
+  <script src="../platform/js/api.js?v=12" data-api="platform"></script>
+  <script src="../platform/js/night.js?v=1"></script>
+  <script src="../platform/js/admin.js?v=1"></script>
 </body>
 </html>

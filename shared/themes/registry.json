@@ -1,0 +1,7 @@
+{
+  "_doc": "Shared themes. A game picks one in its manifest as \"<name>@<version>\" (e.g. meadow@v1). A version is frozen once a game uses it: to change a theme, copy it to a new version folder (v2) and point new games at it, so old games never change look. Each version folder has theme.css (CSS variables for the shared pages + a skin for the shared character picker / hub) and its own images.",
+  "themes": {
+    "meadow": { "label": "草原 Meadow", "versions": ["v1"], "notes": "The original Who Will You Follow look: warm meadow artwork, cream cards, green buttons. meadow.css = the full base stylesheet the WWYF pages use." },
+    "neon": { "label": "夜光派對 Neon party", "versions": ["v1"], "notes": "Dark night-party look: indigo background, neon pink / yellow / cyan. Hides the meadow artwork on the shared pages." }
+  }
+}

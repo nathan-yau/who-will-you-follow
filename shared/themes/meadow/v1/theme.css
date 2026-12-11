@@ -1,0 +1,16 @@
+/* Theme meadow@v1 (frozen — make v2 for changes). Variables used by the shared pages and components
+   (hub, character picker, waiting screen, countdown / vote / reveal / how-to components).
+   The character picker and the WWYF pages are drawn in this look by default (meadow.css + picker.css),
+   so this file only declares the variables. */
+:root {
+  --gn-bg: #e9f2e3; --gn-bg2: #d4e0b8; --gn-ink: #45301e; --gn-ink2: #574d40; --gn-muted: #8d877a;
+  --gn-card: #fdfaf1; --gn-card2: #eff3e4; --gn-line: #e6dfcb; --gn-edge: #5e3f26;
+  --gn-accent: #72936a; --gn-accent-d: #5f845a; --gn-accent-ink: #fff; --gn-soft: #e6edda;
+  --gn-hot: #ec8c7b; --gn-gold: #f1c552; --gn-good: #7fae6e; --gn-bad: #e0896f;
+  --gn-font: "Chiron GoRound TC", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --gn-font-latin: "Fredoka", system-ui, sans-serif;
+  --gn-radius: 22px; --gn-btn-radius: 999px;
+  --gn-shadow: 0 6px 22px rgba(86, 110, 66, 0.13);
+  --gn-tv-bg: url("img/tv-meadow.webp") center / 100% 100% no-repeat, #d4e0b8;
+  --gn-page-bg: linear-gradient(#e9f2e3, #d4e0b8);
+}

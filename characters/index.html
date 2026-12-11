@@ -4,12 +4,12 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#e9f2e3" />
-  <title>角色選擇 · Who Will You Follow? 你會跟隨誰？</title>
+  <title>角色選擇 · 遊戲之夜</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../css/style.css?v=6" />
-  <link rel="stylesheet" href="../css/characters.css?v=9" />
+  <link rel="stylesheet" href="../shared/themes/meadow/v1/meadow.css?v=6" />
+  <link rel="stylesheet" href="../platform/css/picker.css?v=9" />
 </head>
 <body>
   <main class="cs-app">
@@ -24,8 +24,8 @@
 
       <div class="cs-title">
         <header class="title-block">
-          <img class="deco spark" src="../assets/img/spark-l.png?v=6" alt="" style="--x:88;--y:206;--w:29" />
-          <img class="deco spark" src="../assets/img/spark-r.png?v=6" alt="" style="--x:486;--y:204;--w:26" />
+          <img class="deco spark" src="../shared/themes/meadow/v1/img/spark-l.png?v=6" alt="" style="--x:88;--y:206;--w:29" />
+          <img class="deco spark" src="../shared/themes/meadow/v1/img/spark-r.png?v=6" alt="" style="--x:486;--y:204;--w:26" />
           <h1 id="title" class="title" lang="en" aria-label="Who Will You Follow?">
             <span class="title__line title__line--1" aria-hidden="true"><span class="ch" style="--r:-10.9;--dy:17.6">W</span><span class="ch" style="--r:-7.6;--dy:8.5">h</span><span class="ch" style="--r:-5.3;--dy:4.1">o</span><span class="sp"> </span><span class="ch" style="--r:-1.2;--dy:0.2">W</span><span class="ch" style="--r:1.5;--dy:0.3">i</span><span class="ch" style="--r:2.7;--dy:1.1">l</span><span class="ch" style="--r:4.0;--dy:2.4">l</span><span class="sp"> </span><span class="ch" style="--r:6.9;--dy:7.0">Y</span><span class="ch" style="--r:9.4;--dy:13.1">o</span><span class="ch" style="--r:11.7;--dy:20.1">u</span></span>
             <span class="title__line title__line--2" aria-hidden="true"><span class="ch" style="--r:-2;--dy:0">F</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch">l</span><span class="ch">l</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch" style="--r:2;--dy:1">w</span><span class="ch" style="--r:8;--dy:3">?</span></span>
@@ -104,7 +104,8 @@
       window.addEventListener('scroll', reset, { passive: true });
     })();
   </script>
-  <script src="../js/api.js?v=11"></script>
-  <script src="../js/characters.js?v=8"></script>
+  <script src="../platform/js/api.js?v=12" data-api="platform"></script>
+  <script src="../platform/js/night.js?v=1"></script>
+  <script src="../platform/js/picker.js?v=9"></script>
 </body>
 </html>

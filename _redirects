@@ -1,0 +1,33 @@
+# Old (single-game) URLs -> the game-night platform layout. Netlify applies a rule only when no file exists
+# at the path (shadowing), so the platform pages at /tv/, /admin/ and /characters/ win over these.
+/lobby/*        /games/who-will-you-follow/lobby/:splat      301
+/identity/*     /games/who-will-you-follow/identity/:splat   301
+/round/*        /games/who-will-you-follow/round/:splat      301
+/vote/*         /games/who-will-you-follow/vote/:splat       301
+/data/characters.json  /shared/characters/characters.json    301
+/data/*         /games/who-will-you-follow/data/:splat       301
+/assets/characters/*   /shared/characters/:splat             301
+/assets/tv/*    /shared/components/lamb/:splat               301
+/assets/img/join-qr.svg  /shared/img/join-qr.svg             301
+/assets/img/banner-blank.webp  /games/who-will-you-follow/assets/img/banner-blank.webp  301
+/assets/img/round-r1-banner.webp  /games/who-will-you-follow/assets/img/round-r1-banner.webp  301
+/assets/img/round-r1-bg.webp  /games/who-will-you-follow/assets/img/round-r1-bg.webp  301
+/assets/img/round-r1-ext.webp  /games/who-will-you-follow/assets/img/round-r1-ext.webp  301
+/assets/img/round-r2-banner.webp  /games/who-will-you-follow/assets/img/round-r2-banner.webp  301
+/assets/img/round-r2-bg.webp  /games/who-will-you-follow/assets/img/round-r2-bg.webp  301
+/assets/img/round-r2-ext.webp  /games/who-will-you-follow/assets/img/round-r2-ext.webp  301
+/assets/img/round-r3-banner.webp  /games/who-will-you-follow/assets/img/round-r3-banner.webp  301
+/assets/img/round-r3-bg.webp  /games/who-will-you-follow/assets/img/round-r3-bg.webp  301
+/assets/img/round-r3-ext.webp  /games/who-will-you-follow/assets/img/round-r3-ext.webp  301
+/assets/img/*   /shared/themes/meadow/v1/img/:splat          301
+/js/api.js      /platform/js/api.js                          301
+/js/rt.js       /platform/js/rt.js                           301
+/js/sprite-fit.js  /shared/components/sprite-fit.js          301
+/js/characters.js  /platform/js/picker.js                    301
+/js/*           /games/who-will-you-follow/js/:splat         301
+/css/style.css  /shared/themes/meadow/v1/meadow.css          301
+/css/characters.css  /platform/css/picker.css                301
+/css/*          /games/who-will-you-follow/css/:splat        301
+/docs/*         /games/who-will-you-follow/docs/:splat       301
+# host-added characters: no static artwork -> served from the platform API (one picture for every frame)
+/shared/characters/:id/:frame   /api/platform/char-img/:id/:frame   200
