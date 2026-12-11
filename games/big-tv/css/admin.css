@@ -205,3 +205,16 @@ select.bt-in { appearance: auto; }
 .bt-pick__drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(231, 240, 223, .92); color: var(--green-d); font-size: 17px; font-weight: 700; letter-spacing: 1px; pointer-events: none; }
 .bt-pick__drop[hidden], .bt-pick__busy[hidden] { display: none; }
 .bt-pick__busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(253, 250, 241, .82); color: var(--ink2); font-size: 15px; font-weight: 700; pointer-events: none; }
+
+/* ---- per-category question counts (隊伍 · 派題) ---- */
+.bt-catn { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.bt-catn__row { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; background: #fff; border: 1px solid #ece6d4; border-radius: 12px; }
+.bt-catn__m { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bt-catn__m b { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.bt-catn__m small { font-size: 11px; color: var(--ink2); }
+.bt-catn__v { min-width: 32px; text-align: center; font: 600 16px "Fredoka", sans-serif; }
+.bt-catn__row.is-off .bt-catn__m b, .bt-catn__row.is-off .bt-catn__v { color: var(--muted); }
+.bt-catn__row.is-short { border-color: #ecc0b1; background: #fff7f3; }
+.bt-catn__row.is-short .bt-catn__m small { color: #b3541e; font-weight: 700; }
+.bt-stale { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: #fff7f3; border: 1.5px solid #ecc0b1; }
+.bt-stale p { margin: 0; font-size: 13px; font-weight: 700; color: #b3541e; }

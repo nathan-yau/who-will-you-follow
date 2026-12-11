@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <!-- the SAME stylesheet as the Who Will You Follow host admin (buttons, cards, accordions, inputs, header, segmented control) + a thin big-tv layer on top -->
   <link rel="stylesheet" href="../../who-will-you-follow/css/admin.css?v=29" />
-  <link rel="stylesheet" href="../css/admin.css?v=11" />
+  <link rel="stylesheet" href="../css/admin.css?v=12" />
 </head>
 <body>
   <header class="top">
@@ -134,9 +134,9 @@
         <section class="acc" data-acc="s3">
           <div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accb3"><span class="acc__title">出題</span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
           <div class="acc__body" id="accb3">
-          <p class="tvnote">每隊每個回合有自己一份題目，隊與隊、回合與回合之間唔會重複</p>
-          <p class="bt-set__l bt-set__l--blk">邊啲類別出題</p>
-          <div class="bt-chips bt-chips--cats" id="catOn" role="group" aria-label="出題類別"></div>
+          <p class="tvnote">每個類別設定「每隊全場」有幾多題，每隊都一樣；0 = 唔用呢個類別。隊與隊、回合與回合之間唔會重複。</p>
+          <p class="bt-set__l bt-set__l--blk">每個類別每隊全場幾多題</p>
+          <div class="bt-catn" id="catN" role="group" aria-label="每個類別每隊題數"></div>
           <div class="bt-step">
             <span class="bt-set__l">回合數</span>
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="rdMinus" aria-label="減少一個回合">−</button>
@@ -144,14 +144,14 @@
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="rdPlus" aria-label="增加一個回合">＋</button>
             <span class="bt-set__u">回合</span>
           </div>
-          <div class="bt-step">
+          <div class="bt-step" hidden>
             <span class="bt-set__l">每類每回合</span>
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="pMinus" aria-label="每類減 1 題">−</button>
             <b class="bt-step__v" id="pV">4</b>
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="pPlus" aria-label="每類加 1 題">＋</button>
             <span class="bt-set__u">題</span>
           </div>
-          <div class="bt-step">
+          <div class="bt-step" hidden>
             <span class="bt-set__l">每隊每回合總數</span>
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="tqMinus" aria-label="總數減 1">−</button>
             <b class="bt-step__v" id="tqV">自動</b>
@@ -160,7 +160,7 @@
           </div>
           <div class="bt-plan" id="plan"></div>
           <div class="bt-row">
-            <button class="btn btn--ghost bt-b bt-b--fin bt-b--wide" type="button" id="bDeal">重新派題</button>
+            <button class="btn btn--primary bt-b bt-b--fin bt-b--wide" type="button" id="bDeal">派題（準備）</button>
           </div>
           <p class="tvnote hint" id="dealMsg"></p>
           <div class="bt-deal" id="dealTable"></div>
@@ -170,6 +170,7 @@
         <section class="acc" id="secReview" data-acc="s4">
           <div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accb4"><span class="acc__title">逐隊檢查 / 換題</span><span class="acc__sum" id="rvHint">派題之後，開賽前可以逐條換</span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
           <div class="acc__body" id="accb4">
+          <div class="bt-stale" id="rvStale" hidden><p id="rvStaleT">⚠ 設定改咗，而家嘅派題已過時。</p><button class="btn btn--ghost bt-s bt-s--block" type="button" id="rvRedeal">重新派題（全部隊伍）</button></div>
           <div id="rvMain">
             <div class="bt-chips" id="rvTeams" role="group" aria-label="揀隊伍"></div>
             <p class="tvnote hint" id="rvNote"></p>
@@ -181,6 +182,7 @@
             <p class="tvnote hint" id="rvPickN"></p>
             <div class="bt-qlist" id="rvCand"></div>
           </div>
+          <div class="bt-row" id="rvTools"><button class="btn btn--ghost bt-s" type="button" id="rvTeamRedeal">重派呢隊</button><button class="btn btn--ghost bt-s" type="button" id="rvAllRedeal">重新派題（全部隊伍）</button></div>
           <p class="tvnote hint" id="rvMsg"></p>
           <button class="btn btn--primary bt-b bt-b--go bt-b--wide" type="button" id="rvGo">④ 去「比賽」開始 →</button>
         </div>
@@ -305,6 +307,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=15"></script>
-  <script src="../js/admin.js?v=17"></script>
+  <script src="../js/admin.js?v=18"></script>
 </body>
 </html>

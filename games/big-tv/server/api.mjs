@@ -107,6 +107,7 @@ async function getConfig(s) {
     team: Number.isInteger(c.team) && c.team >= 0 && c.team < n ? c.team : 0, lead: [0, 3, 5].includes(c.lead) ? c.lead : 3,
     off: Array.isArray(c.off) ? c.off.filter((x) => typeof x === 'string').slice(0, 60) : [],
     perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 2), total: intIn(c.total, 0, 400, 0),
+    catN: c.catN && typeof c.catN === 'object' && !Array.isArray(c.catN) ? Object.fromEntries(Object.entries(c.catN).filter(([k, v]) => typeof k === 'string' && Number.isInteger(v) && v >= 0).map(([k, v]) => [k, Math.min(40, v)])) : null,
     effect: EFFECTS.includes(c.effect) ? c.effect : 'pixel',
     revealSec: intIn(c.revealSec, 1, 60, 7), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
@@ -127,37 +128,63 @@ function roundRobin(total, names, caps) {
 }
 /** what each team gets: the same number from every category in play. perCat × categories unless a total is set; the total
  *  is shared out evenly (the first categories get one more). A category that cannot supply every team passes its share on. */
-export function planDeal(db, cfg, used) {
-  const usedSet = new Set(used), n = cfg.teams.length, R = cfg.rounds || 1;
+/** per-category counts (Nathan: 「set each category how many questions」, the same for every team).
+ *  cfg.catN = { category: questions per team for the WHOLE game }. A category missing from it (e.g. added later) uses the default
+ *  = perCat × rounds (2 with the defaults). Categories no longer in the bank are ignored. Before catN was ever saved, the old
+ *  perCat / total / off settings are translated, so existing games keep dealing exactly as before. */
+/** old settings (perCat / total / off) → per-category counts per team per game, without needing the bank */
+export function catCounts(db, cfg) {
+  const R = cfg.rounds || 1, out = {};
+  if (cfg.catN) { for (const c of db.cats) out[c] = Object.prototype.hasOwnProperty.call(cfg.catN, c) ? cfg.catN[c] : cfg.perCat * R; return out; }
   const names = db.cats.filter((c) => !cfg.off.includes(c) && db.qs.some((q) => q.cat === c));
-  const avail = Object.fromEntries(names.map((c) => [c, db.qs.filter((q) => q.cat === c && !usedSet.has(q.id)).length]));
   const total = cfg.total > 0 ? cfg.total : cfg.perCat * names.length;
   const want = roundRobin(total, names, Object.fromEntries(names.map((c) => [c, Infinity])));
-  const got = roundRobin(total, names, Object.fromEntries(names.map((c) => [c, Math.floor(avail[c] / (n * R))])));
+  for (const c of db.cats) out[c] = names.includes(c) ? want[c] * R : 0;
+  return out;
+}
+/** spread `cnt` questions of one category over R rounds, as evenly as possible (earlier rounds get the extra) */
+const splitRounds = (cnt, R) => Array.from({ length: R }, (_, r) => Math.floor(cnt / R) + (r < cnt % R ? 1 : 0));
+export function planDeal(db, cfg, used) {
+  const usedSet = new Set(used), n = cfg.teams.length, R0 = cfg.rounds || 1;
+  const counts = catCounts(db, cfg);
+  const names = db.cats.filter((c) => counts[c] > 0);
+  const avail = Object.fromEntries(db.cats.map((c) => [c, db.qs.filter((q) => q.cat === c && !usedSet.has(q.id)).length]));
+  // rounds derive from the counts: never more rounds than the biggest category count (a round with nothing in it makes no sense)
+  const maxC = Math.max(0, ...names.map((c) => counts[c]));
+  const R = Math.max(1, Math.min(R0, maxC || 1));
+  const want = {}, got = {};
+  for (const c of names) { want[c] = counts[c]; got[c] = Math.min(counts[c], Math.floor(avail[c] / n)); }
   const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
   const notes = [], warns = [];
-  if (!names.length) warns.push('冇揀任何類別（或者類別入面冇題目）');
-  if (cfg.total > 0 && names.length && cfg.total !== cfg.perCat * names.length) {
-    const base = Math.floor(cfg.total / names.length), r = cfg.total % names.length;
-    notes.push('「每類 ' + cfg.perCat + ' × ' + names.length + ' 類 = ' + cfg.perCat * names.length + '」同總數 ' + cfg.total + ' 唔同，所以以總數為準：每隊 ' + cfg.total + ' 題，平均分配（每類 ' + base + ' 題' + (r ? '，頭 ' + r + ' 個類別多 1 題' : '') + '）');
+  if (!names.length) warns.push('冇揀任何類別（所有類別都係 0 題）');
+  if (!cfg.catN && cfg.total > 0) {
+    const inPlay = db.cats.filter((c) => !cfg.off.includes(c) && db.qs.some((q) => q.cat === c));
+    if (inPlay.length && cfg.total !== cfg.perCat * inPlay.length) {
+      const base = Math.floor(cfg.total / inPlay.length), r = cfg.total % inPlay.length;
+      notes.push('「每類 ' + cfg.perCat + ' × ' + inPlay.length + ' 類 = ' + cfg.perCat * inPlay.length + '」同總數 ' + cfg.total + ' 唔同，所以以總數為準：每隊 ' + cfg.total + ' 題，平均分配（每類 ' + base + ' 題' + (r ? '，頭 ' + r + ' 個類別多 1 題' : '') + '）');
+    }
   }
-  for (const c of names) if (got[c] < want[c]) warns.push('「' + c + '」得 ' + avail[c] + ' 題未用，' + n + ' 隊 × ' + R + ' 回合，每隊每回合淨係派到 ' + Math.floor(avail[c] / (n * R)) + ' 題（想要 ' + want[c] + '）');
-  if (sum(got) < sum(want)) warns.push('題目唔夠：每隊每回合淨係派到 ' + sum(got) + ' 題（想要 ' + sum(want) + ' 題）');
-  return { n, rounds: R, total, perTeam: sum(got), perTeamAll: sum(got) * R, want: sum(want), cats: names.map((c) => ({ name: c, avail: avail[c], want: want[c], quota: got[c], short: got[c] < want[c] })), notes, warns };
+  if (R < R0 && names.length) notes.push('最多嘅類別每隊得 ' + maxC + ' 題，所以今場只會有 ' + R + ' 個回合（設定係 ' + R0 + ' 個）');
+  for (const c of names) if (got[c] < want[c]) warns.push('「' + c + '」需要 ' + want[c] + ' × ' + n + ' 隊 = ' + want[c] * n + ' 題，但得 ' + avail[c] + ' 題未用，每隊淨係派到 ' + got[c] + ' 題');
+  if (sum(got) < sum(want)) warns.push('題目唔夠：每隊淨係派到 ' + sum(got) + ' 題（想要 ' + sum(want) + ' 題）');
+  return { n, rounds: R, roundsSet: R0, total: sum(want), perTeam: sum(got), perTeamAll: sum(got), want: sum(want), counts,
+    cats: names.map((c) => ({ name: c, avail: avail[c], want: want[c], quota: got[c], need: want[c] * n, short: got[c] < want[c], byRound: splitRounds(got[c], R) })),
+    all: db.cats.map((c) => ({ name: c, count: counts[c], avail: avail[c], need: counts[c] * n, short: counts[c] > 0 && avail[c] < counts[c] * n })), notes, warns };
 }
-const dealSig = (cfg, names) => JSON.stringify([cfg.teams.length, names, cfg.perCat, cfg.total, cfg.rounds]);
+const dealSig = (cfg, names, db) => JSON.stringify([cfg.teams.length, names, cfg.perCat, cfg.total, cfg.rounds, db ? db.cats.map((c) => [c, catCounts(db, cfg)[c]]) : 0]);
 /** deal every team its own set: per category a disjoint random slice, then shuffle each team's set */
 function dealTeams(db, cfg, meta) {
-  const plan = planDeal(db, cfg, meta.used), usedSet = new Set(meta.used), n = cfg.teams.length, R = cfg.rounds;
+  const plan = planDeal(db, cfg, meta.used), usedSet = new Set(meta.used), n = cfg.teams.length, R = plan.rounds;
   const rounds = Array.from({ length: R }, () => Array.from({ length: n }, () => []));   // rounds[round][team] = question ids
   const quota = {};
   for (const c of plan.cats) {
     quota[c.name] = c.quota;
     const pool = shuffle(db.qs.filter((q) => q.cat === c.name && !usedSet.has(q.id)).map((q) => q.id));
-    for (let r = 0; r < R; r++) for (let t = 0; t < n; t++) { const k = (r * n + t) * c.quota; rounds[r][t].push(...pool.slice(k, k + c.quota)); }
+    let k = 0;
+    for (let r = 0; r < R; r++) for (let t = 0; t < n; t++) { rounds[r][t].push(...pool.slice(k, k + c.byRound[r])); k += c.byRound[r]; }
   }
   for (const r of rounds) for (const t of r) shuffle(t);
-  meta.deal = { sig: dealSig(cfg, plan.cats.map((c) => c.name)), n: ((meta.deal && meta.deal.n) || 0) + 1, at: now(), R, rounds, quota, total: plan.perTeam, dealt: Array.from({ length: n }, () => ({ n: plan.perTeam * R })) };
+  meta.deal = { sig: dealSig(cfg, plan.cats.map((c) => c.name), db), n: ((meta.deal && meta.deal.n) || 0) + 1, at: now(), R, rounds, quota, total: plan.perTeam, dealt: Array.from({ length: n }, () => ({ n: plan.perTeam })) };
   return plan;
 }
 const catNamesInPlay = (db, cfg) => db.cats.filter((c) => !cfg.off.includes(c) && db.qs.some((q) => q.cat === c));
@@ -276,7 +303,7 @@ function baseView(meta, cfg, host) {
   return {
     t: now(), gameId: meta.gameId, screen: meta.screen, phase: meta.phase, round: meta.round, n, bg: cfg.bg,
     teams: cfg.teams, setup: { mode: cfg.mode, seconds: cfg.seconds, team: cfg.team, lead: cfg.lead },
-    roundNo: meta.turn && meta.phase !== 'lobby' && meta.phase !== 'over' ? (meta.turn.ri || 0) + 1 : turnRound(m, cfg.team), roundsTotal: cfg.rounds,
+    roundNo: meta.turn && meta.phase !== 'lobby' && meta.phase !== 'over' ? (meta.turn.ri || 0) + 1 : turnRound(m, cfg.team), roundsTotal: (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds,
     turn: turnView(meta, cfg, host), flash: meta.flash || null, played: meta.history.length,
     ...(host ? { totals: totals(meta.history, live, m.adj, n), adj: m.adj, history: meta.history, rounds: roundResults(meta.history, n), roundWins: st.roundWins } : {}),
     winner: meta.phase === 'over' ? st.winner : null, winners: meta.phase === 'over' ? st.winners : null,
@@ -301,7 +328,7 @@ function dealView(meta, db, cfg) {
     return { left, cats, dealt: (d.dealt[i] || {}).n || 0 };
   });
   const editable = d.rounds.map((r, ri) => r.map((_, i) => meta.phase !== 'over' && !(live && live.team === i && live.ri === ri) && !meta.history.some((h) => h.team === i && h.round === ri + 1)));
-  return { lists: d.rounds.map((r) => r.map((q) => q.slice())), editable, rounds: d.rounds.length, swaps: d.swaps || 0, n: d.n, at: d.at, stale: d.sig !== dealSig(cfg, catNamesInPlay(db, cfg)), perTeam: d.total, quota: d.quota, teams };
+  return { lists: d.rounds.map((r) => r.map((q) => q.slice())), editable, rounds: d.rounds.length, swaps: d.swaps || 0, n: d.n, at: d.at, stale: d.rounds[0].length !== cfg.teams.length || d.sig !== dealSig(cfg, planDeal(db, cfg, meta.used).cats.map((c) => c.name), db), perTeam: d.total, quota: d.quota, teams };
 }
 async function adminState(s) {
   const [m0, cfg, db] = await Promise.all([getMeta(s), getConfig(s), getDb(s)]);
@@ -320,6 +347,7 @@ async function adminState(s) {
 async function setConfig(req, s) {
   const b = await body(req);
   const hist = (await getMeta(s)).history.length;
+  const dbNow = await getDb(s);
   await update(s, 'config', (c) => {
     c = { ...DEFAULT_CONFIG, ...(c || {}) };
     if (Array.isArray(b.teams)) {
@@ -336,6 +364,13 @@ async function setConfig(req, s) {
     if (b.perCat !== undefined) c.perCat = intIn(b.perCat, 1, 40, 1);
     if (b.rounds !== undefined) c.rounds = intIn(b.rounds, 1, 6, 2);
     if (b.total !== undefined) c.total = intIn(b.total, 0, 400, 0);
+    if (b.catN === undefined && (b.perCat !== undefined || b.total !== undefined || Array.isArray(b.off))) c.catN = null;   // old-style settings take over again
+    if (b.catN !== undefined && b.catN && typeof b.catN === 'object' && !Array.isArray(b.catN)) {
+      // merge: only the categories named change; stored in the game settings (config), never in the question bank
+      const m = { ...(c.catN && typeof c.catN === 'object' ? c.catN : catCounts(dbNow, { ...DEFAULT_CONFIG, ...c })) };
+      for (const [k, v] of Object.entries(b.catN)) { const x = Math.round(Number(v)); if (typeof k === 'string' && k && Number.isFinite(x)) m[k] = Math.min(40, Math.max(0, x)); }
+      c.catN = m;
+    }
     if (b.skipBack !== undefined) c.skipBack = !!b.skipBack;
     if (b.bg !== undefined) { if (!BGS.includes(b.bg)) fail(400, 'bad_bg', '未知背景'); c.bg = b.bg; }
     if (b.effect !== undefined) { if (!EFFECTS.includes(b.effect)) fail(400, 'bad_effect', '未知效果'); c.effect = b.effect; }
@@ -368,14 +403,14 @@ async function start(req, s) {
     settleMeta(m);
     if (m.phase !== 'lobby') { err = [409, 'busy_turn', m.phase === 'over' ? '遊戲已經公佈結果，請撳「新一場」' : '上一隊未完，請先撳「下一隊」']; return undefined; }
     fitMeta(m, n);
-    const sig = dealSig(cfg, catNamesInPlay(db, cfg));
+    const sig = dealSig(cfg, planDeal(db, cfg, m.used).cats.map((c) => c.name), db);
     // first turn (or settings changed before anybody played): deal now. Mid-game the existing deal is kept (that is what keeps it fair).
-    if (!m.deal || !m.deal.rounds || m.deal.rounds[0].length !== n || (m.deal.sig !== sig && !m.history.length && !m.deal.swaps)) {
+    if (!m.deal || !m.deal.rounds || m.deal.rounds[0].length !== n || false /* a prepared deal is kept exactly as dealt; if settings changed the admin shows 「已過時」 and offers 重新派題 */) {
       if (!dealTeams(db, cfg, m).perTeam) { delete m.deal; err = [409, 'bank_empty', '派唔到題：揀返最少一個有題目嘅類別，或者撳「還原預設題庫」']; return undefined; }
     }
     const team = cfg.team, mode = cfg.mode;
     const rno = turnRound(m, team);
-    if (rno > cfg.rounds || rno > m.deal.rounds.length) { err = [409, 'rounds_done', '所有 ' + m.deal.rounds.length + ' 個回合都玩晒喇，請撳「公佈結果」（或者喺「隊伍·派題」加回合數再重新派題）']; return undefined; }
+    if (rno > m.deal.rounds.length) { err = [409, 'rounds_done', '所有 ' + m.deal.rounds.length + ' 個回合都玩晒喇，請撳「公佈結果」（或者喺「隊伍·派題」加回合數再重新派題）']; return undefined; }
     if (rno > m.round && m.round) { m.round = rno; m.roundTeams = Array(n).fill(false); }
     if (!m.round) m.round = 1;
     m.roundMode = mode; m.roundTeams[team] = true;
@@ -497,6 +532,34 @@ async function adjust(req, s) {
   await update(s, 'meta', (m) => { fitMeta(m, n); m.adj[team] += delta; return m; });
   return { ok: true };
 }
+/** 逐隊重新派題: give ONE team a fresh set (all rounds), keeping every other team's questions; the new questions are unused and not dealt anywhere */
+async function dealTeam(req, s) {
+  const b = await body(req), cfg = await getConfig(s), db = await getDb(s), team = Math.round(Number(b.team));
+  let err = null;
+  await update(s, 'meta', (m) => {
+    settleMeta(m);
+    if (m.phase !== 'lobby' && m.phase !== 'end') { err = [409, 'busy_turn', '比賽進行緊，唔可以重新派題']; return undefined; }
+    const d = m.deal;
+    if (!d || !d.rounds) { err = [409, 'no_deal', '未派題，請先撳「派題（準備）」']; return undefined; }
+    if (!(team >= 0 && team < d.rounds[0].length)) { err = [400, 'bad_team', '隊伍唔啱']; return undefined; }
+    if (m.history.some((h) => h.team === team)) { err = [409, 'team_started', '呢隊已經玩過，唔可以重新派題']; return undefined; }
+    const plan = planDeal(db, cfg, m.used), n = d.rounds[0].length, R = d.rounds.length;
+    const taken = new Set([...m.used]);
+    d.rounds.forEach((r) => r.forEach((list, t) => { if (t !== team) list.forEach((id) => taken.add(id)); }));
+    const fresh = d.rounds.map(() => []);
+    for (const c of plan.cats) {
+      const pool = shuffle(db.qs.filter((q) => q.cat === c.name && !taken.has(q.id)).map((q) => q.id));
+      let k = 0; const by = splitRounds(c.quota, R);
+      for (let r = 0; r < R; r++) { fresh[r].push(...pool.slice(k, k + by[r])); k += by[r]; }
+    }
+    if (!fresh.some((x) => x.length)) { err = [409, 'bank_empty', '冇題目可以派']; return undefined; }
+    fresh.forEach((x, r) => { d.rounds[r][team] = shuffle(x); });
+    d.n = (d.n || 0) + 1;
+    return m;
+  });
+  if (err) fail(...err);
+  return { ok: true };
+}
 /** 逐隊檢查 / 換題: swap one dealt question of a team that has not played yet for another unused question of the SAME category
  *  (never one that is already dealt to any team or was shown tonight), or reroll that slot at random */
 async function dealSwap(req, s, reroll) {
@@ -506,7 +569,7 @@ async function dealSwap(req, s, reroll) {
   await update(s, 'meta', (m) => {
     settleMeta(m);
     const d = m.deal;
-    if (!d || !d.rounds) { err = [409, 'no_deal', '未派題，請先撳「重新派題」']; return undefined; }
+    if (!d || !d.rounds) { err = [409, 'no_deal', '未派題，請先撳「派題（準備）」']; return undefined; }
     const list = d.rounds[ri] && d.rounds[ri][team];
     if (!list) { err = [400, 'bad_slot', '回合、隊伍或者題號唔啱']; return undefined; }
     const live = m.turn && (m.phase === 'count' || m.phase === 'play' || m.phase === 'paused') ? m.turn : null;
@@ -542,7 +605,7 @@ async function skipTurn(req, s) {
     if (m.phase !== 'lobby') { err = [409, 'busy_turn', '只可以喺隊與隊之間（未撳「開始」）跳過回合']; return undefined; }
     fitMeta(m, n);
     const team = cfg.team, rno = turnRound(m, team);
-    if (rno > cfg.rounds) { err = [409, 'rounds_done', '所有回合都玩晒喇']; return undefined; }
+    if (m.deal && m.deal.rounds ? rno > m.deal.rounds.length : rno > cfg.rounds) { err = [409, 'rounds_done', '所有回合都玩晒喇']; return undefined; }
     if (rno > m.round && m.round) { m.round = rno; m.roundTeams = Array(n).fill(false); }
     if (!m.round) m.round = 1;
     const skipOne = (t) => { m.roundTeams[t] = true; m.history.push({ round: m.round, team: t, mode: cfg.mode, limit: cfg.seconds, correct: 0, skipped: 0, voided: 0, ms: 0, reason: 'skip-round', skippedRound: true }); };
@@ -667,7 +730,7 @@ async function renameCat(req, s) {
     if (to !== b.name && d.cats.includes(to)) fail(409, 'cat_exists', '已經有呢個類別');
     d.cats[i] = to; for (const q of d.qs) if (q.cat === b.name) q.cat = to;
   });
-  await update(s, 'config', (c) => { c = c || {}; if (Array.isArray(c.off)) c.off = c.off.map((x) => (x === b.name ? to : x)); return c; }, true);
+  await update(s, 'config', (c) => { c = c || {}; if (Array.isArray(c.off)) c.off = c.off.map((x) => (x === b.name ? to : x)); if (c.catN && typeof c.catN === 'object' && Object.prototype.hasOwnProperty.call(c.catN, b.name)) { c.catN[to] = c.catN[b.name]; delete c.catN[b.name]; } return c; }, true);
   return { ok: true };
 }
 async function removeCat(req, s) {
@@ -758,6 +821,7 @@ const ROUTES = {
   'POST admin/config': setConfig,
   'POST admin/start': start,
   'POST admin/deal': withState(deal),
+  'POST admin/deal-team': withState(dealTeam),
   // the judging buttons answer with the fresh admin state, so the host's screen updates without another request
   'POST admin/ok': withState((req, s) => mark(s, 'ok')),
   'POST admin/skip': withState((req, s) => mark(s, 'skip')),

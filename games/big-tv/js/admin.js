@@ -62,6 +62,19 @@
     });
   })();
 
+  function renderCatN(s) {
+    var box = $('catN'); if (!box || !s.plan || !s.plan.all) return;
+    if (box.contains(document.activeElement) && document.activeElement !== document.body && box.dataset.busy === '1') return;
+    var n = s.teams.length;
+    box.innerHTML = s.plan.all.map(function (k) {
+      var off = k.count === 0;
+      return '<div class="bt-catn__row' + (off ? ' is-off' : '') + (k.short ? ' is-short' : '') + '" data-row="' + BT.esc(k.name) + '">' +
+        '<div class="bt-catn__m"><b>' + BT.esc(k.name) + '</b><small>' + (off ? '唔用' : '需要 ' + k.need + ' 題（' + k.count + ' × ' + n + ' 隊）· 有 ' + k.avail + ' 題') + (k.short ? ' · ⚠ 唔夠' : '') + '</small></div>' +
+        '<button type="button" class="btn btn--ghost bt-s bt-s--sq" data-cn="' + BT.esc(k.name) + '" data-d="-1" aria-label="' + BT.esc(k.name) + ' 減 1 題"' + (off ? ' disabled' : '') + '>−</button>' +
+        '<b class="bt-catn__v" data-cnv="' + BT.esc(k.name) + '">' + k.count + '</b>' +
+        '<button type="button" class="btn btn--ghost bt-s bt-s--sq" data-cn="' + BT.esc(k.name) + '" data-d="1" aria-label="' + BT.esc(k.name) + ' 加 1 題"' + (k.count >= 40 ? ' disabled' : '') + '>＋</button></div>';
+    }).join('');
+  }
   /* ---------- tabs ---------- */
   function setTab(t, quiet) {
     tab = t; try { sessionStorage.setItem(TABKEY, t); } catch (e) {}
@@ -178,10 +191,10 @@
     if (!$('nameList').contains(document.activeElement) || $('nameList').children.length !== n) {
       $('nameList').innerHTML = s.teams.map(function (nm, i) { return '<div class="bt-name bt-t' + (i % 8) + '"><i></i><input class="input bt-in" data-name="' + i + '" value="' + BT.esc(nm) + '" maxlength="10" aria-label="第 ' + (i + 1) + ' 隊名稱" autocomplete="off" /></div>'; }).join('');
     }
-    $('catOn').innerHTML = s.cats.map(function (k) { return '<button type="button" class="btn btn--ghost bt-cat ' + (k.on ? 'is-on' : 'is-off') + '" data-cat="' + BT.esc(k.name) + '" aria-pressed="' + k.on + '">' + BT.esc(k.name) + ' <small>' + k.left + '/' + k.n + '</small></button>'; }).join('');
+    renderCatN(s);
     $('rdV').textContent = c.rounds; $('rdMinus').disabled = c.rounds <= 1 || s.history.length > 0; $('rdPlus').disabled = c.rounds >= 6 || s.history.length > 0; $('pV').textContent = c.perCat; $('tqV').textContent = c.total > 0 ? c.total : '自動';
     var pl = s.plan;
-    $('plan').innerHTML = '<p class="bt-plan__t">每隊每回合 <b>' + pl.perTeam + '</b> 題' + (pl.perTeam < pl.want ? '（想要 ' + pl.want + '）' : '') + ' × ' + pl.rounds + ' 回合 = 每隊共 <b>' + pl.perTeamAll + '</b> 題 · ' + pl.n + ' 隊</p>' +
+    $('plan').innerHTML = '<p class="bt-plan__t">每隊全場 <b>' + pl.perTeam + '</b> 題' + (pl.perTeam < pl.want ? '（想要 ' + pl.want + '）' : '') + ' · ' + pl.rounds + ' 個回合 · ' + pl.n + ' 隊</p>' +
       '<ul class="bt-plan__c">' + pl.cats.map(function (k) { return '<li' + (k.short ? ' class="is-short"' : '') + '>' + BT.esc(k.name) + ' <b>' + k.quota + '</b>' + (k.short ? '（想要 ' + k.want + '）' : '') + '</li>'; }).join('') + '</ul>' +
       pl.notes.map(function (x) { return '<p class="bt-plan__n">' + BT.esc(x) + '</p>'; }).join('') + pl.warns.map(function (x) { return '<p class="bt-plan__w">⚠ ' + BT.esc(x) + '</p>'; }).join('');
     $('bDeal').disabled = !(s.phase === 'lobby' || s.phase === 'end');
@@ -205,11 +218,12 @@
     clearTimeout(nameT);
     nameT = setTimeout(function () { var names = [].map.call($('nameList').querySelectorAll('[data-name]'), function (i) { return i.value; }); cfg({ teams: names }, 'nameMsg'); }, 700);
   });
-  $('catOn').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-cat]'); if (!b) return;
-    var name = b.getAttribute('data-cat'), off = st.config.off.slice(), i = off.indexOf(name);
-    if (i >= 0) off.splice(i, 1); else off.push(name);
-    cfg({ off: off }, 'dealMsg');
+  $('catN').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-cn]'); if (!b || !st || !st.plan) return;
+    var name = b.getAttribute('data-cn'), d = +b.getAttribute('data-d'), cur = 0;
+    (st.plan.all || []).forEach(function (k) { if (k.name === name) cur = k.count; });
+    var o = {}; o[name] = Math.max(0, Math.min(40, cur + d));
+    cfg({ catN: o }, 'dealMsg');
   });
   $('rdMinus').addEventListener('click', function () { cfg({ rounds: Math.max(1, st.config.rounds - 1) }, 'dealMsg'); });
   $('rdPlus').addEventListener('click', function () { cfg({ rounds: Math.min(6, st.config.rounds + 1) }, 'dealMsg'); });
@@ -221,7 +235,8 @@
   $('tqAuto').addEventListener('click', function () { cfg({ total: 0 }, 'dealMsg'); });
   $('bDeal').addEventListener('click', function () {
     msg('dealMsg', '');
-    WWYF.admin('POST', 'deal', {}).then(function (r) { if (r.state) render(r.state); msg('dealMsg', '已經重新派題（每隊自己一份，唔會重複）'); }).catch(function (e) { fail(e, 'dealMsg'); });
+    if (st && st.deal && !confirmed(this, '再撳確認重新派題')) return;
+    WWYF.admin('POST', 'deal', {}).then(function (r) { if (r.state) render(r.state); msg('dealMsg', '已經派題（每隊自己一份，唔會重複）。喺下面「逐隊檢查 / 換題」睇每隊嘅題目。'); }).catch(function (e) { fail(e, 'dealMsg'); });
   });
 
   /* ---------- 逐隊檢查 / 換題 ---------- */
@@ -233,11 +248,14 @@
     if (rvTeam >= n) rvTeam = 0;
     $('rvTeams').innerHTML = s.teams.map(function (nm, i) { return '<button type="button" class="btn btn--ghost bt-chip bt-t' + (i % 8) + (rvTeam === i ? ' is-sel' : '') + '" data-rv="' + i + '"><i>' + BT.esc(nm) + '</i></button>'; }).join('');
     $('rvGo').hidden = !(s.phase === 'lobby' || s.phase === 'end');
-    if (!d) { $('rvMain').hidden = false; $('rvPick').hidden = true; $('rvTeams').hidden = true; $('rvNote').textContent = '未派題 — 先喺上面撳「重新派題」，之後就可以逐隊、逐回合檢查同換題。'; $('rvList').innerHTML = ''; return; }
+    $('bDeal').textContent = d ? '重新派題（全部隊伍）' : '派題（準備）';
+    $('rvTools').hidden = !d; $('rvStale').hidden = !(d && d.stale);
+    $('rvTeamRedeal').textContent = '重派' + s.teams[rvTeam];
+    if (!d) { $('rvMain').hidden = false; $('rvPick').hidden = true; $('rvTeams').hidden = true; $('rvNote').textContent = '未派題 — 先撳「派題（準備）」，之後就可以逐隊、逐回合檢查同換題。'; $('rvList').innerHTML = ''; return; }
     $('rvTeams').hidden = false;
     if (rvSlot >= 0 && (!d.lists[rvRound] || !d.editable[rvRound][rvTeam] || rvSlot >= d.lists[rvRound][rvTeam].length)) rvSlot = -1;
     $('rvMain').hidden = rvSlot >= 0; $('rvPick').hidden = rvSlot < 0;
-    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，每回合每類一題（撳「換題」揀同類別嘅另一題；🔀 隨機換一條）';
+    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，（撳「換題」揀同類別嘅另一題；🔀 隨機換一條）';
     $('rvList').innerHTML = d.lists.map(function (rl, r) {
       var list = rl[rvTeam] || [], ok = d.editable[r][rvTeam];
       return '<h3 class="bt-rv__h">第' + BT.zhNum(r + 1) + '回合 <small>' + list.length + ' 題' + (ok ? '' : ' · 已經開始 / 玩完，唔可以換') + '</small></h3>' + list.map(function (id, k) {
@@ -275,6 +293,18 @@
     var b = e.target.closest('[data-to]'); if (!b) return;
     var k = rvSlot, old = qLabel(qById(st.deal.lists[rvRound][rvTeam][k]));
     WWYF.admin('POST', 'deal-swap', { round: rvRound, team: rvTeam, index: k, to: b.getAttribute('data-to') }).then(function (res) { rvSlot = -1; render(res.state); msg('rvMsg', '已經將「' + old + '」換成「' + qLabel(qById(res.to)) + '」'); }).catch(function (er) { fail(er, 'rvMsg'); });
+  });
+  function redealAll(btn, msgId) {
+    if (!st || !st.deal || confirmed(btn, '再撳確認重新派題')) {
+      WWYF.admin('POST', 'deal', {}).then(function (r) { if (r.state) render(r.state); msg(msgId, '已經重新派題（全部隊伍）'); }).catch(function (e) { fail(e, msgId); });
+    }
+  }
+  $('rvAllRedeal').addEventListener('click', function () { redealAll(this, 'rvMsg'); });
+  $('rvRedeal').addEventListener('click', function () { redealAll(this, 'rvMsg'); });
+  $('rvTeamRedeal').addEventListener('click', function () {
+    if (!confirmed(this, '再撳確認重派')) return;
+    var t = rvTeam;
+    WWYF.admin('POST', 'deal-team', { team: t }).then(function (r) { if (r.state) render(r.state); msg('rvMsg', '已經重派' + st.teams[t] + '（其他隊不變）'); }).catch(function (e) { fail(e, 'rvMsg'); });
   });
   $('rvGo').addEventListener('click', function () { setTab('play'); });
   $('fx').addEventListener('click', function (e) { var b = e.target.closest('[data-fx]'); if (b) cfg({ effect: b.getAttribute('data-fx') }, 'dealMsg'); });
