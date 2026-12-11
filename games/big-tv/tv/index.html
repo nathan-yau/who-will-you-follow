@@ -10,40 +10,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
   <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=21" />
+  <link rel="stylesheet" href="../css/tv.css?v=20" />
 </head>
 <body>
   <main class="tv" id="tv">
     <div class="tv-stage" id="stage">
       <div class="bt-card" id="card" aria-hidden="true"></div>
-      <!-- idle animation on the waiting screens only (cover / 準備開始, and the next-team 準備 screen): a little bear strolls along the bottom and yawns now and then, balloons drift up at the sides. Decoration only: aria-hidden, no pointer events, never over the text. -->
-      <div class="bt-idle" id="idle" aria-hidden="true" hidden>
-        <i class="bt-idle__b b1"></i><i class="bt-idle__b b2"></i><i class="bt-idle__b b3"></i><i class="bt-idle__b b4"></i>
-        <div class="bt-idle__walker">
-          <svg class="bt-idle__bear" viewBox="0 0 64 64">
-            <g class="bt-idle__body">
-              <ellipse class="bt-leg l1" cx="24" cy="57" rx="6" ry="4.5" fill="#a4704a" stroke="#6e462d" stroke-width="1.6"/>
-              <ellipse class="bt-leg l2" cx="41" cy="57" rx="6" ry="4.5" fill="#a4704a" stroke="#6e462d" stroke-width="1.6"/>
-              <ellipse cx="32" cy="43" rx="16" ry="14" fill="#c08a5c" stroke="#6e462d" stroke-width="1.8"/>
-              <ellipse cx="32" cy="46" rx="9" ry="8" fill="#f3dcb8"/>
-              <circle cx="18" cy="13" r="6" fill="#c08a5c" stroke="#6e462d" stroke-width="1.8"/>
-              <circle cx="46" cy="13" r="6" fill="#c08a5c" stroke="#6e462d" stroke-width="1.8"/>
-              <circle cx="18" cy="13" r="2.8" fill="#f0bfa6"/><circle cx="46" cy="13" r="2.8" fill="#f0bfa6"/>
-              <circle cx="32" cy="24" r="17" fill="#c08a5c" stroke="#6e462d" stroke-width="1.8"/>
-              <ellipse class="bt-arm a1" cx="17" cy="42" rx="4.5" ry="6.5" fill="#c08a5c" stroke="#6e462d" stroke-width="1.6"/>
-              <g class="bt-arm a2"><ellipse cx="47" cy="42" rx="4.5" ry="6.5" fill="#c08a5c" stroke="#6e462d" stroke-width="1.6"/></g>
-              <circle cx="23.5" cy="29" r="2.6" fill="#f0a9a0" opacity=".8"/><circle cx="40.5" cy="29" r="2.6" fill="#f0a9a0" opacity=".8"/>
-              <g class="bt-eyes-open"><circle cx="26" cy="23" r="2.3" fill="#4a2f1d"/><circle cx="38" cy="23" r="2.3" fill="#4a2f1d"/><circle cx="26.8" cy="22.2" r=".8" fill="#fff"/><circle cx="38.8" cy="22.2" r=".8" fill="#fff"/></g>
-              <g class="bt-eyes-shut" opacity="0"><path d="M23.5 23.5 q2.5 2.2 5 0" fill="none" stroke="#4a2f1d" stroke-width="1.6" stroke-linecap="round"/><path d="M35.5 23.5 q2.5 2.2 5 0" fill="none" stroke="#4a2f1d" stroke-width="1.6" stroke-linecap="round"/></g>
-              <ellipse cx="32" cy="28.5" rx="5.5" ry="4" fill="#f3dcb8"/>
-              <ellipse cx="32" cy="27.2" rx="2.2" ry="1.6" fill="#5a3a24"/>
-              <path class="bt-mouth" d="M29.5 30.5 q2.5 2.4 5 0" fill="none" stroke="#5a3a24" stroke-width="1.3" stroke-linecap="round"/>
-              <ellipse class="bt-yawn" cx="32" cy="31.5" rx="2.6" ry="3.3" fill="#7a3e3a" stroke="#5a3a24" stroke-width="1" opacity="0"/>
-              <g class="bt-zzz" opacity="0"><text x="49" y="12" font-family="'Huninn TV', sans-serif" font-size="9" fill="#6e462d">z</text><text x="54" y="6" font-family="'Huninn TV', sans-serif" font-size="6" fill="#6e462d">z</text></g>
-            </g>
-          </svg>
-        </div>
-      </div>
       <!-- 封面: before the admin presses 開始 for the first time -->
       <section class="bt-cover bt-box" id="cover" hidden>
         <h1 class="bt-cover__t">大電視</h1>
@@ -105,6 +77,6 @@
   <audio id="aSfx_fanfare" src="../audio/fanfare.mp3" preload="auto"></audio>
   <script src="../js/common.js?v=18"></script>
   <script src="../js/audio.js?v=1"></script>
-  <script src="../js/tv.js?v=27"></script>
+  <script src="../js/tv.js?v=26"></script>
 </body>
 </html>
