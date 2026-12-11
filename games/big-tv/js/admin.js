@@ -8,6 +8,7 @@
   var AUTOS = [0, 6, 10, 15], LEADS = [3, 5, 0], PAGE = 40;
   var st = null, got = 0, timer = 0, q = Promise.resolve(), cq = Promise.resolve(), pending = 0, confirmEl = null, confirmT = 0;
   var tab = 'play', adjIdx = -1, nameT = 0;
+  var picked = {};
   var db = null, selCat = '', search = '', noPic = false, shown = PAGE, ed = null, mgrView = 'list', renamingCat = '';
 
   function msg(id, t, err) { var e = $(id); if (!e) return; e.textContent = t || ''; e.classList.toggle('is-err', !!err); }
@@ -84,9 +85,9 @@
   function statusText(s) {
     var t = s.turn, name = function (i) { return BT.esc(s.teams[i]); };
     if (s.screen === 'howto') return '玩法說明中 <small>（TV 顯示緊）</small>';
-    if (s.phase === 'lobby') return (s.roundNo && s.roundNo <= s.roundsTotal ? '<b>第' + BT.zhNum(s.roundNo) + '回合</b> · ' : '') + '準備：<b class="bt-c' + (s.setup.team % 8) + '">' + name(s.setup.team) + '</b> · ' + BT.esc(BT.modeName(s.setup.mode)) + (s.played || s.history.length ? ' <small>· 已完成 ' + s.history.length + ' 隊</small>' : '');
+    if (s.phase === 'lobby') return (s.roundNo && s.roundNo <= s.roundsTotal ? '<b>第' + BT.zhNum(s.roundNo) + '回合</b> · ' : '') + '準備：<b class="bt-c' + (s.setup.team % 8) + '">' + name(s.setup.team) + '</b>' + (s.played || s.history.length ? ' <small>· 已完成 ' + s.history.length + ' 隊</small>' : '');
     if (s.phase === 'count') return '預備… <b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> 即將開始';
-    if (s.phase === 'play') return '比賽中：<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> · ' + BT.esc(BT.modeName(t.mode)) + ' <small>答中 ' + t.correct + ' · 跳過 ' + t.skipped + ' · 作廢 ' + t.voided + '</small>';
+    if (s.phase === 'play') return '比賽中：<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b>' + ' <small>答中 ' + t.correct + ' · 跳過 ' + t.skipped + ' · 作廢 ' + t.voided + '</small>';
     if (s.phase === 'paused') return '暫停中 <small>· ' + name(t.team) + '</small>';
     if (s.phase === 'end') return '<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> 完成：' + BT.esc(BT.reasonText(t.reason) || '完') + ' <small>答中 ' + t.correct + '</small>';
     if (s.phase === 'over') return '已公佈結果' + (s.winners && s.winners.length === 1 ? '：<b>' + name(s.winners[0]) + '</b> 勝出' : '：打和');
@@ -109,7 +110,7 @@
     st = s; got = Date.now();
     var ph = s.phase, t = s.turn, live = ph === 'play' || ph === 'paused', cnt = ph === 'count', how = s.screen === 'howto';
     $('status').innerHTML = statusText(s);
-    $('modeLbl').textContent = BT.modeName(t && ph !== 'lobby' ? t.mode : s.setup.mode);
+    $('modeLbl').hidden = true;   // only one mode: no mode label
     renderChips(s);
     // the question on screen (host sees the answer)
     var box = $('wordBox'), word = t && (live || ph === 'end') ? t.word : '';
@@ -329,9 +330,12 @@
     var list = filtered();
     $('mgrHint').textContent = list.length + ' / ' + db.qs.length + ' 題 · 有圖 ' + db.qs.filter(function (x) { return x.src !== 'none'; }).length;
     $('qNoPic').setAttribute('aria-pressed', String(noPic)); $('qNoPic').classList.toggle('is-on', noPic);
+    $('selBar').hidden = !selCat;
+    if (!selCat) { picked = {}; $('selBox').hidden = true; }
+    renderSel();
     $('qList').innerHTML = list.slice(0, shown).map(function (x) {
-      return '<button type="button" class="bt-q" data-id="' + BT.esc(x.id) + '">' + (x.img ? '<img src="' + BT.esc(BT.imgUrl(x.img)) + '" alt="" loading="lazy" />' : '<i class="bt-q__noimg">字</i>') +
-        '<span class="bt-q__m"><b>' + BT.esc(x.text || '（淨圖片）') + '</b><small>' + BT.esc(x.cat) + (x.era ? ' · ' + BT.esc(x.era) : '') + ' · ' + SRC[x.src] + '</small></span><span class="bt-q__go">›</span></button>';
+      return '<div class="bt-qrow' + (selCat ? ' has-pick' : '') + '">' + (selCat ? '<label class="bt-pickbox"><input type="checkbox" data-pick="' + BT.esc(x.id) + '"' + (picked[x.id] ? ' checked' : '') + ' aria-label="揀 ' + BT.esc(x.text || '呢題') + '" /></label>' : '') + '<button type="button" class="bt-q" data-id="' + BT.esc(x.id) + '">' + (x.img ? '<img src="' + BT.esc(BT.imgUrl(x.img)) + '" alt="" loading="lazy" />' : '<i class="bt-q__noimg">字</i>') +
+        '<span class="bt-q__m"><b>' + BT.esc(x.text || '（淨圖片）') + '</b><small>' + BT.esc(x.cat) + (x.era ? ' · ' + BT.esc(x.era) : '') + ' · ' + SRC[x.src] + '</small></span><span class="bt-q__go">›</span></button></div>';
     }).join('') || '<p class="hint">冇符合嘅題目。</p>';
     $('qMoreRows').hidden = list.length <= shown; $('qMoreRows').textContent = '睇更多（尚有 ' + Math.max(0, list.length - shown) + ' 題）';
     $('restoreN').textContent = db.seed.n;
@@ -343,12 +347,31 @@
   }
   $('qCats').addEventListener('click', function (e) {
     var b = e.target.closest('[data-qcat]'); if (!b) return;
-    selCat = b.getAttribute('data-qcat'); shown = PAGE; try { localStorage.setItem(CKEY, selCat); } catch (x) {}
+    selCat = b.getAttribute('data-qcat'); shown = PAGE; picked = {}; $('selBox').hidden = true; try { localStorage.setItem(CKEY, selCat); } catch (x) {}
     renderBank();
   });
   $('qSearch').addEventListener('input', function () { search = this.value; shown = PAGE; renderBank(); });
   $('qNoPic').addEventListener('click', function () { noPic = !noPic; shown = PAGE; renderBank(); });
   $('qMoreRows').addEventListener('click', function () { shown += PAGE; renderBank(); });
+
+  /* ---------- multi-select delete (inside one category) ---------- */
+  function visibleList() { return filtered(); }
+  function pickedIds() { return Object.keys(picked).filter(function (k) { return picked[k] && db && db.qs.some(function (x) { return x.id === k; }); }); }
+  function renderSel() {
+    var n = pickedIds().length;
+    $('selDel').textContent = '刪除已選（' + n + '）'; $('selDel').disabled = !n;
+    if (!n) $('selBox').hidden = true;
+  }
+  $('qList').addEventListener('change', function (e) { var c = e.target.closest('[data-pick]'); if (!c) return; picked[c.getAttribute('data-pick')] = c.checked; $('selBox').hidden = true; renderSel(); });
+  $('selAll').addEventListener('click', function () { visibleList().forEach(function (x) { picked[x.id] = true; }); $('selBox').hidden = true; renderBank(); });
+  $('selNone').addEventListener('click', function () { picked = {}; $('selBox').hidden = true; renderBank(); });
+  $('selDel').addEventListener('click', function () { var n = pickedIds().length; if (!n) return; $('selN').textContent = n; $('selBox').hidden = false; $('selBox').scrollIntoView({ block: 'nearest' }); });
+  $('selNo').addEventListener('click', function () { $('selBox').hidden = true; });
+  $('selYes').addEventListener('click', function () {
+    var ids = pickedIds(); if (!ids.length) return;
+    $('selYes').disabled = true;
+    WWYF.admin('POST', 'questions-remove', { ids: ids }).then(function (r) { picked = {}; $('selBox').hidden = true; msg('qMsg', '已刪除 ' + r.removed + ' 題'); return loadDb(); }).catch(function (e) { fail(e, 'qMsg'); }).then(function () { $('selYes').disabled = false; });
+  });
   $('qList').addEventListener('click', function (e) { var b = e.target.closest('[data-id]'); if (b) openEdit(b.getAttribute('data-id')); });
   $('qNew').addEventListener('click', function () { openEdit(null); });
 

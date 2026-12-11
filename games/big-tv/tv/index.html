@@ -10,19 +10,25 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
   <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=15" />
+  <link rel="stylesheet" href="../css/tv.css?v=16" />
 </head>
 <body>
   <main class="tv" id="tv">
     <div class="tv-stage" id="stage">
       <div class="bt-card" id="card" aria-hidden="true"></div>
+      <!-- 封面: before the admin presses 開始 for the first time -->
+      <section class="bt-cover bt-box" id="cover" hidden>
+        <h1 class="bt-cover__t">大電視</h1>
+        <p class="bt-cover__s">準備開始</p>
+      </section>
+
       <!-- 準備 / 下一隊: nothing is running -->
       <section class="bt-lobby bt-box" id="lobby">
         <h1 class="bt-logo">大電視</h1>
         <div class="bt-next" id="next">
           <p class="bt-next__l" id="nextL">輪到</p>
           <p class="bt-next__t" id="nextT">紅隊</p>
-          <p class="bt-next__m" id="nextM"></p>
+          <p class="bt-next__m" id="nextM" hidden></p>
           <p class="bt-next__r" id="nextR"></p>
         </div>
       </section>
@@ -60,6 +66,6 @@
   <script src="../../../shared/components/confetti.js?v=1"></script>
   <script src="../../../shared/components/howto.js?v=1"></script>
   <script src="../js/common.js?v=16"></script>
-  <script src="../js/tv.js?v=19"></script>
+  <script src="../js/tv.js?v=21"></script>
 </body>
 </html>

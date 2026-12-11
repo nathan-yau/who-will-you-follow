@@ -200,4 +200,4 @@ Game flow: **等候 (bubble battle) → 身份揭曉 → Round 1 → Round 2 →
 
 Default roles (17): 真正領袖 1 · 假領袖 3 · 真領袖支持者 1 · 假領袖支持者 2 · 平民 10.
 
-Deploy: `npm i && netlify deploy --prod`.
+Deploy: `npm i && netlify deploy --prod`. Run `npm i` first (or deploy from a checkout where it has been run): the function imports `@netlify/blobs` from `node_modules`, and `node_modules/` is not in git. Without it the deploy fails or the API cannot start.

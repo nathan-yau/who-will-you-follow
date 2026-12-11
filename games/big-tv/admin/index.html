@@ -8,13 +8,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Chiron+GoRound+TC:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../../platform/css/admin.css?v=7" />
-  <link rel="stylesheet" href="../css/admin.css?v=7" />
+  <link rel="stylesheet" href="../../../platform/css/admin.css?v=9" />
+  <link rel="stylesheet" href="../css/admin.css?v=9" />
 </head>
 <body>
   <header class="top">
-    <a class="top__back" href="../../../admin/">‹ 遊戲之夜</a>
-    <h1>大電視</h1>
+    <div class="top__brand">
+      <a class="top__back" href="../../../admin/" title="返回遊戲之夜">‹ 遊戲之夜</a>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#ec8c7b"><ellipse cx="16" cy="21.5" rx="7.6" ry="6.4"/><ellipse cx="7" cy="13.5" rx="3.1" ry="3.8"/><ellipse cx="12.4" cy="7.6" rx="3.1" ry="3.9"/><ellipse cx="19.6" cy="7.6" rx="3.1" ry="3.9"/><ellipse cx="25" cy="13.5" rx="3.1" ry="3.8"/></g></svg>
+      <h1>大電視</h1>
+    </div>
     <div class="top__right" id="topRight" hidden><a class="top__tv" href="../tv/" target="_blank" rel="noopener">TV</a></div>
   </header>
   <main>
@@ -39,7 +42,7 @@
       <div id="tab-play">
         <section class="card sec bt-live" id="live">
           <p class="bt-status" id="status">載入中…</p>
-          <div class="bt-clockrow"><em id="modeLbl">普通</em><b class="gn-time" id="clock">1:30</b></div>
+          <div class="bt-clockrow"><em id="modeLbl" hidden></em><b class="gn-time" id="clock">1:30</b></div>
           <div class="bt-chips bt-chips--score" id="chips" aria-label="各隊分數（撳一下可以改分）"></div>
           <div class="bt-adjust" id="adjust" hidden>
             <b id="adjName">紅隊</b>
@@ -61,14 +64,14 @@
             <button class="bt-s" type="button" id="bUndo">↶ 還原上一個</button>
             <button class="bt-s bt-s--danger" type="button" id="bEnd">提早結束</button>
           </div>
+          <div class="bt-row" id="skipRow" hidden>
+            <button class="bt-s bt-s--danger" type="button" id="bSkipTeam">跳過此隊今回合</button>
+            <button class="bt-s bt-s--danger" type="button" id="bSkipRound">跳過成個回合</button>
+          </div>
           <div class="bt-row bt-row--main" id="flow">
             <button class="bt-b bt-b--go" type="button" id="bStart">開始</button>
             <button class="bt-b bt-b--go" type="button" id="bNext">下一隊</button>
             <button class="bt-b bt-b--fin" type="button" id="bFinish">公佈結果</button>
-          </div>
-          <div class="bt-row" id="skipRow" hidden>
-            <button class="bt-s bt-s--danger" type="button" id="bSkipTeam">跳過此隊今回合</button>
-            <button class="bt-s bt-s--danger" type="button" id="bSkipRound">跳過成個回合</button>
           </div>
           <div class="bt-row" id="subRow">
             <button class="bt-s" type="button" id="bHowto">玩法說明</button>
@@ -212,6 +215,15 @@
               <button class="bt-s" type="button" id="qLinesBtn">貼上多行</button>
             </div>
             <p class="hint" id="qMsg" role="status"></p>
+            <div class="bt-sel" id="selBar" hidden>
+              <button class="bt-s" type="button" id="selAll">全選</button>
+              <button class="bt-s" type="button" id="selNone">取消全選</button>
+              <button class="bt-s bt-s--danger" type="button" id="selDel" disabled>刪除已選（0）</button>
+            </div>
+            <div class="bt-confirm" id="selBox" hidden>
+              <p>會刪除已選嘅 <b id="selN">0</b> 題（包括佢哋嘅圖片），刪咗就唔會再出。確定？</p>
+              <div class="bt-row"><button class="bt-s" type="button" id="selNo">唔好</button><button class="bt-s bt-s--danger" type="button" id="selYes">確定刪除</button></div>
+            </div>
             <div class="bt-qlist" id="qList"></div>
             <button class="bt-s bt-s--block" type="button" id="qMoreRows" hidden>睇更多</button>
             <div class="bt-restore">
@@ -272,6 +284,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=15"></script>
-  <script src="../js/admin.js?v=12"></script>
+  <script src="../js/admin.js?v=15"></script>
 </body>
 </html>

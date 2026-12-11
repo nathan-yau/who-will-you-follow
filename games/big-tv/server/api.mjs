@@ -446,7 +446,7 @@ async function pause(req, s) {
   return { ok: true };
 }
 async function endEarly(req, s) {
-  await onTurn(s, (m) => { endTurn(m, 'host'); return true; }, ['play', 'paused']);
+  await onTurn(s, (m) => { endTurn(m, 'host'); return true; }, ['count', 'play', 'paused']);   // 提早結束 also works during the 預備 countdown
   return { ok: true };
 }
 /** 下一隊: the next team is up (the mode / time stay as set in the admin) */
@@ -629,6 +629,19 @@ async function updateQuestion(req, s) {
   await dropImage(s, oldImg);
   return { ok: true, q: qView(found) };
 }
+/** 刪除已選: delete several questions in ONE write, so the bank never ends up half-deleted */
+async function removeQuestions(req, s) {
+  const b = await body(req);
+  if (!Array.isArray(b.ids) || !b.ids.length || b.ids.length > 1000) fail(400, 'bad_ids', '請揀要刪除嘅題目');
+  const want = new Set(b.ids.map(String));
+  const gone = await mutDb(s, (d) => {
+    const out = d.qs.filter((x) => want.has(x.id));
+    d.qs = d.qs.filter((x) => !want.has(x.id));
+    return out;
+  });
+  for (const q of gone) await dropImage(s, q.img);
+  return { ok: true, removed: gone.length };
+}
 async function removeQuestion(req, s) {
   const b = await body(req);
   const gone = await mutDb(s, (d) => {
@@ -764,6 +777,7 @@ const ROUTES = {
   'POST admin/question-add': addQuestion,
   'POST admin/question-update': updateQuestion,
   'POST admin/question-remove': removeQuestion,
+  'POST admin/questions-remove': removeQuestions,
   'POST admin/cat-add': addCat,
   'POST admin/cat-rename': renameCat,
   'POST admin/cat-remove': removeCat,

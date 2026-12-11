@@ -1722,7 +1722,8 @@ export async function handle(req, path, context) {
     await getRoleCounts(st, true);   // keeps SLOT_N (number of leader cards) current — one cached read per 3 s
     return json(req, 200, await route(req, st, context));
   } catch (e) {
-    if (e instanceof HttpError) return json(req, e.status, { error: e.code, message: e.message });
+    // recognise our HTTP errors by their shape, not instanceof: adminLogin (core.mjs) throws core's own HttpError class, which is a different class object after bundling
+    if (e && Number.isInteger(e.status) && e.status >= 400 && e.status < 600 && typeof e.code === 'string') return json(req, e.status, { error: e.code, message: e.message });
     console.error(e);
     return json(req, 500, { error: 'server_error', message: '伺服器錯誤，請稍後再試' });
   }

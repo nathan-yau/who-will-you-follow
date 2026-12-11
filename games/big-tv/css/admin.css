@@ -182,3 +182,71 @@ select.bt-in { appearance: auto; }
 .bt-rv__h { margin: 12px 0 2px; font-size: 17px; font-weight: 800; color: var(--green-d); } .bt-rv__h small { font-weight: 400; color: var(--muted); font-size: 13px; }
 
 .bt-num { width: 96px; min-height: 52px; text-align: center; font-size: 20px; font-weight: 700; }
+
+/* multi-select delete */
+.bt-sel { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bt-sel[hidden] { display: none; }
+.bt-qrow { display: flex; align-items: stretch; gap: 8px; }
+.bt-qrow .bt-q { flex: 1; min-width: 0; }
+.bt-pickbox { flex: none; width: 52px; min-height: 68px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: #fff; border: 2px solid var(--line); cursor: pointer; }
+.bt-pickbox input { width: 26px; height: 26px; accent-color: var(--green); margin: 0; }
+
+/* ===================== v3 redesign: match the WWYF host admin (meadow) =====================
+   Cream cards with a thin beige line, sage-green primary / white ghost / coral danger buttons, pill tabs,
+   Chiron GoRound TC. Phone first: every tap target stays ≥ 48 px, inputs 16 px, one column, nothing sticky/fixed. */
+body { background: #f5f3e8; }
+.top { position: static; height: auto; min-height: 52px; padding: calc(env(safe-area-inset-top) + 4px) 12px 4px; background: #e9f2e3; border-bottom: 1px solid #d9e4cf; }
+.top__brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.top__brand svg { width: 22px; height: 22px; flex: none; }
+.top h1 { flex: 0 1 auto; font-size: 17px; letter-spacing: 2px; }
+.top__back, .top__tv { min-height: 40px; padding: 0 12px; font-size: 13px; }
+main { max-width: 720px; }
+.card { background: var(--cream); border: 1.5px solid var(--line); border-radius: 16px; }
+.sec { padding: 12px 12px 12px; }
+.sec__h { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid #ece6d4; font-size: 15px; letter-spacing: 1.5px; font-weight: 700; flex-wrap: wrap; }
+.sec__h small { font-size: 12px; font-weight: 500; color: var(--ink2); letter-spacing: 0; }
+.hint { font-size: 13px; color: var(--ink2); line-height: 1.55; }
+
+/* tabs = WWYF segmented pill */
+.bt-tabs { display: flex; gap: 3px; margin: 10px 0 4px; padding: 3px; background: #fff; border: 1.5px solid #c9d7bd; border-radius: 999px; }
+.bt-tabs button { flex: 1 1 0; min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: var(--green-d); font: 700 15.5px "Chiron GoRound TC", system-ui, sans-serif; letter-spacing: 1px; box-shadow: none; }
+.bt-tabs button[aria-selected="true"] { background: var(--green); color: #fff; box-shadow: none; }
+
+/* buttons: flat, meadow hierarchy (no heavy 3D shadows) */
+.bt-b { border-radius: 16px; box-shadow: none; letter-spacing: 1px; }
+.bt-b:active:not(:disabled) { transform: scale(.98); box-shadow: none; }
+.bt-b--ok { background: var(--green); }
+.bt-b--go { background: var(--green); }
+.bt-b--fin { background: #fff; color: var(--green-d); border: 1.5px solid #c9d7bd; }
+.bt-b--skip { background: #fff; color: var(--green-d); border: 1.5px solid #c9d7bd; }
+.bt-b--void { background: #fff; color: var(--coral-d); border: 1.5px solid #ecc0b1; }
+.bt-b--clear { background: #e3a93a; color: #fff; box-shadow: none; border-radius: 16px; }
+.bt-s { border-width: 1.5px; }
+.bt-s.is-on { background: var(--green); border-color: var(--green); }
+.bt-s--wide { background: #fff; border-color: #c9d7bd; color: var(--green-d); }
+
+/* team colours: soft meadow palette instead of neon */
+.bt-t0 { --tc: #e0896f; } .bt-t1 { --tc: #7fa6c9; } .bt-t2 { --tc: #7fae6e; } .bt-t3 { --tc: #e3a93a; }
+.bt-t4 { --tc: #a98bc9; } .bt-t5 { --tc: #d9a066; } .bt-t6 { --tc: #6fb3ac; } .bt-t7 { --tc: #d98aa8; }
+.bt-c0 { color: #c96e55; } .bt-c1 { color: #4f7ea6; } .bt-c2 { color: #557c4b; } .bt-c3 { color: #a8781c; }
+.bt-chip { border-width: 2px; border-radius: 14px; text-shadow: none; min-height: 52px; }
+.bt-chip.is-on { border-color: #fff; box-shadow: 0 0 0 2.5px var(--green-d); }
+.bt-chip.is-sel { outline: 2.5px solid var(--ink); }
+#teamPick .bt-chip { background: #fff; color: var(--ink); border-color: var(--line); }
+#teamPick .bt-chip::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--tc); flex: none; }
+#teamPick .bt-chip.is-on, #teamPick .bt-chip.is-sel { background: var(--green-l); border-color: var(--green); outline: none; box-shadow: inset 0 0 0 1px var(--green); }
+#rvTeams .bt-chip { background: #fff; color: var(--ink); border-color: var(--line); }
+#rvTeams .bt-chip.is-on, #rvTeams .bt-chip.is-sel { background: var(--green-l); border-color: var(--green); outline: none; box-shadow: inset 0 0 0 1px var(--green); }
+
+/* live panel */
+.bt-live { border-color: #c9d7bd; }
+.bt-status { font-size: 15px; letter-spacing: .5px; }
+.bt-clockrow { margin-bottom: 8px; }
+.bt-clockrow b { font-size: 34px; color: var(--ink); }
+.bt-word { border-width: 1.5px; background: #fff; border-radius: 14px; }
+.bt-word b { letter-spacing: 2px; font-size: 36px; }
+.bt-adjust { background: #f4faee; border-color: #c9d7bd; border-width: 1.5px; }
+.bt-skips { background: #f4faee; border-color: #c9d7bd; color: var(--green-d); }
+.bt-skips small { color: var(--ink2); }
+.bt-plan, .bt-dealrow, .bt-q, .bt-rv__row, .bt-catrow, .bt-pickbox { border-width: 1.5px; }
+.bt-steps li { background: var(--green-l); }

@@ -197,7 +197,7 @@
     $('nextL').textContent = s.roundNo && s.roundNo <= (s.roundsTotal || 99) ? '第' + (BT.zhNum ? BT.zhNum(s.roundNo) : s.roundNo) + '回合' : '輪到';
     $('nextT').textContent = s.teams[su.team];
     $('nextT').className = 'bt-next__t bt-c' + su.team;
-    $('nextM').textContent = m.name;
+    $('nextM').hidden = true;   // only one mode: never show a mode name
     $('nextR').innerHTML = (m.ruleLines || [m.rule]).map(function (x) { return '<span>' + BT.esc(x) + '</span>'; }).join('');
   }
   function renderPlay(s) {
@@ -205,7 +205,7 @@
     renderQuestion(t);
     var cnt = s.phase === 'count';
     $('count').hidden = !cnt;
-    if (cnt) $('countWho').innerHTML = '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span> · ' + BT.esc(BT.modeName(t.mode));
+    if (cnt) $('countWho').innerHTML = '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span>';
     $('content').style.visibility = cnt ? 'hidden' : '';
     $('cat').style.visibility = cnt ? 'hidden' : '';
     $('paused').hidden = s.phase !== 'paused';
@@ -215,7 +215,7 @@
     if (key === endKey) return;
     endKey = key;
     $('endCard').innerHTML = '<p class="bt-end__why">' + BT.esc(BT.reasonText(t.reason) || '完成') + '</p>' +
-      '<p class="bt-end__who">' + (s.roundNo ? '第' + BT.zhNum(s.roundNo) + '回合 · ' : '') + '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span> · ' + BT.esc(BT.modeName(t.mode)) + '</p>';
+      '<p class="bt-end__who">' + (s.roundNo ? '第' + BT.zhNum(s.roundNo) + '回合 · ' : '') + '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span></p>';
     GNReveal.pop($('endCard'));
     if (t.reason === 'clear') GNConfetti.burst(stage, 60, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9']);
   }
@@ -237,7 +237,9 @@
     setBg(s.bg);
     var v = s.screen === 'howto' ? 'howto' : s.phase === 'lobby' ? 'lobby' : s.phase === 'over' ? 'over' : s.phase === 'end' ? 'end' : 'play';
     howto[v === 'howto' ? 'show' : 'hide'](s.howto);
-    $('lobby').hidden = v !== 'lobby';
+    var cover = v === 'lobby' && !s.played;   // cover screen until the first 開始 of the game (played = finished turns)
+    $('cover').hidden = !cover;
+    $('lobby').hidden = v !== 'lobby' || cover;
     $('play').hidden = v !== 'play';
     $('end').hidden = v !== 'end';
     $('over').hidden = v !== 'over';
@@ -250,6 +252,7 @@
     var f = s.flash;
     if (f && lastSeq !== null && f.seq !== lastSeq && s.t - f.at < 4000 && v === 'play') flash(f.kind);
     lastSeq = f ? f.seq : 0;
+    if (cover) v = 'cover';
     if (v !== view) { view = v; document.body.setAttribute('data-view', v); }
     tick();
   }

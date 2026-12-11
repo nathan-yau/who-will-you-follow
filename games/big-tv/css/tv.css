@@ -10,7 +10,7 @@ body { font-family: var(--gn-font); color: var(--gn-ink); }
 .tv { position: absolute; inset: 0; overflow: hidden; background: #fef3e1; }
 .tv-stage {
   --k: 1; position: absolute; left: 50%; top: 50%; width: 1024px; height: 576px; transform: translate(-50%, -50%) scale(var(--k)); transform-origin: 50% 50%; overflow: hidden;
-  --bt-bg: url('../../../img/bg-audience.jpg'); background: var(--bt-bg) center bottom / cover no-repeat, #fdf1de;
+  --bt-bg: url('../img/bg-audience.jpg'); background: var(--bt-bg) center bottom / cover no-repeat, #fdf1de;
   --u: min(var(--bw), calc(var(--bh) * 1.62));
   --bx: 262px; --by: 42px; --bw: 500px; --bh: 308px; --cx: 512px; --cy: 3px;
   --gn-ink: #45301e; --gn-ink2: #574d40; --gn-muted: #8d877a; --gn-card: #fdfaf1; --gn-card2: #eff3e4; --gn-line: #e6dfcb; --gn-edge: #5e3f26;
@@ -96,3 +96,10 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 #stage .bt-lobby, #stage .bt-end, #stage .bt-over, #stage .bt-count, #stage .bt-paused, #stage .gn-howto { text-align: center; }
 #stage .bt-end__why, #stage .bt-end__who, #stage .bt-end__sub, #stage .bt-over__t, #stage .bt-next__l, #stage .bt-next__t, #stage .bt-next__m, #stage .gn-howto__t, #stage .gn-howto__b { text-align: center; word-break: keep-all; line-break: strict; text-wrap: balance; margin-left: auto; margin-right: auto; }
 #stage .gn-howto__b p { text-align: center; }
+
+/* 封面: big cute title on the meadow sky, before the first 開始 */
+.bt-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: calc(var(--u) * 0.03); padding-bottom: calc(var(--u) * 0.12); }
+.bt-cover__t { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.27); line-height: 1.05; letter-spacing: 0.06em; padding-left: 0.06em; color: #6e462d;
+  -webkit-text-stroke: calc(var(--u) * 0.018) #fff8e6; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.012) 0 rgba(120, 90, 50, 0.18); }
+.bt-cover__s { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.065); letter-spacing: 0.3em; padding-left: 0.3em; color: #6e462d;
+  -webkit-text-stroke: calc(var(--u) * 0.008) #fff8e6; paint-order: stroke fill; }
