@@ -29,5 +29,8 @@
 /css/characters.css  /platform/css/picker.css                301
 /css/*          /games/who-will-you-follow/css/:splat        301
 /docs/*         /games/who-will-you-follow/docs/:splat       301
-# host-added characters: no static artwork -> served from the platform API (one picture for every frame)
-/shared/characters/:id/:frame   /api/platform/char-img/:id/:frame   200
+# host-added characters (ids custom_*): no static artwork -> served from the platform API (one picture for every frame).
+# Only custom_* paths are rewritten: the old rule matched EVERY /shared/characters/<id>/<frame>, and on the production
+# domain Netlify applied it even though the base artwork exists (no shadowing), so the base character images 404'd.
+# The function receives the ORIGINAL path (/shared/characters/custom_...), see netlify/functions/api.mjs.
+/shared/characters/custom_*   /api/platform/char-img/custom_:splat   200

@@ -12,7 +12,7 @@
   var stage = $('stage'), bubLayer = $('bubbles'), shLayer = $('shadows'), fxLayer = $('fx');
   var countEl = $('count'), emptyEl = $('empty'), connEl = $('conn');
 
-  function img(cid, f) { return '../../../shared/characters/' + encodeURIComponent(cid) + '/' + f + '.webp?v=' + V; }
+  function img(cid, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(cid, f); return '../../../shared/characters/' + encodeURIComponent(cid) + '/' + f + '.webp?v=' + V; }
 
   /* ---------- fit the 16:9 stage into any screen ---------- */
   function fit() {

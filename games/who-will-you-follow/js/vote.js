@@ -24,7 +24,7 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function dxOf(id) { return window.wwyfSpriteDx ? window.wwyfSpriteDx(id) : 0; }
-  function img(id, f) { return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
   function nameOf(id) { return names[id] || ''; }
   function slotOf(cid) { var L = (vote && vote.leaders) || []; for (var i = 0; i < L.length; i++) if (L[i] && L[i].characterId === cid) return SLOTS[i]; return 'a'; }
   function err(m) { $('err').textContent = m || ''; }

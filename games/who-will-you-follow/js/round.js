@@ -45,7 +45,7 @@
   var last = null, speakEnd = null, speakState = 'ready', rowKey = '', inflight = false, followKey = '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id, f) { return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
   function txt() { return T || DEF; }
   function R(k) { var t = txt(); return (t.round && t.round[k]) || DEF.round[k]; }
   function copy(screen) { var t = txt(), d = DEF.rounds[screen] || DEF.rounds.r1, c = (t.rounds && t.rounds[screen]) || {}, o = {}; for (var k in d) o[k] = d[k]; for (k in c) if (c[k]) o[k] = c[k]; return o; }

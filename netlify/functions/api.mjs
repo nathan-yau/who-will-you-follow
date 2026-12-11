@@ -16,6 +16,10 @@ const GAMES = { wwyf, undercover, bigtv };
 
 export default async (req, context) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  // Host-added character art: _redirects rewrites /shared/characters/custom_* to this function, but the function is
+  // invoked with the ORIGINAL request URL (not the rewrite target), so route that path to the platform char-img handler.
+  const customArt = new URL(req.url).pathname.match(/^\/shared\/characters\/(custom_[A-Za-z0-9_-]{1,20})\/([^/]+)$/);
+  if (customArt && (req.method === 'GET' || req.method === 'HEAD')) return platform.handle(req, 'char-img/' + customArt[1] + '/' + customArt[2], context);
   const full = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
   const i = full.indexOf('/'), ns = i < 0 ? full : full.slice(0, i), rest = i < 0 ? '' : full.slice(i + 1);
   if (ns === 'platform') {

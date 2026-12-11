@@ -39,7 +39,7 @@
   var SUPPORTERS = ['假領袖支持者', '真領袖支持者'];
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id, f) { return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
 
   function setChar(id) {
     if (!id || id === charId) return;

@@ -8,7 +8,10 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function token() { try { return localStorage.getItem(TKEY) || ''; } catch (e) { return ''; } }
   function setToken(t) { try { if (t) localStorage.setItem(TKEY, t); else localStorage.removeItem(TKEY); } catch (e) {} }
-  function img(c, f) { return '../shared/characters/' + encodeURIComponent(c.id || c) + '/' + (f || 'stale1') + '.webp?v=' + (c.custom ? 'c' + (c.v || 1) : 6); }
+  function img(c, f) {
+    if (window.WWYF && WWYF.charImg) return WWYF.charImg(c.id || c, f || 'stale1', typeof c === 'object' ? c : null);
+    return '../shared/characters/' + encodeURIComponent(c.id || c) + '/' + (f || 'stale1') + '.webp?v=' + (c.custom ? 'c' + (c.v || 1) : 6);
+  }
   function msg(id, t, err) { var e = $(id); e.textContent = t; e.classList.toggle('is-err', !!err); }
   function A(method, path, data) {
     return WWYF.platformAdmin(method, path, data).catch(function (e) { if (e.status === 401) { setToken(''); showLogin(); } throw e; });

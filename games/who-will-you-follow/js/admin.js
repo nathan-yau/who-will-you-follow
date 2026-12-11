@@ -14,7 +14,7 @@
   var lastSig = '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id) { return '../../../shared/characters/' + encodeURIComponent(id) + '/stale1.webp?v=' + V; }
+  function img(id) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, 'stale1'); return '../../../shared/characters/' + encodeURIComponent(id) + '/stale1.webp?v=' + V; }
   function charName(id) { return (chars[id] && chars[id].name) || id; }
   function token() { try { return localStorage.getItem(AKEY); } catch (e) { return null; } }
   function setToken(t) { try { if (t) localStorage.setItem(AKEY, t); else localStorage.removeItem(AKEY); } catch (e) {} }

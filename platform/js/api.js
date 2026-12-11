@@ -6,7 +6,7 @@
    The player identity (id + token) is the game-night identity: the same for every game. */
 (function () {
   'use strict';
-  var NETLIFY = 'https://who-will-you-follow.netlify.app';
+  var NETLIFY = 'https://game-inventory.netlify.app';
   var me = document.currentScript;
   var SELF_ROOT = me ? new URL('../../', me.src).href : '/';   // site root (this file is platform/js/api.js)
   var NS = (me && me.getAttribute('data-api')) || 'wwyf';
@@ -100,7 +100,8 @@
        rewrite on Netlify; the GitHub Pages preview has no rewrites, so it asks the Netlify API directly). */
     charImg: function (id, frame, c) {
       var f = encodeURIComponent(id) + '/' + (frame || 'stale1') + '.webp?v=';
-      if (c && c.custom) return (/\.github\.io$/.test(location.hostname) ? ROOT + '/platform/char-img/' : SELF_ROOT + 'shared/characters/') + f + 'c' + (c.v || 1);
+      // host-added characters: ask the API directly (works on Netlify and on the GitHub Pages preview alike)
+      if ((c && c.custom) || /^custom_/.test(id || '')) return ROOT + '/platform/char-img/' + f + 'c' + ((c && c.v) || 1);
       return SELF_ROOT + 'shared/characters/' + f + '6';
     },
     admin: function (method, path, data) { return request(method, '/admin/' + path, data, { 'X-Admin-Token': adminToken() }); },

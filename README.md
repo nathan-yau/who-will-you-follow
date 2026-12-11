@@ -63,7 +63,7 @@ Asset URLs carry `?v=N` for cache-busting; bump it on each visual change.
 
 ## Backend (Netlify)
 
-The real app runs on **https://who-will-you-follow.netlify.app/** (GitHub Pages stays a static preview that talks to the same backend via CORS).
+The real app runs on **https://game-inventory.netlify.app/** (GitHub Pages stays a static preview that talks to the same backend via CORS).
 
 | Page | URL |
 |---|---|

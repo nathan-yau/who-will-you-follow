@@ -9,7 +9,7 @@
   var chars = {};
   var shown = null;
   var lastCount = -1;
-  function img(id, f) { return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
 
   function show(id) {
     if (!id || id === shown) return;

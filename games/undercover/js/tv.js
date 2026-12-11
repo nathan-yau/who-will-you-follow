@@ -10,7 +10,7 @@
   window.addEventListener('resize', fit); fit();
 
   var titleHtml = '在座各位都係<span class="ch--blank">_ _</span>';
-  var wait = GNWaiting({ stage: stage, img: function (cid, f) { return UC.img(cid, f); }, qr: '../../../shared/img/join-qr.svg?v=1', titleHtml: titleHtml, sub: '用手機揀好角色加入，等齊人就開始！' });
+  var wait = GNWaiting({ stage: stage, img: function (cid, f) { return UC.img(cid, f); }, qr: '../../../shared/img/join-qr.svg?v=2', titleHtml: titleHtml, sub: '用手機揀好角色加入，等齊人就開始！' });
   stage.insertBefore(wait.el, stage.firstChild);
   var howto = GNHowto($('howto'), UC.howto);
 

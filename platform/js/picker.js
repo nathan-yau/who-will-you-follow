@@ -46,6 +46,7 @@
 
   function img(id, frame) {
     var c = byId[id];
+    if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, frame, c);
     return '../shared/characters/' + encodeURIComponent(id) + '/' + frame + '.webp?v=' + (c && c.custom ? 'c' + (c.v || 1) : V);
   }
   var byId = {};
