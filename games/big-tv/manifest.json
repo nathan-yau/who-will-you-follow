@@ -2,7 +2,7 @@
   "id": "big-tv",
   "name": "大電視",
   "shortName": "大電視",
-  "description": "超級無敵大電視：一人講嘢提示、一人背住電視估字。淨係用 TV + 主持人控制台，玩家唔使用手機。",
+  "description": "超級無敵大電視：一啲人背住電視估字，其他隊友望住電視用動作或者描述提示。淨係用 TV + 主持人控制台，玩家唔使用手機。",
   "players": { "min": 4, "max": 30, "best": "8–20" },
   "durationMin": 20,
   "theme": "meadow@v1",

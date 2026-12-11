@@ -10,10 +10,10 @@
   };
   var ORDER = ['normal'];
   var HOWTO = [
-    { title: '大電視', body: '<p>2 至 8 隊對賽，每隊輪流玩。</p><p>一個人<b>背住電視</b>企，負責<b>估字</b>；</p><p>隊友望住電視上嘅字，用<b>提示</b>幫佢估！</p><p>估中最多嘅隊伍<b>勝出</b>。</p>' },
+    { title: '大電視', body: '<p>2 至 8 隊對賽，每隊輪流玩。</p><p>每隊有<b>一啲人背住電視</b>，負責<b>估字</b>；</p><p>其他隊友望住電視上嘅字，</p><p>用<b>動作</b>或者<b>描述</b>幫佢哋估！</p><p>估中最多嘅隊伍<b>勝出</b>。</p>' },
     { title: '提示規則', body: '<p>提示嘅人<b>唔可以講答案入面任何一個字</b>，</p><p>亦<b>唔可以講任何人名</b>。</p><p>估字嘅人唔可以偷望電視！</p>' },
     { title: '犯規 = 作廢', body: '<p>講咗答案嘅字、講咗人名，</p><p>或者估字嘅人偷望電視——</p><p>呢條題目<b>作廢</b>，唔計分，換下一條！</p>' },
-    { title: '回合同計分', body: '<p>每個回合每隊有自己一份題目，</p><p>每個類別各一條，<b>隊與隊唔會重複</b>。</p><p>講嘢同動作都得；限時內估中最多條嘅隊伍贏。</p>' }
+    { title: '回合同計分', body: '<p>每個回合每隊有自己一份題目，</p><p>題目有唔同類別，<b>隊與隊唔會重複</b>。</p><p>講嘢同動作都得；限時內估中最多條嘅隊伍贏。</p>' }
   ];
   /* TV scenery (files in games/big-tv/img/bg-<name>.jpg, 1024 x 576 stage coordinates):
      box = [x, y, w, h] where the question (picture on top, text below) and every TV screen is drawn; cat = [centre x, y] of the category label;
