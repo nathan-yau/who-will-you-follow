@@ -6,7 +6,7 @@
   // the TV follows the theme set in the manifest (the admin keeps the plain host look)
   var theme = window.GameNight && document.documentElement.hasAttribute('data-theme') ? GameNight.manifest('big-tv').then(function (m) { return GameNight.applyTheme(m.theme); }).catch(function () {}) : Promise.resolve();
   var MODES = {
-    normal: { name: '普通', short: '講嘢、做動作都得', rule: '可以用講嘢同動作提示，但唔可以講答案入面嘅任何一個字，亦唔可以講人名。' }
+    normal: { name: '普通', short: '講嘢、做動作都得', rule: '可以用講嘢同動作提示，但唔可以講答案入面嘅任何一個字，亦唔可以講人名。', ruleLines: ['可以用講嘢同動作提示', '但唔可以講答案入面嘅任何一個字，亦唔可以講人名'] }
   };
   var ORDER = ['normal'];
   var HOWTO = [

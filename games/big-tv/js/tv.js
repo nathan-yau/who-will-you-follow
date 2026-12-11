@@ -198,7 +198,7 @@
     $('nextT').textContent = s.teams[su.team];
     $('nextT').className = 'bt-next__t bt-c' + su.team;
     $('nextM').textContent = m.name;
-    $('nextR').textContent = m.rule;
+    $('nextR').innerHTML = (m.ruleLines || [m.rule]).map(function (x) { return '<span>' + BT.esc(x) + '</span>'; }).join('');
   }
   function renderPlay(s) {
     var t = s.turn;

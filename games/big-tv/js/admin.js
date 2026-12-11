@@ -175,7 +175,7 @@
       }).join('');
     renderReview(s);
     $('fx').querySelectorAll('[data-fx]').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-fx') === c.effect); });
-    $('revealBox').hidden = c.effect === 'off'; $('revV').textContent = c.revealSec + ' 秒';
+    $('revealBox').hidden = c.effect === 'off'; if (document.activeElement !== $('revIn')) $('revIn').value = c.revealSec;
     $('bgPick').innerHTML = BT.BG_ORDER.map(function (k) { return '<button type="button" class="bt-bg' + (c.bg === k ? ' is-on' : '') + '" data-bg="' + k + '" aria-pressed="' + (c.bg === k) + '"><img src="' + BT.bgUrl(k) + '" alt="" loading="lazy" /><span>' + BT.esc(BT.BGS[k].name) + '</span></button>'; }).join('');
     $('usedHint').textContent = s.usedN + ' 題';
   }
@@ -259,8 +259,12 @@
   });
   $('rvGo').addEventListener('click', function () { setTab('play'); });
   $('fx').addEventListener('click', function (e) { var b = e.target.closest('[data-fx]'); if (b) cfg({ effect: b.getAttribute('data-fx') }, 'dealMsg'); });
-  $('rMinus').addEventListener('click', function () { cfg({ revealSec: Math.max(3, st.config.revealSec - 5) }); });
-  $('rPlus').addEventListener('click', function () { cfg({ revealSec: Math.min(120, st.config.revealSec + 5) }); });
+  $('revIn').addEventListener('change', function () {
+    var n = Math.round(Number(this.value));
+    if (!Number.isFinite(n) || this.value === '') { this.value = st.config.revealSec; return; }
+    n = Math.min(60, Math.max(1, n)); this.value = n;
+    if (n !== st.config.revealSec) cfg({ revealSec: n }, 'bankMsg');
+  });
   $('bgPick').addEventListener('click', function (e) { var b = e.target.closest('[data-bg]'); if (b) cfg({ bg: b.getAttribute('data-bg') }, 'bankMsg'); });
   $('wordsReset').addEventListener('click', function () {
     if (!confirmed(this, '再撳確認重置')) return;

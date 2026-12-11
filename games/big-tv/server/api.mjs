@@ -34,7 +34,7 @@ const EFFECTS = ['pixel', 'blur', 'off'];
 export const BGS = ['audience', 'tvframe', 'stage'];   // TV scenery: games/big-tv/img/bg-<name>.jpg (default audience)
 const IMG_MAX = 600 * 1024, IMG_TYPES = { 'image/webp': 1, 'image/jpeg': 1, 'image/png': 1 };
 const MAX_Q = 1500, MAX_CATS = 40, L = { cat: 24, text: 40, era: 12, hint: 120 };
-const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 90, team: 0, lead: 3, off: [], perCat: 1, rounds: 2, total: 0, effect: 'pixel', revealSec: 20, bg: 'audience', skipBack: true };
+const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 90, team: 0, lead: 3, off: [], perCat: 1, rounds: 2, total: 0, effect: 'pixel', revealSec: 7, bg: 'audience', skipBack: true };
 const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 /* ---------------- question database ---------------- */
@@ -108,7 +108,7 @@ async function getConfig(s) {
     off: Array.isArray(c.off) ? c.off.filter((x) => typeof x === 'string').slice(0, 60) : [],
     perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 2), total: intIn(c.total, 0, 400, 0),
     effect: EFFECTS.includes(c.effect) ? c.effect : 'pixel',
-    revealSec: intIn(c.revealSec, 3, 120, 20), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
+    revealSec: intIn(c.revealSec, 1, 60, 7), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
 }
 const elapsed = (t, at = now()) => (t.accMs || 0) + (t.resumedAt ? Math.max(0, at - t.resumedAt) : 0);
@@ -339,7 +339,7 @@ async function setConfig(req, s) {
     if (b.skipBack !== undefined) c.skipBack = !!b.skipBack;
     if (b.bg !== undefined) { if (!BGS.includes(b.bg)) fail(400, 'bad_bg', '未知背景'); c.bg = b.bg; }
     if (b.effect !== undefined) { if (!EFFECTS.includes(b.effect)) fail(400, 'bad_effect', '未知效果'); c.effect = b.effect; }
-    if (b.revealSec !== undefined) { const n = Math.round(Number(b.revealSec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.revealSec = Math.min(120, Math.max(3, n)); }
+    if (b.revealSec !== undefined) { const n = Math.round(Number(b.revealSec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.revealSec = Math.min(60, Math.max(1, n)); }
     return c;
   }, true);
   return { ok: true, config: await getConfig(s) };

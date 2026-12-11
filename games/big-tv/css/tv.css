@@ -33,10 +33,13 @@ body { font-family: var(--gn-font); color: var(--gn-ink); }
 .bt-lobby { gap: calc(var(--u) * 0.02); }
 .bt-logo { margin: 0; font-size: calc(var(--u) * 0.13); line-height: 1; font-weight: 800; letter-spacing: 0.14em; padding-left: 0.14em; color: var(--gn-edge); }
 .bt-next p { margin: 0; }
+.bt-next p.bt-next__r { margin: calc(var(--u) * 0.012) auto 0; }
+.bt-next__r span { display: block; white-space: nowrap; }
 .bt-next__l { font-size: calc(var(--u) * 0.04); letter-spacing: 0.3em; color: var(--gn-ink2); }
 .bt-next__t { font-size: calc(var(--u) * 0.1); line-height: 1.2; font-weight: 800; letter-spacing: 0.1em; }
 .bt-next__m { font-size: calc(var(--u) * 0.052); color: var(--gn-accent-d); font-weight: 800; letter-spacing: 0.1em; margin-top: 2px; }
-.bt-next__r { margin: calc(var(--u) * 0.012) auto 0; max-width: 84%; text-wrap: balance; font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
+.bt-next__r { margin: calc(var(--u) * 0.012) auto 0; width: max-content; max-width: 90%; text-align: center; word-break: keep-all; line-break: strict; overflow-wrap: normal;
+font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 
 /* play: the category label under the box, then the question (two canvas layers drawn by tv.js) */
 .bt-play { position: absolute; inset: 0; }
@@ -88,3 +91,8 @@ body { font-family: var(--gn-font); color: var(--gn-ink); }
 #howto .gn-howto__bar { width: 92%; }
 /* on the audience card the end / count / pause / over screens sit straight on the card */
 #stage[data-bg="audience"] .bt-count, #stage[data-bg="audience"] .bt-paused, #stage[data-bg="audience"] .bt-end, #stage[data-bg="audience"] .bt-over { background: transparent; }
+
+/* every line on the TV screens is centred; Chinese phrases never break in the middle of a word */
+#stage .bt-lobby, #stage .bt-end, #stage .bt-over, #stage .bt-count, #stage .bt-paused, #stage .gn-howto { text-align: center; }
+#stage .bt-end__why, #stage .bt-end__who, #stage .bt-end__sub, #stage .bt-over__t, #stage .bt-next__l, #stage .bt-next__t, #stage .bt-next__m, #stage .gn-howto__t, #stage .gn-howto__b { text-align: center; word-break: keep-all; line-break: strict; text-wrap: balance; margin-left: auto; margin-right: auto; }
+#stage .gn-howto__b p { text-align: center; }

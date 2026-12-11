@@ -180,3 +180,5 @@ select.bt-in { appearance: auto; }
 #rvSearch { margin-top: 10px; }
 
 .bt-rv__h { margin: 12px 0 2px; font-size: 17px; font-weight: 800; color: var(--green-d); } .bt-rv__h small { font-weight: 400; color: var(--muted); font-size: 13px; }
+
+.bt-num { width: 96px; min-height: 52px; text-align: center; font-size: 20px; font-weight: 700; }
