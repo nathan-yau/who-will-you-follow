@@ -197,3 +197,11 @@ select.bt-in { appearance: auto; }
 .bt-catrow > small { color: var(--muted); font-size: 12px; }
 .bt-catrow .bt-row { margin-top: 8px; }
 .bt-catrow .input { margin-top: 8px; }
+
+/* ---- photo drop zone in the question editor (WWYF look: dashed sage border, cream/green states) ---- */
+.bt-pick { transition: border-color .15s, background .15s, box-shadow .15s; font-size: 15px; }
+.bt-pick__ico { display: block; font-size: 28px; line-height: 1.2; margin-bottom: 2px; }
+.bt-pick.is-over { border-color: var(--green); border-style: solid; background: var(--green-l); box-shadow: 0 0 0 4px rgba(111, 154, 99, .22); }
+.bt-pick__drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(231, 240, 223, .92); color: var(--green-d); font-size: 17px; font-weight: 700; letter-spacing: 1px; pointer-events: none; }
+.bt-pick__drop[hidden], .bt-pick__busy[hidden] { display: none; }
+.bt-pick__busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(253, 250, 241, .82); color: var(--ink2); font-size: 15px; font-weight: 700; pointer-events: none; }

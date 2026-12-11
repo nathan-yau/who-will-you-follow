@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <!-- the SAME stylesheet as the Who Will You Follow host admin (buttons, cards, accordions, inputs, header, segmented control) + a thin big-tv layer on top -->
   <link rel="stylesheet" href="../../who-will-you-follow/css/admin.css?v=29" />
-  <link rel="stylesheet" href="../css/admin.css?v=10" />
+  <link rel="stylesheet" href="../css/admin.css?v=11" />
 </head>
 <body>
   <header class="top">
@@ -256,9 +256,9 @@
           </div>
 
           <!-- edit / add one question -->
-          <div id="mgrEdit" hidden>
+          <div id="mgrEdit" class="bt-editcard" hidden>
             <div class="bt-edhead"><button class="btn btn--ghost bt-s bt-s--back" type="button" id="edBack">‹ 返回</button><h2 id="edTitle">編輯題目</h2></div>
-            <label class="bt-pick" id="edPic" for="edFile"><input type="file" id="edFile" accept="image/png,image/jpeg,image/webp" hidden /><img id="edPrev" alt="" hidden /><span id="edPicTxt">📷 撳呢度揀圖片 / 影相<small>會自動變成 4:3（1200×900）同縮細，慳流量</small></span></label>
+            <label class="bt-pick" id="edPic" for="edFile"><input type="file" id="edFile" accept="image/png,image/jpeg,image/webp" hidden /><img id="edPrev" alt="" hidden /><span id="edPicTxt"><span class="bt-pick__ico" aria-hidden="true">📷</span>拖相入嚟或者撳一下揀相<small>亦可以喺呢度貼上（Ctrl / ⌘ + V）<br />會自動變成 4:3（1200×900）同縮細，慳流量</small></span><span class="bt-pick__drop" id="edDropTip" hidden>放手就上載</span><span class="bt-pick__busy" id="edBusy" hidden>處理緊圖片…</span></label>
             <p class="bt-src" id="edSrc"></p>
             <div class="bt-row bt-row--tight">
               <label class="btn btn--ghost bt-s bt-s--label" for="edFile" id="edPick">📷 換圖</label>
@@ -305,6 +305,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=15"></script>
-  <script src="../js/admin.js?v=16"></script>
+  <script src="../js/admin.js?v=17"></script>
 </body>
 </html>

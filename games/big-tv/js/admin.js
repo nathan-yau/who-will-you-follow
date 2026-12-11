@@ -480,11 +480,40 @@
   }
   ['edText', 'edHint'].forEach(function (id) { $(id).addEventListener('input', renderEdit); });
   $('edCat').addEventListener('change', renderEdit);
-  $('edFile').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return;
-    msg('edMsg', '處理緊圖片…');
-    shrink(f).then(function (d) { ed.img = d; ed.removeUp = false; msg('edMsg', '圖片已縮細（約 ' + Math.round(d.length * 0.75 / 1024) + ' KB）'); renderEdit(); }).catch(function (e) { msg('edMsg', e.message, true); });
-  });
+  /* picture in: file input (tap), drag & drop (the zone or anywhere on the edit card) and paste — all go through the same shrink() → ed.img → 儲存 path */
+  var MAX_FILE = 25 * 1024 * 1024;
+  function takeFile(f) {
+    if (!f) return;
+    if (!/^image\//.test(f.type || '') && !/\.(png|jpe?g|webp|gif|bmp|heic|heif|avif)$/i.test(f.name || '')) { msg('edMsg', '呢個唔係圖片檔案，請揀 PNG / JPG / WebP 圖片', true); return; }
+    if (f.size > MAX_FILE) { msg('edMsg', '圖片太大（' + (f.size / 1048576).toFixed(1) + ' MB），請用 25 MB 以下嘅圖片', true); return; }
+    $('edBusy').hidden = false; $('edPic').classList.add('is-busy'); msg('edMsg', '處理緊圖片…');
+    shrink(f).then(function (d) { ed.img = d; ed.removeUp = false; msg('edMsg', '圖片已縮細（約 ' + Math.round(d.length * 0.75 / 1024) + ' KB）'); renderEdit(); })
+      .catch(function (e) { msg('edMsg', e.message, true); })
+      .then(function () { $('edBusy').hidden = true; $('edPic').classList.remove('is-busy'); });
+  }
+  $('edFile').addEventListener('change', function () { var f = this.files && this.files[0]; this.value = ''; takeFile(f); });
+  (function () {
+    var card = $('mgrEdit'), zone = $('edPic'), depth = 0;
+    function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
+    function over(on) { zone.classList.toggle('is-over', on); $('edDropTip').hidden = !on; }
+    card.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; over(true); });
+    card.addEventListener('dragover', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; if (!zone.classList.contains('is-over')) over(true); });
+    card.addEventListener('dragleave', function (e) { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth || !card.contains(e.relatedTarget)) { depth = 0; over(false); } });
+    card.addEventListener('drop', function (e) {
+      if (!e.dataTransfer) return; e.preventDefault(); depth = 0; over(false);
+      var fs = e.dataTransfer.files; if (!fs || !fs.length) { msg('edMsg', '拖入嚟嘅唔係檔案', true); return; }
+      var f = null; for (var i = 0; i < fs.length && !f; i++) if (/^image\//.test(fs[i].type)) f = fs[i];
+      takeFile(f || fs[0]);
+    });
+    // dropping outside must not navigate the page away
+    ['dragover', 'drop'].forEach(function (n) { window.addEventListener(n, function (e) { if (e.dataTransfer && hasFiles(e) && !card.contains(e.target)) e.preventDefault(); }); });
+    document.addEventListener('paste', function (e) {
+      if ($('mgrEdit').hidden || !e.clipboardData) return;
+      var items = e.clipboardData.items || [], f = null;
+      for (var i = 0; i < items.length; i++) if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { f = items[i].getAsFile(); break; }
+      if (f) { e.preventDefault(); takeFile(f); }
+    });
+  })();
   $('edDelUp').addEventListener('click', function () {
     var x = ed.q;
     if (x && x.hasDef) { ed.img = null; if (x.upload) ed.removeUp = true; ed.noDef = false; }      // 還原預設: drop the new / custom picture, show the bundled one
