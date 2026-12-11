@@ -33,6 +33,7 @@
     el.className = 'bt-flash is-' + f[1];
     el.hidden = false; void el.offsetWidth; el.classList.add('go');
     lastFlashKind = kind;
+    if (kind === 'ok') BT_AUDIO.sfx('ok'); else if (kind === 'skip') BT_AUDIO.sfx('skip');
     clearTimeout(flashT);
     flashT = setTimeout(function () { el.hidden = true; el.className = 'bt-flash'; }, 1000);
   }
@@ -251,6 +252,7 @@
   /* 最終排名 (after 公佈結果 / the last team's 下一隊): bars grow from last place to first, the numbers count up, then the winner(s) get a crown + glow.
      One clock drives everything (so a screenshot at any moment shows a consistent frame). Never drawn during the game. */
   var CROWN = '<svg class="bt-rk__crown" viewBox="0 0 40 32" aria-hidden="true"><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#fff8e6" stroke-width="3" stroke-linejoin="round"/><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#6e462d" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  var firstApply = true;
   var rk = { key: '', rows: [], t0: 0, raf: 0, final: false, n: 0, top: 0 };
   var ROW_GAP = 0.55, LEAD = 0.5, GROW = 1.6;
   function rkEase(p) { return 1 - Math.pow(1 - p, 3); }
@@ -274,7 +276,9 @@
     var R = s.ranking || [];
     var key = s.gameId + '|' + s.rankSeq + '|' + R.map(function (r) { return r.team + ':' + r.correct + ':' + r.skipped; }).join(',');
     if (key === rk.key) return;
+    var firstLoad = firstApply;   // a page opened on an old result stays quiet; a rank page that appears (or is replayed) while the page is open gets the fanfare
     rk.key = key; cancelAnimationFrame(rk.raf);
+    if (!firstLoad) BT_AUDIO.sfx('fanfare');
     var n = R.length, max = Math.max.apply(null, R.map(function (r) { return r.correct; }).concat([1])), top = R.length ? R[0].correct : 0;
     rk.n = n; rk.top = top; rk.final = false; rk.winners = R.filter(function (r) { return r.rank === 1; });
     $('rank').style.setProperty('--n', String(Math.max(2, n))); $('rank').classList.remove('is-final');
@@ -313,9 +317,31 @@
     var f = s.flash;
     if (f && lastSeq !== null && f.seq !== lastSeq && s.t - f.at < 4000 && v === 'play') flash(f.kind);
     lastSeq = f ? f.seq : 0;
+    // sound (audio only; nothing is drawn): settings, the music while a team plays, and the soft tick in the last 10 s
+    BT_AUDIO.configure(s.audio);
+    BT_AUDIO.bgm(s.phase === 'play' && v === 'play');
+    tickSync(s);
+    firstApply = false;
     if (cover) v = 'cover';
     if (v !== view) { view = v; document.body.setAttribute('data-view', v); }
     tick();
+  }
+
+  /* soft tick in the last 10 s of a team's turn: the server only sends the remaining time (tickMs) in that window; a local clock then ticks once per second */
+  var tk = { key: '', base: 0, at: 0, sec: -1, id: 0 };
+  function tickSync(s) {
+    var t = s.turn, ms = t && s.phase === 'play' ? t.tickMs : null;
+    if (ms == null) { if (tk.id) { clearInterval(tk.id); tk.id = 0; } return; }   // (paused / not in the last 10 s yet: no ticking; the second already ticked is remembered)
+    var key = s.gameId + '|' + t.n;
+    if (key !== tk.key) { tk.key = key; tk.sec = -1; }
+    tk.base = ms; tk.at = Date.now();
+    if (!tk.id) tk.id = setInterval(tickRun, 100);
+    tickRun();
+  }
+  function tickRun() {
+    var rem = tk.base - (Date.now() - tk.at), sec = Math.ceil(rem / 1000);
+    if (sec >= 1 && sec <= 10 && sec !== tk.sec && (tk.sec === -1 || sec < tk.sec)) { tk.sec = sec; BT_AUDIO.sfx('tick'); }
+    if (rem <= -500 && tk.id) { clearInterval(tk.id); tk.id = 0; }
   }
 
   var timer = 0, fails = 0;

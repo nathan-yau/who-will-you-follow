@@ -110,7 +110,7 @@ async function getConfig(s) {
     perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 1), total: intIn(c.total, 0, 400, 0),
     catN: c.catN && typeof c.catN === 'object' && !Array.isArray(c.catN) ? Object.fromEntries(Object.entries(c.catN).filter(([k, v]) => typeof k === 'string' && Number.isInteger(v) && v >= 0).map(([k, v]) => [k, Math.min(40, v)])) : null,
     effect: EFFECTS.includes(c.effect) ? c.effect : 'pixel',
-    revealSec: intIn(c.revealSec, 1, 60, 12), textDelaySec: intIn(c.textDelaySec, 0, 30, 3), revealMidSec: numIn(c.revealMidSec, 0.5, 59.5, 5), revealMidPct: intIn(c.revealMidPct, 5, 95, 50), revealCurve: c.revealCurve === 'linear' ? 'linear' : 'ease', bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
+    revealSec: intIn(c.revealSec, 1, 60, 12), textDelaySec: intIn(c.textDelaySec, 0, 30, 3), revealMidSec: numIn(c.revealMidSec, 0.5, 59.5, 5), revealMidPct: intIn(c.revealMidPct, 5, 95, 50), revealCurve: c.revealCurve === 'linear' ? 'linear' : 'ease', audioMusic: c.audioMusic !== false, audioSfx: c.audioSfx !== false, audioVol: intIn(c.audioVol, 0, 100, 50), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
 }
 const elapsed = (t, at = now()) => (t.accMs || 0) + (t.resumedAt ? Math.max(0, at - t.resumedAt) : 0);
@@ -324,6 +324,8 @@ function turnView(meta, cfg, host) {
     img: showWord ? t.img || null : null, hide: !!t.hide, cover: showWord && (coverText || false),
     effect: cfg.effect, revealMs, qMs, clear, textDelayMs: cfg.textDelaySec * 1000, revealMidSec: cfg.revealMidSec, revealMidPct: cfg.revealMidPct, revealSec: cfg.revealSec, revealCurve: cfg.revealCurve,
     countMs: meta.phase === 'count' ? Math.max(0, t.goAt - at) : null,
+    // audio only: the TV never draws a clock. Only the last 10 s of a timed turn are exposed, so the TV can tick softly.
+    tickMs: meta.phase === 'play' && timed(t) && t.limit * 1000 - el <= 10500 ? Math.max(0, Math.round(t.limit * 1000 - el)) : null,
   };
   // scores, counters and the clock are for the host only: the TV never gets them
   if (host) Object.assign(v, {
@@ -341,6 +343,7 @@ function baseView(meta, cfg, host) {
     teams: cfg.teams, setup: { mode: cfg.mode, seconds: cfg.seconds, team: cfg.team, lead: cfg.lead },
     roundNo: meta.turn && meta.phase !== 'lobby' && meta.phase !== 'over' ? (meta.turn.ri || 0) + 1 : turnRound(m, cfg.team), roundsTotal: (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds,
     turn: turnView(meta, cfg, host), flash: meta.flash || null, played: meta.history.length,
+    audio: { music: cfg.audioMusic, sfx: cfg.audioSfx, vol: cfg.audioVol },
     ...(host ? { totals: totals(meta.history, live, m.adj, n), adj: m.adj, history: meta.history, rounds: roundResults(meta.history, n), roundWins: st.roundWins } : {}),
     winner: meta.phase === 'over' ? st.winner : null, winners: meta.phase === 'over' ? st.winners : null,
     // the rank page data: only once the host has published the results (never during the game); rankSeq re-plays the animation
@@ -417,6 +420,9 @@ async function setConfig(req, s) {
     if (b.revealMidSec !== undefined) { const n = Number(b.revealMidSec); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '秒數唔啱'); c.revealMidSec = Math.min(59.5, Math.max(0.5, Math.round(n * 10) / 10)); }
     if (b.revealMidPct !== undefined) { const n = Math.round(Number(b.revealMidPct)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '百分比唔啱'); c.revealMidPct = Math.min(95, Math.max(5, n)); }
     if (b.textDelaySec !== undefined) { const n = Math.round(Number(b.textDelaySec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '秒數唔啱'); c.textDelaySec = Math.min(30, Math.max(0, n)); }
+    if (b.audioMusic !== undefined) c.audioMusic = !!b.audioMusic;
+    if (b.audioSfx !== undefined) c.audioSfx = !!b.audioSfx;
+    if (b.audioVol !== undefined) { const n = Math.round(Number(b.audioVol)); if (!Number.isFinite(n)) fail(400, 'bad_volume', '音量唔啱'); c.audioVol = Math.min(100, Math.max(0, n)); }
     if (b.revealSec !== undefined) { const n = Math.round(Number(b.revealSec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.revealSec = Math.min(60, Math.max(1, n)); }
     return c;
   }, true);

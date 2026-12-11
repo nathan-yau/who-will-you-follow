@@ -221,6 +221,9 @@
     $('revealBox').hidden = c.effect === 'off'; if (document.activeElement !== $('revIn')) $('revIn').value = c.revealSec;
     $('txtDelayBox').hidden = c.effect === 'off'; if (document.activeElement !== $('txtDelayIn')) $('txtDelayIn').value = c.textDelaySec == null ? 3 : c.textDelaySec;
     $('easeBox').hidden = c.effect === 'off'; $('curveSeg').hidden = c.effect === 'off'; var lin = c.revealCurve === 'linear'; $('easeBox').classList.toggle('is-off', lin); ['midSecIn', 'midPctIn'].forEach(function (id) { $(id).disabled = lin; }); Array.prototype.forEach.call($('curveSeg').children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-curve') === 'linear') === lin)); }); if (document.activeElement !== $('midSecIn')) $('midSecIn').value = c.revealMidSec == null ? 5 : c.revealMidSec; if (document.activeElement !== $('midPctIn')) $('midPctIn').value = c.revealMidPct == null ? 50 : c.revealMidPct;
+    [['musicSeg', c.audioMusic !== false], ['sfxSeg', c.audioSfx !== false]].forEach(function (x) { Array.prototype.forEach.call($(x[0]).children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-aud') === '1') === x[1])); b.classList.toggle('is-on', (b.getAttribute('data-aud') === '1') === x[1]); }); });
+    var av = c.audioVol == null ? 50 : c.audioVol; if (document.activeElement !== $('volIn')) $('volIn').value = av; $('volV').textContent = av;
+    $('audSum').textContent = (c.audioMusic === false && c.audioSfx === false) ? '全關' : (c.audioMusic === false ? '淨係音效' : c.audioSfx === false ? '淨係音樂' : '音樂 + 音效') + ' · ' + av;
     $('bgPick').innerHTML = BT.BG_ORDER.map(function (k) { return '<button type="button" class="bt-bg' + (c.bg === k ? ' is-on' : '') + '" data-bg="' + k + '" aria-pressed="' + (c.bg === k) + '"><img src="' + BT.bgUrl(k) + '" alt="" loading="lazy" /><span>' + BT.esc(BT.BGS[k].name) + '</span></button>'; }).join('');
     $('usedHint').textContent = s.usedN + ' 題';
   }
@@ -331,6 +334,10 @@
   $('rvGo').addEventListener('click', function () { setTab('play'); });
   $('fx').addEventListener('click', function (e) { var b = e.target.closest('[data-fx]'); if (b) cfg({ effect: b.getAttribute('data-fx') }, 'dealMsg'); });
   $('curveSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-curve]'); if (b) cfg({ revealCurve: b.getAttribute('data-curve') }, 'dealMsg'); });
+  $('musicSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-aud]'); if (b) cfg({ audioMusic: b.getAttribute('data-aud') === '1' }, 'audMsg'); });
+  $('sfxSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-aud]'); if (b) cfg({ audioSfx: b.getAttribute('data-aud') === '1' }, 'audMsg'); });
+  var volT = 0;
+  $('volIn').addEventListener('input', function () { var n = Math.round(Number(this.value)); $('volV').textContent = n; clearTimeout(volT); volT = setTimeout(function () { cfg({ audioVol: n }, 'audMsg'); }, 250); });
   $('midSecIn').addEventListener('change', function () {
     var n = Number(this.value);
     if (!Number.isFinite(n) || this.value === '') { this.value = st.config.revealMidSec; return; }

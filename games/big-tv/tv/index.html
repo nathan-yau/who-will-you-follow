@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
   <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=19" />
+  <link rel="stylesheet" href="../css/tv.css?v=20" />
 </head>
 <body>
   <main class="tv" id="tv">
@@ -20,6 +20,7 @@
       <section class="bt-cover bt-box" id="cover" hidden>
         <h1 class="bt-cover__t">大電視</h1>
         <p class="bt-cover__s">準備開始</p>
+        <button class="bt-audiohint" id="audioHint" type="button" hidden>點一下開啟聲音</button>
       </section>
 
       <!-- 準備 / 下一隊: nothing is running -->
@@ -69,7 +70,13 @@
   <script src="../../../shared/components/reveal.js?v=1"></script>
   <script src="../../../shared/components/confetti.js?v=1"></script>
   <script src="../../../shared/components/howto.js?v=1"></script>
+  <audio id="aBgm" src="../audio/bgm.mp3" loop preload="auto"></audio>
+  <audio id="aSfx_ok" src="../audio/ok.mp3" preload="auto"></audio>
+  <audio id="aSfx_skip" src="../audio/skip.mp3" preload="auto"></audio>
+  <audio id="aSfx_tick" src="../audio/tick.mp3" preload="auto"></audio>
+  <audio id="aSfx_fanfare" src="../audio/fanfare.mp3" preload="auto"></audio>
   <script src="../js/common.js?v=18"></script>
-  <script src="../js/tv.js?v=25"></script>
+  <script src="../js/audio.js?v=1"></script>
+  <script src="../js/tv.js?v=26"></script>
 </body>
 </html>

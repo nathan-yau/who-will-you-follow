@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <!-- the SAME stylesheet as the Who Will You Follow host admin (buttons, cards, accordions, inputs, header, segmented control) + a thin big-tv layer on top -->
   <link rel="stylesheet" href="../../who-will-you-follow/css/admin.css?v=29" />
-  <link rel="stylesheet" href="../css/admin.css?v=13" />
+  <link rel="stylesheet" href="../css/admin.css?v=14" />
 </head>
 <body>
   <header class="top">
@@ -226,6 +226,27 @@
         </div>
         </section>
 
+        <section class="acc" data-acc="s8">
+          <div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accb8"><span class="acc__title">聲音</span><span class="acc__sum" id="audSum"></span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <div class="acc__body" id="accb8">
+          <p class="tvnote">聲音由 TV 網頁播放：第一次要喺 TV 畫面㩒一下（封面㩒「開始」），瀏覽器先會准許出聲</p>
+          <div class="bt-step"><span class="bt-set__l">背景音樂</span>
+            <div class="seg__btns bt-fx" id="musicSeg" role="group" aria-label="背景音樂">
+              <button class="seg__btn" type="button" data-aud="1" aria-pressed="true">開</button>
+              <button class="seg__btn" type="button" data-aud="0" aria-pressed="false">關</button>
+            </div></div>
+          <div class="bt-step"><span class="bt-set__l">音效</span>
+            <div class="seg__btns bt-fx" id="sfxSeg" role="group" aria-label="音效（答中、跳過、倒數、勝出）">
+              <button class="seg__btn" type="button" data-aud="1" aria-pressed="true">開</button>
+              <button class="seg__btn" type="button" data-aud="0" aria-pressed="false">關</button>
+            </div></div>
+          <div class="bt-step"><label class="bt-set__l" for="volIn">音量</label>
+            <input class="bt-range" id="volIn" type="range" min="0" max="100" step="5" value="50" aria-label="音量" />
+            <span class="bt-set__v" id="volV">50</span></div>
+          <p class="tvnote hint" id="audMsg">背景音樂會細聲啲，唔阻傾偈；最後 10 秒會有輕輕嘅「嘀嗒」聲（TV 唔會顯示時間）</p>
+        </div>
+        </section>
+
         <section class="acc" data-acc="s6">
           <div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accb6"><span class="acc__title">TV 背景</span><span class="acc__sum">淺色、簡單</span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
           <div class="acc__body" id="accb6">
@@ -328,6 +349,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=16"></script>
-  <script src="../js/admin.js?v=22"></script>
+  <script src="../js/admin.js?v=23"></script>
 </body>
 </html>

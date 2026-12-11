@@ -230,3 +230,6 @@ select.bt-in { appearance: auto; }
 .bt-rankbox__r > i { width: 10px; height: 10px; border-radius: 50%; display: block; background: var(--c, #999); }
 .bt-rankbox__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bt-step.is-off { opacity: .45; }
+
+/* 聲音: volume slider in the WWYF style */
+.bt-range { flex: 1 1 140px; min-width: 120px; max-width: 260px; height: 44px; accent-color: var(--green); margin: 0; }

@@ -155,3 +155,6 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 .bt-flash.is-void.go span { animation-duration: 1s; }
 .bt-flash.go { animation: btflashbg 1s ease-out both; }
 .bt-flash.is-void.go { animation-duration: 1s; }
+
+/* sound hint on the cover (only while audio is still locked; a click anywhere unlocks it) */
+.bt-audiohint { appearance: none; border: 0; background: transparent; cursor: pointer; margin: calc(var(--u) * 0.02) 0 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.035); letter-spacing: 0.12em; color: #6e462d; opacity: 0.6; padding: 4px 12px; }
