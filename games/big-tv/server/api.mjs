@@ -172,7 +172,27 @@ export function planDeal(db, cfg, used) {
     all: db.cats.map((c) => ({ name: c, count: counts[c], avail: avail[c], need: counts[c] * n, short: counts[c] > 0 && avail[c] < counts[c] * n })), notes, warns };
 }
 const dealSig = (cfg, names, db) => JSON.stringify([cfg.teams.length, names, cfg.perCat, cfg.total, cfg.rounds, db ? db.cats.map((c) => [c, catCounts(db, cfg)[c]]) : 0]);
-/** deal every team its own set: per category a disjoint random slice, then shuffle each team's set */
+/** order a team's questions so the same category is not back to back whenever possible (best effort otherwise):
+ *  repeatedly take a question from the category with the most remaining that differs from the previous one (random tie-break).
+ *  Adjacent same-category pairs end up at the mathematical minimum: max(0, 2*max - total - 1). */
+export function spreadOrder(ids, catOf) {
+  const groups = new Map();
+  for (const id of shuffle(ids.slice())) { const c = catOf[id] || ''; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(id); }
+  const out = []; let prev = null;
+  while (out.length < ids.length) {
+    let best = 0, cands = [];
+    for (const [c, arr] of groups) {
+      if (!arr.length || c === prev) continue;
+      if (arr.length > best) { best = arr.length; cands = [c]; } else if (arr.length === best) cands.push(c);
+    }
+    if (!cands.length) for (const [c, arr] of groups) if (arr.length) cands.push(c);   // only the previous category is left
+    const pick = cands[Math.floor(Math.random() * cands.length)];
+    out.push(groups.get(pick).pop()); prev = pick;
+  }
+  return out;
+}
+const catMapOf = (db) => Object.fromEntries(db.qs.map((q) => [q.id, q.cat]));
+/** deal every team its own set: per category a disjoint random slice, then order each team's set so categories are spread out */
 function dealTeams(db, cfg, meta) {
   const plan = planDeal(db, cfg, meta.used), usedSet = new Set(meta.used), n = cfg.teams.length, R = plan.rounds;
   const rounds = Array.from({ length: R }, () => Array.from({ length: n }, () => []));   // rounds[round][team] = question ids
@@ -183,7 +203,8 @@ function dealTeams(db, cfg, meta) {
     let k = 0;
     for (let r = 0; r < R; r++) for (let t = 0; t < n; t++) { rounds[r][t].push(...pool.slice(k, k + c.byRound[r])); k += c.byRound[r]; }
   }
-  for (const r of rounds) for (const t of r) shuffle(t);
+  const co = catMapOf(db);
+  for (const r of rounds) for (let t = 0; t < r.length; t++) r[t] = spreadOrder(r[t], co);
   meta.deal = { sig: dealSig(cfg, plan.cats.map((c) => c.name), db), n: ((meta.deal && meta.deal.n) || 0) + 1, at: now(), R, rounds, quota, total: plan.perTeam, dealt: Array.from({ length: n }, () => ({ n: plan.perTeam })) };
   return plan;
 }
@@ -583,7 +604,8 @@ async function dealTeam(req, s) {
       for (let r = 0; r < R; r++) { fresh[r].push(...pool.slice(k, k + by[r])); k += by[r]; }
     }
     if (!fresh.some((x) => x.length)) { err = [409, 'bank_empty', '冇題目可以派']; return undefined; }
-    fresh.forEach((x, r) => { d.rounds[r][team] = shuffle(x); });
+    const co = catMapOf(db);
+    fresh.forEach((x, r) => { d.rounds[r][team] = spreadOrder(x, co); });
     d.n = (d.n || 0) + 1;
     return m;
   });
