@@ -25,10 +25,10 @@
 
   /* two-tap confirm for destructive buttons */
   function confirmed(el, label) {
-    if (confirmEl === el) { clearTimeout(confirmT); el.classList.remove('is-confirm'); el.textContent = el._label; confirmEl = null; return true; }
-    if (confirmEl) { confirmEl.classList.remove('is-confirm'); confirmEl.textContent = confirmEl._label; }
-    confirmEl = el; el._label = el._label || el.textContent; el.textContent = label || '再撳確認'; el.classList.add('is-confirm');
-    confirmT = setTimeout(function () { el.classList.remove('is-confirm'); el.textContent = el._label; confirmEl = null; }, 3000);
+    if (confirmEl === el) { clearTimeout(confirmT); el.classList.remove('is-confirm', 'is-armed'); el.textContent = el._label; confirmEl = null; return true; }
+    if (confirmEl) { confirmEl.classList.remove('is-confirm', 'is-armed'); confirmEl.textContent = confirmEl._label; }
+    confirmEl = el; el._label = el._label || el.textContent; el.textContent = label || '再撳確認'; el.classList.add('is-confirm', 'is-armed');
+    confirmT = setTimeout(function () { el.classList.remove('is-confirm', 'is-armed'); el.textContent = el._label; confirmEl = null; }, 3000);
     return false;
   }
   /* game actions: queued, each answer may carry the fresh state */
@@ -46,11 +46,24 @@
     return cq;
   }
 
+  /* collapsible sections (same markup / behaviour as the WWYF host admin): .acc > .acc__head > .acc__toggle + .acc__body; open/closed is remembered per tab session */
+  (function () {
+    var KEY = 'bt.acc', saved = {};
+    try { saved = JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch (e) {}
+    document.querySelectorAll('.acc[data-acc]').forEach(function (a) {
+      var b = a.querySelector('button.acc__toggle'), id = a.getAttribute('data-acc');
+      if (!b) return;
+      function set(open) { a.classList.toggle('is-closed', !open); b.setAttribute('aria-expanded', String(open)); }
+      if (saved[id] === false) set(false);
+      b.addEventListener('click', function () { var open = a.classList.contains('is-closed'); set(open); saved[id] = open; try { sessionStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} });
+    });
+  })();
+
   /* ---------- tabs ---------- */
   function setTab(t, quiet) {
     tab = t; try { sessionStorage.setItem(TABKEY, t); } catch (e) {}
     ['play', 'teams', 'bank'].forEach(function (k) { $('tab-' + k).hidden = k !== t; });
-    $('tabs').querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === t)); });
+    $('tabs').querySelectorAll('[data-tab]').forEach(function (b) { var on = String(b.getAttribute('data-tab') === t); b.setAttribute('aria-selected', on); b.setAttribute('aria-pressed', on); });
     if ((t === 'bank' || t === 'teams') && !db) loadDb();
     if (!quiet) window.scrollTo(0, 0);
   }
@@ -96,7 +109,7 @@
   function renderChips(s) {
     var live = s.turn && (s.phase === 'play' || s.phase === 'paused' || s.phase === 'count') ? s.turn.team : (s.phase === 'lobby' ? s.setup.team : -1);
     $('chips').innerHTML = s.teams.map(function (n, i) {
-      return '<button type="button" class="bt-chip bt-t' + (i % 8) + (live === i ? ' is-on' : '') + (adjIdx === i ? ' is-sel' : '') + '" data-team="' + i + '" aria-label="' + BT.esc(n) + ' ' + s.totals[i] + ' 分，撳一下改分"><i>' + BT.esc(n) + '</i><b>' + s.totals[i] + '</b></button>';
+      return '<button type="button" class="btn btn--ghost bt-chip bt-t' + (i % 8) + (live === i ? ' is-on' : '') + (adjIdx === i ? ' is-sel' : '') + '" data-team="' + i + '" aria-label="' + BT.esc(n) + ' ' + s.totals[i] + ' 分，撳一下改分"><i>' + BT.esc(n) + '</i><b>' + s.totals[i] + '</b></button>';
     }).join('');
     $('adjust').hidden = adjIdx < 0 || adjIdx >= s.teams.length;
     if (!$('adjust').hidden) { $('adjName').textContent = s.teams[adjIdx]; $('adjVal').textContent = s.totals[adjIdx]; }
@@ -110,6 +123,7 @@
     st = s; got = Date.now();
     var ph = s.phase, t = s.turn, live = ph === 'play' || ph === 'paused', cnt = ph === 'count', how = s.screen === 'howto';
     $('status').innerHTML = statusText(s);
+    $('liveDot').classList.toggle('live', live || cnt);
     $('modeLbl').hidden = true;   // only one mode: no mode label
     renderChips(s);
     // the question on screen (host sees the answer)
@@ -146,7 +160,7 @@
     $('secV').textContent = su.seconds + ' 秒';
     $('bLead').textContent = su.lead ? su.lead + ' 秒' : '即刻開始';
     $('bSkipBack').setAttribute('aria-pressed', String(s.config.skipBack)); $('bSkipBack').textContent = '跳過嘅題：最後返轉頭再玩（' + (s.config.skipBack ? '開' : '關') + '）'; $('bSkipBack').classList.toggle('is-on', s.config.skipBack);
-    $('teamPick').innerHTML = s.teams.map(function (n, i) { return '<button type="button" class="bt-chip bt-t' + (i % 8) + (su.team === i ? ' is-sel' : '') + '" data-pick="' + i + '"><i>' + BT.esc(n) + '</i></button>'; }).join('');
+    $('teamPick').innerHTML = s.teams.map(function (n, i) { return '<button type="button" class="btn btn--ghost bt-chip bt-t' + (i % 8) + (su.team === i ? ' is-sel' : '') + '" data-pick="' + i + '"><i>' + BT.esc(n) + '</i></button>'; }).join('');
     renderTeamsTab(s);
     tick();
   }
@@ -160,7 +174,7 @@
     if (!$('nameList').contains(document.activeElement) || $('nameList').children.length !== n) {
       $('nameList').innerHTML = s.teams.map(function (nm, i) { return '<div class="bt-name bt-t' + (i % 8) + '"><i></i><input class="input bt-in" data-name="' + i + '" value="' + BT.esc(nm) + '" maxlength="10" aria-label="第 ' + (i + 1) + ' 隊名稱" autocomplete="off" /></div>'; }).join('');
     }
-    $('catOn').innerHTML = s.cats.map(function (k) { return '<button type="button" class="bt-cat ' + (k.on ? 'is-on' : 'is-off') + '" data-cat="' + BT.esc(k.name) + '" aria-pressed="' + k.on + '">' + BT.esc(k.name) + ' <small>' + k.left + '/' + k.n + '</small></button>'; }).join('');
+    $('catOn').innerHTML = s.cats.map(function (k) { return '<button type="button" class="btn btn--ghost bt-cat ' + (k.on ? 'is-on' : 'is-off') + '" data-cat="' + BT.esc(k.name) + '" aria-pressed="' + k.on + '">' + BT.esc(k.name) + ' <small>' + k.left + '/' + k.n + '</small></button>'; }).join('');
     $('rdV').textContent = c.rounds; $('rdMinus').disabled = c.rounds <= 1 || s.history.length > 0; $('rdPlus').disabled = c.rounds >= 6 || s.history.length > 0; $('pV').textContent = c.perCat; $('tqV').textContent = c.total > 0 ? c.total : '自動';
     var pl = s.plan;
     $('plan').innerHTML = '<p class="bt-plan__t">每隊每回合 <b>' + pl.perTeam + '</b> 題' + (pl.perTeam < pl.want ? '（想要 ' + pl.want + '）' : '') + ' × ' + pl.rounds + ' 回合 = 每隊共 <b>' + pl.perTeamAll + '</b> 題 · ' + pl.n + ' 隊</p>' +
@@ -175,7 +189,7 @@
         return '<div class="bt-dealrow bt-t' + (i % 8) + '"><b>' + BT.esc(s.teams[i]) + ' 尚餘 <em>' + tm.left + '</em> / ' + tm.dealt + '</b><p>' + (parts.join(' · ') || '（派晒喇）') + '</p></div>';
       }).join('');
     renderReview(s);
-    $('fx').querySelectorAll('[data-fx]').forEach(function (b) { b.classList.toggle('is-on', b.getAttribute('data-fx') === c.effect); });
+    $('fx').querySelectorAll('[data-fx]').forEach(function (b) { var on = b.getAttribute('data-fx') === c.effect; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     $('revealBox').hidden = c.effect === 'off'; if (document.activeElement !== $('revIn')) $('revIn').value = c.revealSec;
     $('bgPick').innerHTML = BT.BG_ORDER.map(function (k) { return '<button type="button" class="bt-bg' + (c.bg === k ? ' is-on' : '') + '" data-bg="' + k + '" aria-pressed="' + (c.bg === k) + '"><img src="' + BT.bgUrl(k) + '" alt="" loading="lazy" /><span>' + BT.esc(BT.BGS[k].name) + '</span></button>'; }).join('');
     $('usedHint').textContent = s.usedN + ' 題';
@@ -213,7 +227,7 @@
   function renderReview(s) {
     var d = s.deal, n = s.teams.length;
     if (rvTeam >= n) rvTeam = 0;
-    $('rvTeams').innerHTML = s.teams.map(function (nm, i) { return '<button type="button" class="bt-chip bt-t' + (i % 8) + (rvTeam === i ? ' is-sel' : '') + '" data-rv="' + i + '"><i>' + BT.esc(nm) + '</i></button>'; }).join('');
+    $('rvTeams').innerHTML = s.teams.map(function (nm, i) { return '<button type="button" class="btn btn--ghost bt-chip bt-t' + (i % 8) + (rvTeam === i ? ' is-sel' : '') + '" data-rv="' + i + '"><i>' + BT.esc(nm) + '</i></button>'; }).join('');
     $('rvGo').hidden = !(s.phase === 'lobby' || s.phase === 'end');
     if (!d) { $('rvMain').hidden = false; $('rvPick').hidden = true; $('rvTeams').hidden = true; $('rvNote').textContent = '未派題 — 先喺上面撳「重新派題」，之後就可以逐隊、逐回合檢查同換題。'; $('rvList').innerHTML = ''; return; }
     $('rvTeams').hidden = false;
@@ -225,7 +239,7 @@
       return '<h3 class="bt-rv__h">第' + BT.zhNum(r + 1) + '回合 <small>' + list.length + ' 題' + (ok ? '' : ' · 已經開始 / 玩完，唔可以換') + '</small></h3>' + list.map(function (id, k) {
         var x = qById(id);
         return '<div class="bt-rv__row" data-k="' + k + '"><span class="bt-rv__n">' + (k + 1) + '</span><span class="bt-rv__t">' + BT.esc(qLabel(x)) + '<small>' + BT.esc(x ? x.cat : '') + '</small></span>' +
-          (ok ? '<button type="button" class="bt-s" data-rvswap="' + r + ':' + k + '">換題</button><button type="button" class="bt-s" data-rvroll="' + r + ':' + k + '" aria-label="重新洗牌呢條">🔀</button>' : '') + '</div>';
+          (ok ? '<button type="button" class="btn btn--ghost bt-s" data-rvswap="' + r + ':' + k + '">換題</button><button type="button" class="btn btn--ghost bt-s" data-rvroll="' + r + ':' + k + '" aria-label="重新洗牌呢條">🔀</button>' : '') + '</div>';
       }).join('');
     }).join('');
     if (rvSlot >= 0) renderPick(s);
@@ -325,8 +339,8 @@
     if (!db) return;
     if (selCat && db.cats.indexOf(selCat) < 0) selCat = '';
     var counts = {}; db.qs.forEach(function (x) { counts[x.cat] = (counts[x.cat] || 0) + 1; });
-    $('qCats').innerHTML = '<button type="button" class="bt-cat' + (!selCat ? ' is-on' : '') + '" data-qcat="" aria-pressed="' + !selCat + '">全部 <small>' + db.qs.length + '</small></button>' +
-      db.cats.map(function (c) { return '<button type="button" class="bt-cat' + (selCat === c ? ' is-on' : '') + '" data-qcat="' + BT.esc(c) + '" aria-pressed="' + (selCat === c) + '">' + BT.esc(c) + ' <small>' + (counts[c] || 0) + '</small></button>'; }).join('');
+    $('qCats').innerHTML = '<button type="button" class="btn btn--ghost bt-cat' + (!selCat ? ' is-on' : '') + '" data-qcat="" aria-pressed="' + !selCat + '">全部 <small>' + db.qs.length + '</small></button>' +
+      db.cats.map(function (c) { return '<button type="button" class="btn btn--ghost bt-cat' + (selCat === c ? ' is-on' : '') + '" data-qcat="' + BT.esc(c) + '" aria-pressed="' + (selCat === c) + '">' + BT.esc(c) + ' <small>' + (counts[c] || 0) + '</small></button>'; }).join('');
     var list = filtered();
     $('mgrHint').textContent = list.length + ' / ' + db.qs.length + ' 題 · 有圖 ' + db.qs.filter(function (x) { return x.src !== 'none'; }).length;
     $('qNoPic').setAttribute('aria-pressed', String(noPic)); $('qNoPic').classList.toggle('is-on', noPic);
@@ -505,8 +519,8 @@
     $('catList').innerHTML = info.map(function (c) {
       var ren = renamingCat === c.name;
       return '<div class="bt-catrow" data-cat="' + BT.esc(c.name) + '"><b>' + BT.esc(c.name) + '</b><small>' + c.n + ' 題 · 有圖 ' + c.pics + '</small>' +
-        (ren ? '<input class="input bt-in" data-rename value="' + BT.esc(c.name) + '" maxlength="24" aria-label="新名稱" /><div class="bt-row"><button type="button" class="bt-s" data-cancel>取消</button><button type="button" class="bt-s is-on" data-save>儲存名稱</button></div>'
-          : '<div class="bt-row"><button type="button" class="bt-s" data-ren>改名</button><button type="button" class="bt-s bt-s--danger" data-del>刪除</button></div>') + '</div>';
+        (ren ? '<input class="input bt-in" data-rename value="' + BT.esc(c.name) + '" maxlength="24" aria-label="新名稱" /><div class="bt-row"><button type="button" class="btn btn--ghost bt-s" data-cancel>取消</button><button type="button" class="btn btn--ghost bt-s is-on" data-save>儲存名稱</button></div>'
+          : '<div class="bt-row"><button type="button" class="btn btn--ghost bt-s" data-ren>改名</button><button type="button" class="btn btn--danger bt-s bt-s--danger" data-del>刪除</button></div>') + '</div>';
     }).join('');
   }
   $('qCatsBtn').addEventListener('click', function () { renamingCat = ''; renderCats(); msg('cMsg', ''); showView('cats'); });
