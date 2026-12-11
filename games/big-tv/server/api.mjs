@@ -174,23 +174,36 @@ export function planDeal(db, cfg, used) {
 }
 const dealSig = (cfg, names, db) => JSON.stringify([cfg.teams.length, names, cfg.perCat, cfg.total, cfg.rounds, db ? db.cats.map((c) => [c, catCounts(db, cfg)[c]]) : 0]);
 /** order a team's questions so the same category is not back to back whenever possible (best effort otherwise):
- *  repeatedly take a question from the category with the most remaining that differs from the previous one (random tie-break).
+ *  the first question is a uniformly random category among those present; then repeatedly take a question from the category with the most remaining that differs from the previous one (random tie-break).
  *  Adjacent same-category pairs end up at the mathematical minimum: max(0, 2*max - total - 1). */
 export function spreadOrder(ids, catOf) {
   const groups = new Map();
   for (const id of shuffle(ids.slice())) { const c = catOf[id] || ''; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(id); }
-  const out = []; let prev = null;
-  while (out.length < ids.length) {
-    let best = 0, cands = [];
-    for (const [c, arr] of groups) {
-      if (!arr.length || c === prev) continue;
-      if (arr.length > best) { best = arr.length; cands = [c]; } else if (arr.length === best) cands.push(c);
+  const greedy = (firstRandom) => {
+    const g = new Map([...groups].map(([c, arr]) => [c, arr.slice()]));
+    const out = []; let prev = null;
+    if (firstRandom && ids.length) {   // first question: a uniformly random category among those present
+      const present = [...g].filter(([, arr]) => arr.length).map(([c]) => c);
+      const pick = present[Math.floor(Math.random() * present.length)];
+      out.push(g.get(pick).pop()); prev = pick;
     }
-    if (!cands.length) for (const [c, arr] of groups) if (arr.length) cands.push(c);   // only the previous category is left
-    const pick = cands[Math.floor(Math.random() * cands.length)];
-    out.push(groups.get(pick).pop()); prev = pick;
-  }
-  return out;
+    while (out.length < ids.length) {
+      let best = 0, cands = [];
+      for (const [c, arr] of g) {
+        if (!arr.length || c === prev) continue;
+        if (arr.length > best) { best = arr.length; cands = [c]; } else if (arr.length === best) cands.push(c);
+      }
+      if (!cands.length) for (const [c, arr] of g) if (arr.length) cands.push(c);   // only the previous category is left
+      const pick = cands[Math.floor(Math.random() * cands.length)];
+      out.push(g.get(pick).pop()); prev = pick;
+    }
+    return out;
+  };
+  const adj = (o) => o.slice(1).filter((id, i) => (catOf[o[i]] || '') === (catOf[id] || '')).length;
+  const counts = [...groups.values()].map((a) => a.length);
+  const minAdj = ids.length ? Math.max(0, 2 * Math.max(...counts) - ids.length - 1) : 0;
+  const out = greedy(true);
+  return adj(out) > minAdj ? greedy(false) : out;   // a random first pick can make greedy miss the best spread: fall back to the original order
 }
 const catMapOf = (db) => Object.fromEntries(db.qs.map((q) => [q.id, q.cat]));
 /** deal every team its own set: per category a disjoint random slice, then order each team's set so categories are spread out */
