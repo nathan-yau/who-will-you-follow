@@ -1,0 +1,90 @@
+@font-face { font-family: 'Huninn TV'; src: url('../fonts/huninn-subset.woff2?v=1') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+/* 大電視 — TV. The meadow look: sage green + cream, hand-drawn kawaii scenery, rounded cream cards, dark brown text, the same fonts.
+   The question (picture on top, text below, never cropped) and every TV screen sit inside the scenery's "box" (the TV screen by default).
+   No scores, no timer. 1024 x 576 stage scaled to fit, no scrolling, nothing fixed.
+   The scenery is ONE variable (--bt-bg, set by tv.js from the host's choice: tvframe / audience / stage); the box is --bx/--by/--bw/--bh. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fef3e1; }
+body { font-family: var(--gn-font); color: var(--gn-ink); }
+[hidden] { display: none !important; }
+.tv { position: absolute; inset: 0; overflow: hidden; background: #fef3e1; }
+.tv-stage {
+  --k: 1; position: absolute; left: 50%; top: 50%; width: 1024px; height: 576px; transform: translate(-50%, -50%) scale(var(--k)); transform-origin: 50% 50%; overflow: hidden;
+  --bt-bg: url('../../../img/bg-audience.jpg'); background: var(--bt-bg) center bottom / cover no-repeat, #fdf1de;
+  --u: min(var(--bw), calc(var(--bh) * 1.62));
+  --bx: 262px; --by: 42px; --bw: 500px; --bh: 308px; --cx: 512px; --cy: 3px;
+  --gn-ink: #45301e; --gn-ink2: #574d40; --gn-muted: #8d877a; --gn-card: #fdfaf1; --gn-card2: #eff3e4; --gn-line: #e6dfcb; --gn-edge: #5e3f26;
+  --gn-accent: #72936a; --gn-accent-d: #5f845a; --gn-accent-ink: #fff; --gn-soft: #e6edda; --gn-hot: #ec8c7b; --gn-gold: #f1c552; --gn-good: #7fae6e; --gn-bad: #e0896f;
+  --gn-shadow: 0 6px 22px rgba(86, 110, 66, 0.18);
+}
+.tv-conn { position: absolute; right: 14px; bottom: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--gn-bad); animation: gnpulse 1s infinite; z-index: 90; }
+.bt-c0 { color: #c8503f; } .bt-c1 { color: #3f72b8; } .bt-c2 { color: #4f8f45; } .bt-c3 { color: #b98613; }
+.bt-c4 { color: #7d55b8; } .bt-c5 { color: #cf7420; } .bt-c6 { color: #2f8f95; } .bt-c7 { color: #c25590; }
+.bt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* everything on screen lives in the scenery's box; sizes follow the box width (--bw) */
+.bt-box { position: absolute; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); }
+.bt-lobby, .bt-end, .bt-over, .bt-count, .bt-paused { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.bt-count, .bt-paused, .bt-end { background: var(--gn-card); border-radius: calc(var(--u) * 0.045); z-index: 6; }
+
+/* a cream card behind the content where the scenery has no TV screen of its own (audience scene: the empty sky above the animals) */
+.bt-card { position: absolute; background: #fffcf4; border: 0; outline: 0; border-radius: 30px; box-shadow: 0 8px 26px rgba(120, 100, 50, 0.14); }
+
+/* lobby */
+.bt-lobby { gap: calc(var(--u) * 0.02); }
+.bt-logo { margin: 0; font-size: calc(var(--u) * 0.13); line-height: 1; font-weight: 800; letter-spacing: 0.14em; padding-left: 0.14em; color: var(--gn-edge); }
+.bt-next p { margin: 0; }
+.bt-next__l { font-size: calc(var(--u) * 0.04); letter-spacing: 0.3em; color: var(--gn-ink2); }
+.bt-next__t { font-size: calc(var(--u) * 0.1); line-height: 1.2; font-weight: 800; letter-spacing: 0.1em; }
+.bt-next__m { font-size: calc(var(--u) * 0.052); color: var(--gn-accent-d); font-weight: 800; letter-spacing: 0.1em; margin-top: 2px; }
+.bt-next__r { margin: calc(var(--u) * 0.012) auto 0; max-width: 84%; text-wrap: balance; font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
+
+/* play: the category label under the box, then the question (two canvas layers drawn by tv.js) */
+.bt-play { position: absolute; inset: 0; }
+.bt-cat { position: absolute; left: calc(var(--cx) - 200px); width: 400px; top: var(--cy); margin: 0; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 0.2em; color: var(--gn-ink2); line-height: 22px; }
+.bt-cat:empty { display: none; }
+.bt-content canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; will-change: filter; }
+
+/* 3-2-1 / paused */
+.bt-count { gap: 0; }
+.bt-count__who { margin: 0; font-size: calc(var(--u) * 0.06); font-weight: 800; letter-spacing: 0.1em; }
+.bt-count b { font: 700 calc(var(--u) * 0.34)/1 var(--gn-font-latin); color: var(--gn-accent); }
+.bt-count__hint { margin: 0; font-size: calc(var(--u) * 0.045); font-weight: 700; letter-spacing: 0.1em; color: var(--gn-ink); }
+.bt-paused b { font-size: calc(var(--u) * 0.2); letter-spacing: 0.2em; padding-left: 0.2em; color: var(--gn-accent); animation: gnpulse 1.4s infinite; }
+
+/* flash: a short word over the question when the host judges (✓ / 跳過 / 犯規) */
+.bt-flash { display: flex; align-items: center; justify-content: center; z-index: 70; pointer-events: none; border-radius: calc(var(--u) * 0.045); }
+.bt-flash span { font-size: calc(var(--u) * 0.2); font-weight: 800; letter-spacing: 0.1em; padding-left: 0.1em; color: var(--gn-edge); opacity: 0; }
+.bt-flash.is-ok { background: rgba(196, 226, 178, 0.94); }
+.bt-flash.is-skip { background: rgba(250, 232, 164, 0.94); }
+.bt-flash.is-void { background: rgba(246, 196, 182, 0.95); }
+.bt-flash.is-undo { background: rgba(214, 226, 238, 0.94); }
+.bt-flash.is-undo span { font-size: calc(var(--u) * 0.12); }
+.bt-flash.go span { animation: btflash 0.8s cubic-bezier(.2, 1.4, .4, 1) both; }
+.bt-flash.is-void.go span { animation-duration: 1.2s; }
+.bt-flash.go { animation: btflashbg 0.8s ease-out both; }
+.bt-flash.is-void.go { animation-duration: 1.2s; }
+@keyframes btflash { 0% { transform: scale(0.4); opacity: 0; } 25% { transform: scale(1.08); opacity: 1; } 80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+@keyframes btflashbg { 0% { opacity: 0; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 一隊完成 (no numbers) */
+.bt-end { z-index: 30; gap: calc(var(--u) * 0.02); }
+.bt-end__why { margin: 0; font-size: calc(var(--u) * 0.14); line-height: 1.15; font-weight: 800; letter-spacing: 0.1em; padding-left: 0.1em; color: var(--gn-accent-d); }
+.bt-end__who { margin: 0; font-size: calc(var(--u) * 0.075); font-weight: 800; letter-spacing: 0.08em; }
+.bt-end__sub { margin: 0; font-size: calc(var(--u) * 0.04); color: var(--gn-ink2); }
+
+/* 最終結果 (only the winner's name) */
+.bt-over { z-index: 40; background: var(--gn-card); border-radius: calc(var(--u) * 0.045); }
+.bt-over__t { margin: 0; padding: 0 4%; font-size: calc(var(--u) * 0.115); line-height: 1.3; font-weight: 800; letter-spacing: 0.06em; color: var(--gn-edge); }
+.bt-over__t.is-many { font-size: calc(var(--u) * 0.075); }
+.bt-trophy { display: block; font-size: calc(var(--u) * 0.14); line-height: 1.1; }
+
+/* audience scenery: the category label is a small pill at the top-left of the card */
+#stage[data-bg="audience"] .bt-cat { left: var(--cx); width: auto; text-align: left; padding: 0 12px; border-radius: 999px; background: #eef3e2; }
+/* how-to slides: inside the scenery's box (the card), never over the animals */
+#howto.gn-howto { inset: auto; left: var(--bx); top: var(--by); width: var(--bw); height: var(--bh); gap: 10px; }
+#howto .gn-howto__card { width: 92%; min-height: 0; padding: 14px 30px; box-shadow: none; background: transparent; }
+#howto .gn-howto__t { font-size: 40px; margin: 2px 0 8px; }
+#howto .gn-howto__b { font-size: 25px; line-height: 1.5; }
+#howto .gn-howto__bar { width: 92%; }
+/* on the audience card the end / count / pause / over screens sit straight on the card */
+#stage[data-bg="audience"] .bt-count, #stage[data-bg="audience"] .bt-paused, #stage[data-bg="audience"] .bt-end, #stage[data-bg="audience"] .bt-over { background: transparent; }

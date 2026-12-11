@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>主持人 · 大電視</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Chiron+GoRound+TC:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../../platform/css/admin.css?v=2" />
+  <link rel="stylesheet" href="../css/admin.css?v=6" />
+</head>
+<body>
+  <header class="top">
+    <a class="top__back" href="../../../admin/">‹ 遊戲之夜</a>
+    <h1>大電視</h1>
+    <div class="top__right" id="topRight" hidden><a class="top__tv" href="../tv/" target="_blank" rel="noopener">TV</a></div>
+  </header>
+  <main>
+    <section class="card login" id="login" hidden>
+      <h2>主持人登入</h2>
+      <p>輸入主持人密碼（全晚所有遊戲通用）</p>
+      <form id="loginForm" autocomplete="off">
+        <input class="input input--pin" id="pw" type="password" inputmode="numeric" placeholder="••••" aria-label="主持人密碼" />
+        <button class="btn btn--primary" id="loginBtn" type="submit">登入</button>
+      </form>
+      <p class="login__err" id="loginErr"></p>
+    </section>
+
+    <div id="app" hidden>
+      <nav class="bt-tabs" id="tabs" role="tablist" aria-label="版面">
+        <button type="button" role="tab" data-tab="play" aria-selected="true">比賽</button>
+        <button type="button" role="tab" data-tab="teams" aria-selected="false">隊伍 · 派題</button>
+        <button type="button" role="tab" data-tab="bank" aria-selected="false">題庫</button>
+      </nav>
+
+      <!-- ===================== 比賽 ===================== -->
+      <div id="tab-play">
+        <section class="card sec bt-live" id="live">
+          <p class="bt-status" id="status">載入中…</p>
+          <div class="bt-clockrow"><em id="modeLbl">普通</em><b class="gn-time" id="clock">1:30</b></div>
+          <div class="bt-chips bt-chips--score" id="chips" aria-label="各隊分數（撳一下可以改分）"></div>
+          <div class="bt-adjust" id="adjust" hidden>
+            <b id="adjName">紅隊</b>
+            <button class="bt-s bt-s--sq" type="button" id="adjMinus" aria-label="減 1 分">−1</button>
+            <b class="bt-adjust__v" id="adjVal">0</b>
+            <button class="bt-s bt-s--sq" type="button" id="adjPlus" aria-label="加 1 分">＋1</button>
+            <button class="bt-s bt-s--sq" type="button" id="adjClose" aria-label="收埋">✕</button>
+          </div>
+          <div class="bt-word" id="wordBox"><small id="wordCat"></small><div class="bt-word__m"><img id="wordImg" alt="" hidden /><b id="word">—</b></div><small id="wordProg"></small></div>
+          <button class="bt-b bt-b--clear" type="button" id="bClear" hidden>👁 即刻顯示清楚</button>
+          <div class="bt-grid bt-grid--play" id="playBtns">
+            <button class="bt-b bt-b--ok" type="button" id="bOk">估中 ✓</button>
+            <button class="bt-b bt-b--skip" type="button" id="bSkip">跳過</button>
+            <button class="bt-b bt-b--void" type="button" id="bVoid">犯規 / 作廢</button>
+          </div>
+          <div class="bt-skips" id="skipBox" hidden><b id="skipT"></b><ul id="skipList"></ul><small id="skipN"></small></div>
+          <div class="bt-row" id="playRow">
+            <button class="bt-s" type="button" id="bPause">暫停</button>
+            <button class="bt-s" type="button" id="bUndo">↶ 還原上一個</button>
+            <button class="bt-s bt-s--danger" type="button" id="bEnd">提早結束</button>
+          </div>
+          <div class="bt-row bt-row--main" id="flow">
+            <button class="bt-b bt-b--go" type="button" id="bStart">開始</button>
+            <button class="bt-b bt-b--go" type="button" id="bNext">下一隊</button>
+            <button class="bt-b bt-b--fin" type="button" id="bFinish">公佈結果</button>
+          </div>
+          <div class="bt-row" id="skipRow" hidden>
+            <button class="bt-s bt-s--danger" type="button" id="bSkipTeam">跳過此隊今回合</button>
+            <button class="bt-s bt-s--danger" type="button" id="bSkipRound">跳過成個回合</button>
+          </div>
+          <div class="bt-row" id="subRow">
+            <button class="bt-s" type="button" id="bHowto">玩法說明</button>
+            <button class="bt-s bt-s--danger" type="button" id="bReset">新一場</button>
+          </div>
+          <div class="bt-row" id="howtoRow" hidden>
+            <button class="bt-s" type="button" id="hPrev">‹ 上一頁</button>
+            <span class="bt-page" id="hPage">1 / 6</span>
+            <button class="bt-s" type="button" id="hNext">下一頁 ›</button>
+            <button class="bt-s" type="button" id="hAuto">自動：關</button>
+          </div>
+          <p class="hint" id="flowMsg"></p>
+        </section>
+
+        <section class="card sec" id="secSetup">
+          <h2 class="sec__h">下一隊設定 <small id="setupHint">每次撳「開始」都用呢度嘅設定</small></h2>
+          <div class="bt-set">
+            <div class="bt-set__g" id="timeBox">
+              <span class="bt-set__l">時間</span>
+              <button class="bt-s bt-s--sq" type="button" id="tMinus" aria-label="減 10 秒">−10</button>
+              <b class="bt-set__v" id="secV">90 秒</b>
+              <button class="bt-s bt-s--sq" type="button" id="tPlus" aria-label="加 10 秒">＋10</button>
+            </div>
+            <div class="bt-set__g">
+              <span class="bt-set__l">預備</span>
+              <button class="bt-s" type="button" id="bLead">3 秒</button>
+            </div>
+          </div>
+          <button class="bt-s bt-s--toggle bt-s--block" type="button" id="bSkipBack" aria-pressed="true">跳過嘅題：最後返轉頭再玩（開）</button>
+          <p class="bt-set__l bt-set__l--blk">邊隊玩</p>
+          <div class="bt-chips" id="teamPick" role="group" aria-label="邊隊玩"></div>
+          <p class="hint" id="cfgMsg"></p>
+        </section>
+      </div>
+
+      <!-- ===================== 隊伍 · 派題 ===================== -->
+      <div id="tab-teams" hidden>
+        <ol class="bt-steps" aria-label="設定步驟"><li>① 設定隊數</li><li>② 分題</li><li>③ 逐隊檢查 / 換題</li><li>④ 開始</li></ol>
+        <section class="card sec">
+          <h2 class="sec__h">隊伍 <small id="teamHint">2 至 8 隊</small></h2>
+          <div class="bt-step">
+            <span class="bt-set__l">隊數</span>
+            <button class="bt-s bt-s--sq" type="button" id="nMinus" aria-label="減少一隊">−</button>
+            <b class="bt-step__v" id="nV">2</b>
+            <button class="bt-s bt-s--sq" type="button" id="nPlus" aria-label="增加一隊">＋</button>
+          </div>
+          <div class="bt-names" id="nameList"></div>
+          <p class="hint" id="nameMsg">改完隊名會自動儲存。分數喺「比賽」版面撳隊名就可以 ±1。</p>
+        </section>
+
+        <section class="card sec">
+          <h2 class="sec__h">出題 <small>每隊每個回合有自己一份題目，隊與隊、回合與回合之間唔會重複</small></h2>
+          <p class="bt-set__l bt-set__l--blk">邊啲類別出題</p>
+          <div class="bt-chips bt-chips--cats" id="catOn" role="group" aria-label="出題類別"></div>
+          <div class="bt-step">
+            <span class="bt-set__l">回合數</span>
+            <button class="bt-s bt-s--sq" type="button" id="rdMinus" aria-label="減少一個回合">−</button>
+            <b class="bt-step__v" id="rdV">2</b>
+            <button class="bt-s bt-s--sq" type="button" id="rdPlus" aria-label="增加一個回合">＋</button>
+            <span class="bt-set__u">回合</span>
+          </div>
+          <div class="bt-step">
+            <span class="bt-set__l">每類每回合</span>
+            <button class="bt-s bt-s--sq" type="button" id="pMinus" aria-label="每類減 1 題">−</button>
+            <b class="bt-step__v" id="pV">4</b>
+            <button class="bt-s bt-s--sq" type="button" id="pPlus" aria-label="每類加 1 題">＋</button>
+            <span class="bt-set__u">題</span>
+          </div>
+          <div class="bt-step">
+            <span class="bt-set__l">每隊每回合總數</span>
+            <button class="bt-s bt-s--sq" type="button" id="tqMinus" aria-label="總數減 1">−</button>
+            <b class="bt-step__v" id="tqV">自動</b>
+            <button class="bt-s bt-s--sq" type="button" id="tqPlus" aria-label="總數加 1">＋</button>
+            <button class="bt-s bt-s--sm" type="button" id="tqAuto">自動</button>
+          </div>
+          <div class="bt-plan" id="plan"></div>
+          <div class="bt-row">
+            <button class="bt-b bt-b--fin bt-b--wide" type="button" id="bDeal">重新派題</button>
+          </div>
+          <p class="hint" id="dealMsg"></p>
+          <div class="bt-deal" id="dealTable"></div>
+        </section>
+
+        <section class="card sec" id="secReview">
+          <h2 class="sec__h">逐隊檢查 / 換題 <small id="rvHint">派題之後，開賽前可以逐條換</small></h2>
+          <div id="rvMain">
+            <div class="bt-chips" id="rvTeams" role="group" aria-label="揀隊伍"></div>
+            <p class="hint" id="rvNote"></p>
+            <div class="bt-rv" id="rvList"></div>
+          </div>
+          <div id="rvPick" hidden>
+            <div class="bt-row"><button class="bt-s bt-s--back" type="button" id="rvBack">‹ 返回</button><b class="bt-rv__title" id="rvPickT">換題</b></div>
+            <input class="input bt-in" id="rvSearch" type="search" placeholder="搜尋呢個類別嘅題目" autocomplete="off" />
+            <p class="hint" id="rvPickN"></p>
+            <div class="bt-qlist" id="rvCand"></div>
+          </div>
+          <p class="hint" id="rvMsg"></p>
+          <button class="bt-b bt-b--go bt-b--wide" type="button" id="rvGo">④ 去「比賽」開始 →</button>
+        </section>
+
+        <section class="card sec">
+          <h2 class="sec__h">圖片效果 <small>有圖片嘅題目，圖片同文字會一齊慢慢變清楚</small></h2>
+          <div class="bt-fx" id="fx" role="group" aria-label="圖片效果">
+            <button class="bt-s" type="button" data-fx="pixel">馬賽克</button>
+            <button class="bt-s" type="button" data-fx="blur">模糊</button>
+            <button class="bt-s" type="button" data-fx="off">唔遮</button>
+          </div>
+          <div class="bt-step" id="revealBox">
+            <span class="bt-set__l">幾耐變清楚</span>
+            <button class="bt-s bt-s--sq" type="button" id="rMinus" aria-label="減 5 秒">−5</button>
+            <b class="bt-step__v" id="revV">20 秒</b>
+            <button class="bt-s bt-s--sq" type="button" id="rPlus" aria-label="加 5 秒">＋5</button>
+          </div>
+        </section>
+
+        <section class="card sec">
+          <h2 class="sec__h">TV 背景 <small>淺色、簡單</small></h2>
+          <div class="bt-bgs" id="bgPick" role="group" aria-label="TV 背景"></div>
+        </section>
+
+        <section class="card sec">
+          <h2 class="sec__h">今晚已出過嘅題目 <small id="usedHint"></small></h2>
+          <button class="bt-s bt-s--block" type="button" id="wordsReset">重置已用題目（可以再派）</button>
+          <p class="hint" id="bankMsg"></p>
+        </section>
+      </div>
+
+      <!-- ===================== 題庫 ===================== -->
+      <div id="tab-bank" hidden>
+        <section class="card sec" id="mgr">
+          <!-- list -->
+          <div id="mgrList">
+            <h2 class="sec__h">題庫 <small id="mgrHint"></small></h2>
+            <input class="input bt-in" id="qSearch" type="search" placeholder="🔍 搜尋答案" aria-label="搜尋答案" autocomplete="off" />
+            <div class="bt-chips bt-chips--cats" id="qCats" role="group" aria-label="類別"></div>
+            <div class="bt-row bt-row--tight">
+              <button class="bt-b bt-b--go bt-b--sm" type="button" id="qNew">＋ 新增題目</button>
+            </div>
+            <div class="bt-row bt-row--tight">
+              <button class="bt-s" type="button" id="qNoPic" aria-pressed="false">只睇冇圖</button>
+              <button class="bt-s" type="button" id="qCatsBtn">類別管理</button>
+              <button class="bt-s" type="button" id="qLinesBtn">貼上多行</button>
+            </div>
+            <p class="hint" id="qMsg" role="status"></p>
+            <div class="bt-qlist" id="qList"></div>
+            <button class="bt-s bt-s--block" type="button" id="qMoreRows" hidden>睇更多</button>
+            <div class="bt-restore">
+              <button class="bt-s bt-s--danger bt-s--block" type="button" id="qRestore">還原預設題庫</button>
+              <div class="bt-confirm" id="restoreBox" hidden>
+                <p>會刪走你改過嘅答案、新增嘅題目同自己上載嘅圖片，題庫變返原本 <b id="restoreN">236</b> 題。確定？</p>
+                <div class="bt-row"><button class="bt-s" type="button" id="restoreNo">取消</button><button class="bt-s bt-s--danger is-confirm" type="button" id="restoreYes">確定還原</button></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- edit / add one question -->
+          <div id="mgrEdit" hidden>
+            <div class="bt-edhead"><button class="bt-s bt-s--back" type="button" id="edBack">‹ 返回</button><h2 id="edTitle">編輯題目</h2></div>
+            <label class="bt-pick" id="edPic" for="edFile"><input type="file" id="edFile" accept="image/png,image/jpeg,image/webp" hidden /><img id="edPrev" alt="" hidden /><span id="edPicTxt">📷 撳呢度揀圖片 / 影相<small>會自動變成 4:3（1200×900）同縮細，慳流量</small></span></label>
+            <p class="bt-src" id="edSrc"></p>
+            <div class="bt-row bt-row--tight">
+              <label class="bt-s bt-s--label" for="edFile" id="edPick">📷 換圖</label>
+              <button class="bt-s" type="button" id="edDelUp" hidden>移除自訂圖</button>
+              <button class="bt-s" type="button" id="edNoDef" hidden>唔用圖片</button>
+            </div>
+            <label class="bt-f">答案 / 文字<input class="input bt-in" id="edText" maxlength="40" placeholder="文字（答案或者圖片說明）" autocomplete="off" /></label>
+            <label class="bt-f">類別<select class="input bt-in" id="edCat"></select></label>
+            <label class="bt-f bt-f--newcat" id="edNewCatBox" hidden>新類別名稱<input class="input bt-in" id="edNewCat" maxlength="24" autocomplete="off" /></label>
+            <div class="bt-f2">
+              <label class="bt-f">年代<input class="input bt-in" id="edEra" maxlength="12" placeholder="例如：經典" autocomplete="off" /></label>
+              <label class="bt-f">搵圖提示<input class="input bt-in" id="edHint" maxlength="120" placeholder="搵圖關鍵字" autocomplete="off" /></label>
+            </div>
+            <a class="bt-s bt-s--link" id="edSearch" href="#" target="_blank" rel="noopener" hidden>🔎 用呢個提示搵圖（Google 圖片）</a>
+            <button class="bt-s bt-s--block bt-s--toggle" type="button" id="edHide" aria-pressed="true" hidden>文字同圖片一齊遮住：開</button>
+            <p class="hint" id="edMsg" role="status"></p>
+            <button class="bt-b bt-b--go bt-b--wide" type="button" id="edSave">儲存</button>
+            <button class="bt-s bt-s--danger bt-s--block" type="button" id="edDel">刪除呢條題目</button>
+          </div>
+
+          <!-- categories -->
+          <div id="mgrCats" hidden>
+            <div class="bt-edhead"><button class="bt-s bt-s--back" type="button" id="cBack">‹ 返回</button><h2>類別管理</h2></div>
+            <div class="bt-catlist" id="catList"></div>
+            <label class="bt-f">新增類別<input class="input bt-in" id="cNew" maxlength="24" placeholder="類別名稱" autocomplete="off" /></label>
+            <button class="bt-b bt-b--go bt-b--wide" type="button" id="cAdd">加入類別</button>
+            <p class="hint" id="cMsg" role="status"></p>
+          </div>
+
+          <!-- paste lines -->
+          <div id="mgrLines" hidden>
+            <div class="bt-edhead"><button class="bt-s bt-s--back" type="button" id="lBack">‹ 返回</button><h2>貼上多行文字</h2></div>
+            <label class="bt-f">加入到類別<select class="input bt-in" id="lCat"></select></label>
+            <label class="bt-f bt-f--newcat" id="lNewCatBox" hidden>新類別名稱<input class="input bt-in" id="lNewCat" maxlength="24" autocomplete="off" /></label>
+            <textarea class="input bt-bank" id="linesText" rows="8" spellcheck="false" placeholder="一行一題，例如：&#10;雪糕&#10;火車&#10;游水" aria-label="貼上多行文字"></textarea>
+            <button class="bt-b bt-b--go bt-b--wide" type="button" id="linesGo">加入呢啲題目</button>
+            <p class="hint" id="linesMsg" role="status"></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
+  <script src="../../../platform/js/night.js?v=2"></script>
+  <script src="../js/common.js?v=15"></script>
+  <script src="../js/admin.js?v=11"></script>
+</body>
+</html>

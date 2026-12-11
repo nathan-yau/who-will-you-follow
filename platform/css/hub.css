@@ -16,3 +16,6 @@ html[data-theme="neon"] .hub__games li { background: rgba(37, 29, 77, 0.9); bord
 html[data-theme="neon"] .hub__games li.is-on { border-color: #ff5fa2; box-shadow: 0 0 calc(10 * var(--u)) rgba(255, 95, 162, 0.5); }
 html[data-theme="neon"] .hub__games li small, html[data-theme="neon"] .hub__links { color: #9c90c8; }
 html[data-theme="neon"] .welcome { color: #d9cff5; }
+/* TV + host only game (manifest usesPhones: false): a notice instead of the 角色選擇 button */
+.hub__nophone { position: absolute; left: 50%; top: calc(770 * var(--u)); transform: translateX(-50%); width: calc(400 * var(--u)); margin: 0; padding: calc(12 * var(--u)) calc(16 * var(--u)); box-sizing: border-box; text-align: center;
+  border-radius: calc(22 * var(--u)); background: rgba(253, 250, 241, 0.92); border: calc(2.5 * var(--u)) solid #d0ddb2; font-size: calc(20 * var(--u)); line-height: calc(30 * var(--u)); font-weight: 700; letter-spacing: calc(1.5 * var(--u)); color: var(--ink, #45301e); }

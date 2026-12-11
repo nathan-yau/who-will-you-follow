@@ -3,6 +3,7 @@
   "default": "who-will-you-follow",
   "games": [
     { "id": "who-will-you-follow", "api": "wwyf" },
-    { "id": "undercover", "api": "undercover" }
+    { "id": "undercover", "api": "undercover" },
+    { "id": "big-tv", "api": "bigtv" }
   ]
 }

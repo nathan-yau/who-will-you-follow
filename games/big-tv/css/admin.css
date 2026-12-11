@@ -1,0 +1,182 @@
+/* 大電視 — host console. Phone first: big tap targets (≥ 48 px), 16 px inputs, one column, nothing fixed or sticky,
+   no sideways scroll. Base: platform/css/admin.css. */
+.top { position: static; }
+.top__back { font-size: 13px; font-weight: 700; color: var(--green-d); text-decoration: none; padding: 8px 12px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; border: 1.5px solid #c9d7bd; background: #fff; white-space: nowrap; }
+.top h1 { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top__tv { font-size: 13px; font-weight: 700; color: var(--green-d); text-decoration: none; padding: 8px 14px; min-height: 36px; display: inline-flex; align-items: center; border-radius: 999px; border: 1.5px solid #c9d7bd; background: #fff; }
+button, select, label { touch-action: manipulation; }
+main { overflow-x: hidden; }
+.bt-c0 { color: #d02a45; } .bt-c1 { color: #2563d6; } .bt-c2 { color: #1f9d5b; } .bt-c3 { color: #b8860b; }
+.bt-c4 { color: #7b3fd0; } .bt-c5 { color: #d2691e; } .bt-c6 { color: #0b8a92; } .bt-c7 { color: #c2307f; }
+.bt-t0 { --tc: #ff4d63; } .bt-t1 { --tc: #3d86ff; } .bt-t2 { --tc: #2ecb7a; } .bt-t3 { --tc: #e8b923; }
+.bt-t4 { --tc: #a35cff; } .bt-t5 { --tc: #ff9a2e; } .bt-t6 { --tc: #2bd6d6; } .bt-t7 { --tc: #ff7ac0; }
+
+/* tabs (in the page flow) */
+.bt-tabs { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 6px; margin: 6px 0 2px; }
+.bt-tabs button { appearance: none; min-height: 52px; border-radius: 14px; border: 2px solid var(--line); background: #fff; color: var(--ink2); font: 800 16px "Chiron GoRound TC", system-ui, sans-serif; letter-spacing: 1px; padding: 0 6px; }
+.bt-tabs button[aria-selected="true"] { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .15); }
+
+/* live panel */
+.bt-status { margin: 0 0 6px; font-size: 16px; font-weight: 700; letter-spacing: 1px; line-height: 1.5; }
+.bt-status small { font-weight: 500; color: var(--ink2); }
+.bt-clockrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.bt-clockrow em { font-style: normal; font-size: 14px; font-weight: 800; padding: 4px 16px; border-radius: 999px; background: #f3c14b; color: #3b2a1b; letter-spacing: 2px; }
+.bt-clockrow b { font: 700 40px/1.1 "Fredoka", sans-serif; font-variant-numeric: tabular-nums; }
+.bt-clockrow b.is-low { color: #d0314a; }
+.bt-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-chip { appearance: none; min-height: 52px; padding: 4px 14px; border-radius: 14px; border: 3px solid transparent; background: var(--tc, #888); color: #fff; font: 800 15px "Chiron GoRound TC", system-ui, sans-serif; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 1 1 calc(50% - 4px); min-width: 0; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.bt-t3 .bt-chip, .bt-chip.bt-t3, .bt-chip.bt-t6 { color: #2a1a00; text-shadow: none; }
+.bt-chip i { font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bt-chip b { font: 700 28px/1 "Fredoka", sans-serif; font-variant-numeric: tabular-nums; }
+.bt-chip.is-on { border-color: #ffcf33; box-shadow: 0 0 0 3px rgba(255, 207, 51, .55); }
+.bt-chip.is-sel { outline: 3px solid var(--ink); outline-offset: 1px; }
+.bt-chips--score .bt-chip { cursor: pointer; }
+.bt-adjust { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px; border-radius: 14px; background: #fff7df; border: 2px solid #e0b84a; }
+.bt-adjust > b:first-child { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-adjust__v { font: 700 28px "Fredoka", sans-serif; min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
+.bt-adjust .bt-s--sq { min-width: 56px; }
+.bt-word { margin: 10px 0; padding: 8px 10px 10px; border-radius: 16px; background: #fff; border: 2px solid var(--line); text-align: center; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.bt-word small { font-size: 13px; color: var(--muted); min-height: 16px; }
+.bt-word b { font-size: 40px; line-height: 1.15; font-weight: 800; letter-spacing: 4px; color: var(--ink); overflow-wrap: anywhere; max-width: 100%; }
+.bt-word.is-live { border-color: var(--green); background: #f4faee; }
+.bt-word.is-wait b { color: var(--muted); }
+.bt-word__m { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; }
+.bt-word__m img { width: 96px; height: 70px; object-fit: contain; border-radius: 10px; background: #f3f0e6; border: 1.5px solid var(--line); flex: none; }
+.bt-word__m img[hidden] { display: none; }
+.bt-word.has-img b { font-size: 30px; }
+#wordProg { min-height: 16px; color: var(--green-d); font-weight: 700; }
+.bt-grid { display: grid; gap: 8px; }
+.bt-grid--play { grid-template-columns: 1fr 1fr; }
+.bt-b { appearance: none; border: 0; border-radius: 18px; min-height: 64px; padding: 6px 10px; font: 800 20px/1.2 "Chiron GoRound TC", system-ui, sans-serif; letter-spacing: 2px; color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .18); -webkit-tap-highlight-color: transparent; }
+.bt-b:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .18); }
+.bt-b:disabled { opacity: .4; box-shadow: none; }
+.bt-b--ok { grid-column: 1 / -1; min-height: 92px; font-size: 34px; background: #2ea86a; }
+.bt-b--skip { background: #e0a21f; }
+.bt-b--void { background: #d9475b; }
+.bt-b--go { background: var(--green); flex: 1; min-height: 64px; font-size: 24px; }
+.bt-b--fin { background: #4a64c4; flex: 1; min-height: 64px; font-size: 20px; }
+.bt-b--sm { min-height: 56px; font-size: 20px; }
+.bt-b--wide { width: 100%; flex: none; margin-top: 10px; }
+.bt-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.bt-row--tight { margin-top: 8px; }
+.bt-row--main { gap: 8px; margin-top: 10px; }
+.bt-row--main .bt-b[hidden] { display: none; }
+.bt-s { appearance: none; min-height: 52px; padding: 0 16px; border-radius: 999px; border: 2px solid #c9d7bd; background: #fff; color: var(--green-d); font: 700 16px "Chiron GoRound TC", system-ui, sans-serif; letter-spacing: 1px; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+.bt-s:disabled { opacity: .45; }
+.bt-s.is-on { background: var(--green); border-color: var(--green); color: #fff; }
+.bt-s--danger { border-color: #ecc0b1; color: var(--coral-d); }
+.bt-s--sq { flex: none; min-width: 58px; padding: 0 10px; font-size: 18px; }
+.bt-s--sm { min-height: 44px; padding: 0 14px; flex: none; font-size: 14px; }
+.bt-s--block { display: flex; width: 100%; margin-top: 10px; }
+.bt-s--wide { flex: 1 1 100%; background: #fff7df; border-color: #e0b84a; color: #7a5500; }
+.bt-s--back { flex: none; min-height: 48px; }
+.bt-s--label { cursor: pointer; background: #eef5e8; }
+.bt-s--link { display: flex; width: 100%; margin-top: 8px; background: #eef3ff; border-color: #b9c9f0; color: #2f4fa8; }
+.bt-s--link[hidden] { display: none; }
+.bt-s--toggle { white-space: normal; line-height: 1.3; }
+.bt-s.is-confirm { background: var(--coral); border-color: var(--coral); color: #fff; }
+.bt-page { font-family: "Fredoka", sans-serif; font-weight: 700; color: var(--ink2); min-width: 54px; text-align: center; font-size: 18px; }
+
+/* setup */
+.bt-seg { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.bt-seg__b { appearance: none; min-height: 64px; padding: 8px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.bt-seg__b b { font-size: 18px; font-weight: 800; letter-spacing: 1px; }
+.bt-seg__b small { font-size: 13px; color: var(--ink2); line-height: 1.35; }
+.bt-seg__b.is-on { border-color: var(--green); background: var(--green-l); box-shadow: inset 0 0 0 1.5px var(--green); }
+.bt-set { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 10px; align-items: center; }
+.bt-set__g { display: flex; align-items: center; gap: 8px; }
+.bt-set__l { font-size: 14px; font-weight: 700; color: var(--ink2); }
+.bt-set__l--blk { display: block; margin: 12px 0 6px; }
+.bt-set__u { font-size: 14px; color: var(--ink2); }
+.bt-set__v, .bt-step__v { font: 700 22px "Fredoka", "Chiron GoRound TC", sans-serif; min-width: 76px; text-align: center; }
+.bt-step { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.bt-step .bt-set__l { min-width: 76px; }
+#teamPick .bt-chip { flex: 1 1 calc(50% - 4px); }
+
+/* teams + dealing */
+.bt-names { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.bt-name { display: flex; align-items: center; gap: 10px; }
+.bt-name i { flex: none; width: 14px; height: 48px; border-radius: 7px; background: var(--tc, #888); }
+.bt-in { width: 100%; height: 52px; padding: 0 14px; font-size: 16px; border-radius: 14px; }
+.bt-chips--cats { margin: 8px 0 4px; }
+.bt-cat { appearance: none; min-height: 48px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: #f3f0e6; color: var(--muted); font: 700 15px "Chiron GoRound TC", sans-serif; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; }
+.bt-cat.is-on { background: var(--green-l); border-color: var(--green); color: var(--green-d); }
+.bt-cat.is-off { text-decoration: line-through; }
+.bt-cat small { font-family: "Fredoka", sans-serif; opacity: .85; font-size: 13px; }
+.bt-plan { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: #fff; border: 2px solid var(--line); font-size: 14px; line-height: 1.6; }
+.bt-plan b { font-family: "Fredoka", "Chiron GoRound TC", sans-serif; }
+.bt-plan__t { font-size: 16px; font-weight: 800; margin: 0 0 4px; }
+.bt-plan__c { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.bt-plan__c li { white-space: nowrap; }
+.bt-plan__c li.is-short { color: #b3541e; font-weight: 700; }
+.bt-plan__n { margin: 6px 0 0; color: #2f4fa8; }
+.bt-plan__w { margin: 6px 0 0; color: #b3541e; font-weight: 700; }
+.bt-deal { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.bt-dealrow { padding: 8px 10px; border-radius: 12px; background: #fff; border: 2px solid var(--line); border-left: 8px solid var(--tc, #888); }
+.bt-dealrow b { font-size: 15px; } .bt-dealrow b em { font-style: normal; font-family: "Fredoka", sans-serif; color: var(--green-d); }
+.bt-dealrow p { margin: 2px 0 0; font-size: 13px; color: var(--ink2); line-height: 1.55; }
+.bt-fx { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* question manager */
+.bt-chips--cats .bt-cat { flex: 0 1 auto; }
+.bt-qlist { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bt-q { appearance: none; width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; min-height: 68px; border-radius: 14px; background: #fff; border: 2px solid var(--line); text-align: left; font-family: inherit; color: var(--ink); }
+.bt-q:active { background: #f4faee; }
+.bt-q img, .bt-q__noimg { width: 72px; height: 54px; object-fit: contain; border-radius: 10px; background: #f3f0e6; flex: none; }
+.bt-q__noimg { display: flex; align-items: center; justify-content: center; font-style: normal; color: var(--muted); font-weight: 700; font-size: 13px; }
+.bt-q__m { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bt-q__m b { font-size: 17px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-q__m small { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bt-q__go { color: var(--muted); font-size: 22px; flex: none; }
+.bt-restore { margin-top: 18px; padding-top: 10px; border-top: 2px dashed var(--line); }
+.bt-confirm { margin-top: 8px; padding: 10px 12px; border-radius: 14px; background: #fff3ee; border: 2px solid #ecc0b1; }
+.bt-confirm p { margin: 0 0 4px; font-size: 14.5px; line-height: 1.6; }
+.bt-edhead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.bt-edhead h2 { margin: 0; font-size: 18px; flex: 1; min-width: 0; }
+.bt-pick { display: flex; align-items: center; justify-content: center; position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 150px; border-radius: 16px; border: 2.5px dashed #b9cfa9; background: #fff; color: var(--green-d); font-weight: 700; font-size: 16px; text-align: center; cursor: pointer; overflow: hidden; }
+.bt-pick small { display: block; margin-top: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.bt-pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: #f3f0e6; }
+.bt-pick img[hidden], .bt-pick span[hidden] { display: none; }
+.bt-src { margin: 6px 2px 0; font-size: 13.5px; color: var(--ink2); font-weight: 700; }
+.bt-f { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--ink2); min-width: 0; }
+.bt-f2 { display: grid; grid-template-columns: 1fr; gap: 0; }
+select.bt-in { appearance: auto; }
+.bt-f[hidden] { display: none; }
+.bt-bank { width: 100%; height: auto; padding: 10px 12px; margin-top: 10px; font-size: 16px; line-height: 1.6; resize: vertical; font-family: "Chiron GoRound TC", system-ui, sans-serif; border-radius: 14px; }
+.bt-catlist { display: flex; flex-direction: column; gap: 8px; }
+.bt-catrow { padding: 8px 10px; border-radius: 14px; background: #fff; border: 2px solid var(--line); }
+.bt-catrow > b { font-size: 17px; display: block; overflow-wrap: anywhere; }
+.bt-catrow > small { color: var(--muted); font-size: 13px; }
+.bt-catrow .bt-row { margin-top: 8px; }
+.bt-catrow .input { margin-top: 8px; }
+.hint { font-size: 13px; }
+.bt-bgs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bt-bg { appearance: none; padding: 0; border-radius: 14px; border: 3px solid var(--line); background: #fff; overflow: hidden; display: flex; flex-direction: column; font: 700 15px "Chiron GoRound TC", sans-serif; color: var(--ink); min-height: 96px; }
+.bt-bg img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.bt-bg span { padding: 8px 6px; min-height: 40px; display: flex; align-items: center; justify-content: center; }
+.bt-bg.is-on { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
+.bt-bg.is-on span { background: var(--green); color: #fff; }
+
+/* prominent 即刻顯示清楚 */
+.bt-b--clear { display: flex; width: 100%; margin: 0 0 10px; min-height: 76px; font-size: 28px; background: #f2a81d; color: #4a2c00; box-shadow: 0 4px 0 #b9780a; align-items: center; justify-content: center; }
+.bt-b--clear[hidden] { display: none; }
+/* skipped list */
+.bt-skips { margin-top: 10px; padding: 8px 12px; border-radius: 14px; background: #fff7df; border: 2px dashed #e0b84a; font-size: 15px; color: #7a5500; }
+.bt-skips[hidden] { display: none; }
+.bt-skips ul { margin: 4px 0 2px; padding-left: 20px; } .bt-skips li { padding: 2px 0; font-size: 17px; font-weight: 700; }
+.bt-skips small { display: block; color: #8a6a20; }
+/* setup steps */
+.bt-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; }
+.bt-steps li { flex: 1 1 auto; text-align: center; padding: 8px 10px; border-radius: 999px; background: #eef5e8; color: var(--green-d); font-weight: 700; font-size: 14px; }
+/* review / swap */
+.bt-rv { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.bt-rv__row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: #fff; border: 2px solid var(--line); min-height: 64px; }
+.bt-rv__n { flex: none; width: 28px; text-align: center; font: 700 15px "Fredoka", sans-serif; color: var(--muted); }
+.bt-rv__t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.bt-rv__t small { font-size: 12px; color: var(--muted); font-weight: 400; }
+.bt-rv__row .bt-s { flex: none; min-width: 56px; padding: 0 12px; }
+.bt-rv__title { font-size: 18px; flex: 1; }
+.bt-cand { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+#rvSearch { margin-top: 10px; }
+
+.bt-rv__h { margin: 12px 0 2px; font-size: 17px; font-weight: 800; color: var(--green-d); } .bt-rv__h small { font-weight: 400; color: var(--muted); font-size: 13px; }

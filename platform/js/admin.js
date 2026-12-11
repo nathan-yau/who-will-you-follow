@@ -37,7 +37,7 @@
     $('games').innerHTML = games.map(function (g) {
       var on = night && night.active === g.id, conf = !!confirmAt['g:' + g.id];
       return '<div class="game' + (on ? ' is-on' : '') + (conf ? ' is-confirm' : '') + '" data-game="' + esc(g.id) + '" role="button" tabindex="0">' +
-        '<span class="game__main"><span class="game__name">' + esc(g.name) + '</span><span class="game__meta">' + esc(g.players.best || (g.players.min + '–' + g.players.max)) + ' 人 · 約 ' + g.durationMin + ' 分鐘 · 主題 ' + esc(g.theme) + '</span>' +
+        '<span class="game__main"><span class="game__name">' + esc(g.name) + '</span><span class="game__meta">' + esc(g.players.best || (g.players.min + '–' + g.players.max)) + ' 人 · 約 ' + g.durationMin + ' 分鐘 · 主題 ' + esc(g.theme) + (g.usesPhones === false ? ' · 唔使手機' : '') + '</span>' +
         '<span class="game__links"><a href="' + esc(g.base + g.entry.admin) + '">控制台 ›</a><a href="' + esc(g.base + g.entry.tv) + '" target="_blank" rel="noopener">TV</a></span></span>' +
         (on ? '<span class="game__tag">進行中</span>' : conf ? '<span class="game__tag">再撳一次切換</span>' : '') + '</div>';
     }).join('');

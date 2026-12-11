@@ -30,6 +30,7 @@
   }).then(function (m) {
     active = m;
     if (!m) return m;
+    if (m.usesPhones === false) { showNoPhone(m); return m; }
     document.title = '角色選擇 · ' + m.name;
     GameNight.applyTheme(m.theme);
     fetch(m.base + (m.title || 'title.html'), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
@@ -199,19 +200,39 @@
   }
   function refreshLobby() {
     if (!window.WWYF) return Promise.resolve();
-    return WWYF.platform('GET', '/lobby').then(function (r) { applyTaken(r.taken); }).catch(function () {});
+    return WWYF.platform('GET', '/lobby').then(function (r) {
+      // the host switched games while this page was open: reload (new theme, or the 唔使用手機 notice, or the picker again)
+      if (active && r.night && r.night.active && r.night.active !== active.id) { location.reload(); return; }
+      applyTaken(r.taken);
+    }).catch(function () {});
   }
   /* join the active game with the game-night identity, then open its phone page */
   function enterGame() {
     return nightP.then(function (m) {
       m = active || m;
       if (!m) throw new Error('no game');
+      if (m.usesPhones === false) { showEntering(false); showNoPhone(m); return; }   // TV + host only game (大電視)
       var p = WWYF.getPlayer();
       return WWYF.requestNs(m.api, 'POST', '/join', { characterId: p.characterId }, WWYF.playerHeaders()).then(function () {
         WWYF.setPlayer({ id: p.id, token: p.token, characterId: p.characterId });
         window.location.href = m.base + m.entry.phone;
       });
     });
+  }
+  /* games that need no phone (manifest usesPhones: false): the picker is replaced by a short notice */
+  var noPhone = false;
+  function showNoPhone(m) {
+    noPhone = true;
+    var e = document.getElementById('nophone');
+    if (!e) {
+      e = document.createElement('div'); e.id = 'nophone'; e.className = 'nophone'; e.setAttribute('role', 'status');
+      e.innerHTML = '<div class="nophone__card"><svg class="nophone__tv" viewBox="0 0 64 56" aria-hidden="true"><rect x="4" y="6" width="56" height="38" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><path d="M22 52h20M32 44v8" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M26 18l14 7-14 7z" fill="currentColor"/></svg><p class="nophone__t"></p><p class="nophone__s"></p></div>';
+      document.querySelector('.cs-app').appendChild(e);
+    }
+    e.querySelector('.nophone__t').textContent = (m && m.phoneNotice) || '呢隻遊戲唔使用手機，睇電視就得';
+    e.querySelector('.nophone__s').textContent = m ? '今晚玩：' + m.name : '';
+    e.hidden = false;
+    document.title = (m ? m.name : '遊戲之夜') + ' · 唔使用手機';
   }
   function showEntering(on) {
     var e = document.getElementById('entering');
@@ -225,6 +246,7 @@
 
   function doJoin() {
     if (joining || !list[sel]) return;
+    if (noPhone) return;
     if (isNathan(sel) || list[sel].id === NATHAN) { egg(); return; }
     if (isTaken(sel)) { toast('這個角色已被選走了，請選擇其他角色'); return; }
     var c = list[sel];

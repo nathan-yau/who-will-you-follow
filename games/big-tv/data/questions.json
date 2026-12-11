@@ -1,0 +1,1703 @@
+{
+  "game": "香港流行文化大電視",
+  "grouping": "category",
+  "categories": [
+    {
+      "name": "電影",
+      "questions": [
+        {
+          "id": "MOV001",
+          "answer": "少林足球",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Shaolin Soccer 2001 movie scene"
+        },
+        {
+          "id": "MOV002",
+          "answer": "功夫",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Kung Fu Hustle Stephen Chow movie scene"
+        },
+        {
+          "id": "MOV003",
+          "answer": "食神",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "God of Cookery Stephen Chow cooking scene"
+        },
+        {
+          "id": "MOV004",
+          "answer": "賭神",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Chow Yun Fat God of Gamblers chocolate"
+        },
+        {
+          "id": "MOV005",
+          "answer": "古惑仔",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Young and Dangerous Hong Kong movie cast"
+        },
+        {
+          "id": "MOV006",
+          "answer": "無間道",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Infernal Affairs rooftop scene"
+        },
+        {
+          "id": "MOV007",
+          "answer": "唐伯虎點秋香",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Flirting Scholar Stephen Chow movie scene"
+        },
+        {
+          "id": "MOV008",
+          "answer": "九品芝麻官",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Hail the Judge Stephen Chow magistrate"
+        },
+        {
+          "id": "MOV009",
+          "answer": "國產凌凌漆",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "From Beijing with Love Stephen Chow movie"
+        },
+        {
+          "id": "MOV010",
+          "answer": "黃飛鴻",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Jet Li Wong Fei Hung martial arts pose"
+        },
+        {
+          "id": "MOV011",
+          "answer": "李小龍",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Bruce Lee yellow jumpsuit martial arts"
+        },
+        {
+          "id": "MOV012",
+          "answer": "葉問",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Donnie Yen Ip Man Wing Chun wooden dummy"
+        },
+        {
+          "id": "MOV013",
+          "answer": "破．地獄",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "The Last Dance Hong Kong film ritual scene"
+        },
+        {
+          "id": "MOV014",
+          "answer": "九龍城寨之圍城",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "Twilight of the Warriors Walled In Kowloon Walled City film"
+        },
+        {
+          "id": "MOV015",
+          "answer": "夜王",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "Night King Hong Kong film scene"
+        },
+        {
+          "id": "MOV016",
+          "answer": "寒戰1994",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "Cold War 1994 Hong Kong film scene"
+        },
+        {
+          "id": "MOV017",
+          "answer": "功夫女足",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "Stephen Chow Shaolin Women's Soccer film promotional still"
+        },
+        {
+          "id": "MOV018",
+          "answer": "包租婆",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Kung Fu Hustle landlady hair curlers cigarette film still"
+        },
+        {
+          "id": "MOV019",
+          "answer": "喜劇之王",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "King of Comedy 1999 Stephen Chow Cecilia Cheung film still"
+        },
+        {
+          "id": "MOV020",
+          "answer": "逃學威龍",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Fight Back to School Stephen Chow school uniform film still"
+        },
+        {
+          "id": "MOV021",
+          "answer": "大話西遊",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "A Chinese Odyssey Stephen Chow Monkey King film still"
+        },
+        {
+          "id": "MOV022",
+          "answer": "回魂夜",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Out of the Dark 1995 Stephen Chow sunglasses plant film still"
+        },
+        {
+          "id": "MOV023",
+          "answer": "整蠱專家",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Tricky Brains Stephen Chow Andy Lau film still"
+        },
+        {
+          "id": "MOV024",
+          "answer": "嚦咕嚦咕新年財",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Fat Choi Spirit Andy Lau mahjong film still"
+        },
+        {
+          "id": "MOV025",
+          "answer": "家有囍事",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "All's Well Ends Well 1992 Hong Kong comedy film still"
+        },
+        {
+          "id": "MOV026",
+          "answer": "英雄本色",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "A Better Tomorrow Chow Yun Fat sunglasses coat film still"
+        },
+        {
+          "id": "MOV027",
+          "answer": "警察故事",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Police Story 1985 Jackie Chan shopping mall film still"
+        },
+        {
+          "id": "MOV028",
+          "answer": "倩女幽魂",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "A Chinese Ghost Story Joey Wong Leslie Cheung film still"
+        },
+        {
+          "id": "MOV029",
+          "answer": "殭屍先生",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Mr Vampire 1985 Lam Ching Ying hopping vampire film still"
+        },
+        {
+          "id": "MOV030",
+          "answer": "重慶森林",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Chungking Express Faye Wong Tony Leung snack bar film still"
+        },
+        {
+          "id": "MOV031",
+          "answer": "花樣年華",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "In the Mood for Love Maggie Cheung cheongsam film still"
+        },
+        {
+          "id": "MOV032",
+          "answer": "歲月神偷",
+          "category": "電影",
+          "era": "經典",
+          "image_query": "Echoes of the Rainbow Hong Kong 1960s shoe shop film still"
+        },
+        {
+          "id": "MOV033",
+          "answer": "毒舌大狀",
+          "category": "電影",
+          "era": "近年",
+          "image_query": "A Guilty Conscience 2023 Dayo Wong courtroom film still"
+        },
+        {
+          "id": "MOV034",
+          "answer": "飯戲攻心",
+          "category": "電影",
+          "era": "近年",
+          "image_query": "Table for Six 2022 Hong Kong dinner table film still"
+        },
+        {
+          "id": "MOV035",
+          "answer": "年少日記",
+          "category": "電影",
+          "era": "近年",
+          "image_query": "Time Still Turns the Pages 2023 Hong Kong film still"
+        },
+        {
+          "id": "MOV036",
+          "answer": "看我今天怎麼說",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "The Way We Talk Hong Kong film sign language still"
+        },
+        {
+          "id": "MOV037",
+          "answer": "再見UFO",
+          "category": "電影",
+          "era": "近期",
+          "image_query": "Goodbye UFO Hong Kong film still"
+        }
+      ]
+    },
+    {
+      "name": "電視",
+      "questions": [
+        {
+          "id": "TV001",
+          "answer": "獎門人",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Super Trio game show"
+        },
+        {
+          "id": "TV002",
+          "answer": "美女廚房",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Beautiful Cooking game show"
+        },
+        {
+          "id": "TV003",
+          "answer": "全民造星",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "ViuTV King Maker talent show"
+        },
+        {
+          "id": "TV004",
+          "answer": "愛回家",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Come Home Love Lo and Behold cast"
+        },
+        {
+          "id": "TV005",
+          "answer": "皆大歡喜",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Virtues of Harmony TVB costume sitcom"
+        },
+        {
+          "id": "TV006",
+          "answer": "男親女愛",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "War of the Genders Dayo Wong Carol Cheng"
+        },
+        {
+          "id": "TV007",
+          "answer": "衝上雲霄",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Triumph in the Skies TVB pilots"
+        },
+        {
+          "id": "TV008",
+          "answer": "溏心風暴",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Heart of Greed TVB drama cast"
+        },
+        {
+          "id": "TV009",
+          "answer": "尋秦記",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "A Step into the Past Louis Koo TVB 2001"
+        },
+        {
+          "id": "TV010",
+          "answer": "東張西望",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Scoop television programme"
+        },
+        {
+          "id": "TV011",
+          "answer": "香港小姐",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Miss Hong Kong beauty pageant crown"
+        },
+        {
+          "id": "TV012",
+          "answer": "流行都市",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Big City Shop lifestyle television show"
+        },
+        {
+          "id": "TV013",
+          "answer": "墨魚遊戲",
+          "category": "電視",
+          "era": "近期",
+          "image_query": "Trial and Error 墨魚遊戲 Hong Kong"
+        },
+        {
+          "id": "TV014",
+          "answer": "中年好聲音",
+          "category": "電視",
+          "era": "近期",
+          "image_query": "Midlife Sing and Shine TVB stage"
+        },
+        {
+          "id": "TV015",
+          "answer": "大時代",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "The Greed of Man TVB 1992 Adam Cheng drama still"
+        },
+        {
+          "id": "TV016",
+          "answer": "金枝慾孽",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "War and Beauty TVB palace drama still"
+        },
+        {
+          "id": "TV017",
+          "answer": "宮心計",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Beyond the Realm of Conscience TVB costume drama still"
+        },
+        {
+          "id": "TV018",
+          "answer": "法證先鋒",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Forensic Heroes TVB forensic lab drama still"
+        },
+        {
+          "id": "TV019",
+          "answer": "陀槍師姐",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Armed Reaction TVB policewomen drama still"
+        },
+        {
+          "id": "TV020",
+          "answer": "刑事偵緝檔案",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Detective Investigation Files TVB drama still"
+        },
+        {
+          "id": "TV021",
+          "answer": "On Call 36小時",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "The Hippocratic Crush TVB doctors drama still"
+        },
+        {
+          "id": "TV022",
+          "answer": "使徒行者",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Line Walker TVB undercover police drama still"
+        },
+        {
+          "id": "TV023",
+          "answer": "巾幗梟雄",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "Rosy Business TVB Sheren Tang Wayne Lai costume drama still"
+        },
+        {
+          "id": "TV024",
+          "answer": "我和殭屍有個約會",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "My Date with a Vampire ATV drama still"
+        },
+        {
+          "id": "TV025",
+          "answer": "殘酷一叮",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB Minutes to Fame talent show gong stage"
+        },
+        {
+          "id": "TV026",
+          "answer": "香港亂噏",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "ATV Hong Kong parody show 香港亂噏 still"
+        },
+        {
+          "id": "TV027",
+          "answer": "城市追擊",
+          "category": "電視",
+          "era": "經典",
+          "image_query": "TVB 城市追擊 1990s infotainment show still"
+        },
+        {
+          "id": "TV028",
+          "answer": "大叔的愛",
+          "category": "電視",
+          "era": "近年",
+          "image_query": "Ossan's Love Hong Kong ViuTV Edan Anson Lo office still"
+        },
+        {
+          "id": "TV029",
+          "answer": "IT狗",
+          "category": "電視",
+          "era": "近年",
+          "image_query": "ViuTV In Geek We Trust Hong Kong startup office drama still"
+        },
+        {
+          "id": "TV030",
+          "answer": "膠戰",
+          "category": "電視",
+          "era": "近年",
+          "image_query": "ViuTV 膠戰 game show cast funny challenge"
+        },
+        {
+          "id": "TV031",
+          "answer": "ERROR自肥企画",
+          "category": "電視",
+          "era": "近年",
+          "image_query": "ViuTV ERROR self fattening project cast still"
+        },
+        {
+          "id": "TV032",
+          "answer": "晚吹",
+          "category": "電視",
+          "era": "近年",
+          "image_query": "ViuTV 晚吹 talk show studio still"
+        },
+        {
+          "id": "TV033",
+          "answer": "新聞女王",
+          "category": "電視",
+          "era": "近期",
+          "image_query": "The Queen of News TVB Charmaine Sheh newsroom still"
+        },
+        {
+          "id": "TV034",
+          "answer": "奪命提示",
+          "category": "電視",
+          "era": "近期",
+          "image_query": "TVB Anonymous Signal 2025 Hong Kong drama still"
+        }
+      ]
+    },
+    {
+      "name": "音樂",
+      "questions": [
+        {
+          "id": "MUS001",
+          "answer": "劉德華",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Andy Lau concert portrait"
+        },
+        {
+          "id": "MUS002",
+          "answer": "張學友",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Jacky Cheung concert portrait"
+        },
+        {
+          "id": "MUS003",
+          "answer": "郭富城",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Aaron Kwok iconic dance concert"
+        },
+        {
+          "id": "MUS004",
+          "answer": "張國榮",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Leslie Cheung iconic concert portrait"
+        },
+        {
+          "id": "MUS005",
+          "answer": "梅艷芳",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Anita Mui iconic concert costume"
+        },
+        {
+          "id": "MUS006",
+          "answer": "黎明",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Leon Lai Hong Kong singer portrait"
+        },
+        {
+          "id": "MUS007",
+          "answer": "姜濤",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Keung To MIRROR singer"
+        },
+        {
+          "id": "MUS008",
+          "answer": "Anson Lo",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Anson Lo MIRROR singer"
+        },
+        {
+          "id": "MUS009",
+          "answer": "Edan 呂爵安",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Edan Lui MIRROR singer"
+        },
+        {
+          "id": "MUS010",
+          "answer": "Beyond",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Beyond Hong Kong rock band four members"
+        },
+        {
+          "id": "MUS011",
+          "answer": "Twins",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Twins Hong Kong Charlene Choi Gillian Chung"
+        },
+        {
+          "id": "MUS012",
+          "answer": "草蜢",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Grasshopper Hong Kong pop trio"
+        },
+        {
+          "id": "MUS013",
+          "answer": "張天賦 MC",
+          "category": "音樂",
+          "era": "近期",
+          "image_query": "MC Cheung Tin Fu concert portrait"
+        },
+        {
+          "id": "MUS014",
+          "answer": "雲浩影 Cloud",
+          "category": "音樂",
+          "era": "近期",
+          "image_query": "Cloud Wan Hong Kong singer portrait"
+        },
+        {
+          "id": "MUS015",
+          "answer": "湯令山 Gareth.T",
+          "category": "音樂",
+          "era": "近期",
+          "image_query": "Gareth T Hong Kong singer portrait"
+        },
+        {
+          "id": "MUS016",
+          "answer": "旋轉木馬",
+          "category": "音樂",
+          "era": "近期",
+          "image_query": "旋轉木馬 黃淑蔓 米爺 MV"
+        },
+        {
+          "id": "MUS017",
+          "answer": "陳奕迅",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Eason Chan concert portrait"
+        },
+        {
+          "id": "MUS018",
+          "answer": "容祖兒",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Joey Yung concert portrait"
+        },
+        {
+          "id": "MUS019",
+          "answer": "楊千嬅",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Miriam Yeung purple hair concert portrait"
+        },
+        {
+          "id": "MUS020",
+          "answer": "鄭秀文",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Sammi Cheng concert portrait"
+        },
+        {
+          "id": "MUS021",
+          "answer": "謝霆鋒",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Nicholas Tse guitar concert portrait"
+        },
+        {
+          "id": "MUS022",
+          "answer": "許冠傑",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Sam Hui guitar concert portrait"
+        },
+        {
+          "id": "MUS023",
+          "answer": "譚詠麟",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Alan Tam Hong Kong concert portrait"
+        },
+        {
+          "id": "MUS024",
+          "answer": "林子祥",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "George Lam moustache concert portrait"
+        },
+        {
+          "id": "MUS025",
+          "answer": "王菲",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Faye Wong Hong Kong concert portrait"
+        },
+        {
+          "id": "MUS026",
+          "answer": "陳慧琳",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Kelly Chen concert portrait"
+        },
+        {
+          "id": "MUS027",
+          "answer": "古巨基",
+          "category": "音樂",
+          "era": "經典",
+          "image_query": "Leo Ku concert portrait"
+        },
+        {
+          "id": "MUS028",
+          "answer": "Dear Jane",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "Dear Jane Hong Kong band group photo"
+        },
+        {
+          "id": "MUS029",
+          "answer": "RubberBand",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "RubberBand Hong Kong band group photo"
+        },
+        {
+          "id": "MUS030",
+          "answer": "C AllStar",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "C AllStar Hong Kong vocal group photo"
+        },
+        {
+          "id": "MUS031",
+          "answer": "MIRROR",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "MIRROR Hong Kong boy band twelve members group photo"
+        },
+        {
+          "id": "MUS032",
+          "answer": "ERROR",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "ERROR Hong Kong four members group photo"
+        },
+        {
+          "id": "MUS033",
+          "answer": "COLLAR",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "COLLAR Hong Kong girl group photo"
+        },
+        {
+          "id": "MUS034",
+          "answer": "Lolly Talk",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "Lolly Talk Hong Kong girl group photo"
+        },
+        {
+          "id": "MUS035",
+          "answer": "林家謙",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "Terence Lam Hong Kong singer concert portrait"
+        },
+        {
+          "id": "MUS036",
+          "answer": "陳蕾",
+          "category": "音樂",
+          "era": "近年",
+          "image_query": "Panther Chan Hong Kong singer concert portrait"
+        }
+      ]
+    },
+    {
+      "name": "美食",
+      "questions": [
+        {
+          "id": "FOOD001",
+          "answer": "雞蛋仔",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong egg waffle"
+        },
+        {
+          "id": "FOOD002",
+          "answer": "咖喱魚蛋",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong curry fish balls skewers"
+        },
+        {
+          "id": "FOOD003",
+          "answer": "燒賣",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong street food fish siu mai skewers"
+        },
+        {
+          "id": "FOOD004",
+          "answer": "菠蘿油",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong pineapple bun with butter"
+        },
+        {
+          "id": "FOOD005",
+          "answer": "蛋撻",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong egg tarts"
+        },
+        {
+          "id": "FOOD006",
+          "answer": "西多士",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong French toast butter syrup"
+        },
+        {
+          "id": "FOOD007",
+          "answer": "港式奶茶",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong style milk tea ceramic cup"
+        },
+        {
+          "id": "FOOD008",
+          "answer": "凍檸茶",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong iced lemon tea"
+        },
+        {
+          "id": "FOOD009",
+          "answer": "紅豆冰",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong iced red bean milk drink"
+        },
+        {
+          "id": "FOOD010",
+          "answer": "車仔麵",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong cart noodles"
+        },
+        {
+          "id": "FOOD011",
+          "answer": "碗仔翅",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong imitation shark fin soup street food"
+        },
+        {
+          "id": "FOOD012",
+          "answer": "菠蘿包",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong pineapple bun without butter"
+        },
+        {
+          "id": "FOOD013",
+          "answer": "兩餸飯",
+          "category": "美食",
+          "era": "近期",
+          "image_query": "Hong Kong two dish rice takeaway"
+        },
+        {
+          "id": "FOOD014",
+          "answer": "大寶冰室",
+          "category": "美食",
+          "era": "近期",
+          "image_query": "香港 大寶冰室 餐廳 食物"
+        },
+        {
+          "id": "FOOD015",
+          "answer": "砵仔糕",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong put chai ko red bean rice pudding skewer"
+        },
+        {
+          "id": "FOOD016",
+          "answer": "格仔餅",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong grid waffle peanut butter condensed milk folded"
+        },
+        {
+          "id": "FOOD017",
+          "answer": "煎釀三寶",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong fried stuffed three treasures street food"
+        },
+        {
+          "id": "FOOD018",
+          "answer": "臭豆腐",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong deep fried stinky tofu street food"
+        },
+        {
+          "id": "FOOD019",
+          "answer": "豬腸粉",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong plain rice noodle rolls sesame sweet sauce street food"
+        },
+        {
+          "id": "FOOD020",
+          "answer": "煲仔飯",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong claypot rice Chinese sausage"
+        },
+        {
+          "id": "FOOD021",
+          "answer": "叉燒飯",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong char siu rice fried egg"
+        },
+        {
+          "id": "FOOD022",
+          "answer": "燒鵝髀飯",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong roast goose leg rice"
+        },
+        {
+          "id": "FOOD023",
+          "answer": "焗豬扒飯",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong baked pork chop rice tomato sauce"
+        },
+        {
+          "id": "FOOD024",
+          "answer": "常餐",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong cha chaan teng macaroni scrambled eggs toast milk tea set"
+        },
+        {
+          "id": "FOOD025",
+          "answer": "餐蛋麵",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong luncheon meat egg instant noodles"
+        },
+        {
+          "id": "FOOD026",
+          "answer": "鴛鴦",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong coffee milk tea mixed drink ceramic cup"
+        },
+        {
+          "id": "FOOD027",
+          "answer": "雞尾包",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong cocktail bun coconut filling"
+        },
+        {
+          "id": "FOOD028",
+          "answer": "阿華田",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Ovaltine Hong Kong malt drink cha chaan teng"
+        },
+        {
+          "id": "FOOD029",
+          "answer": "菠蘿冰",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong pineapple ice drink cha chaan teng"
+        },
+        {
+          "id": "FOOD030",
+          "answer": "流沙包",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong dim sum molten salted egg custard bun torn open"
+        },
+        {
+          "id": "FOOD031",
+          "answer": "蝦餃",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong translucent shrimp dumplings bamboo steamer"
+        },
+        {
+          "id": "FOOD032",
+          "answer": "避風塘炒蟹",
+          "category": "美食",
+          "era": "經典",
+          "image_query": "Hong Kong typhoon shelter fried crab garlic chili"
+        },
+        {
+          "id": "FOOD033",
+          "answer": "雞煲",
+          "category": "美食",
+          "era": "近年",
+          "image_query": "Hong Kong spicy chicken claypot hot pot"
+        },
+        {
+          "id": "FOOD034",
+          "answer": "手打檸檬茶",
+          "category": "美食",
+          "era": "近年",
+          "image_query": "Hong Kong hand pounded lemon tea shaker"
+        }
+      ]
+    },
+    {
+      "name": "文化",
+      "questions": [
+        {
+          "id": "CUL001",
+          "answer": "麥兜",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "McDull Hong Kong cartoon pig"
+        },
+        {
+          "id": "CUL002",
+          "answer": "老夫子",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Old Master Q Hong Kong comic character"
+        },
+        {
+          "id": "CUL003",
+          "answer": "大口仔",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Sanrio Minna no Tabo cartoon character"
+        },
+        {
+          "id": "CUL004",
+          "answer": "叮叮",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong double decker tram"
+        },
+        {
+          "id": "CUL005",
+          "answer": "小巴",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong red green minibus"
+        },
+        {
+          "id": "CUL006",
+          "answer": "天星小輪",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Star Ferry green white boat"
+        },
+        {
+          "id": "CUL007",
+          "answer": "打小人",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong villain hitting shoe ritual"
+        },
+        {
+          "id": "CUL008",
+          "answer": "搶包山",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Cheung Chau bun scrambling competition"
+        },
+        {
+          "id": "CUL009",
+          "answer": "舞火龍",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Tai Hang Fire Dragon Dance Hong Kong"
+        },
+        {
+          "id": "CUL010",
+          "answer": "八達通",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Octopus transit card"
+        },
+        {
+          "id": "CUL011",
+          "answer": "六合彩",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Mark Six lottery balls"
+        },
+        {
+          "id": "CUL012",
+          "answer": "紅白藍膠袋",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong red white blue woven plastic bag"
+        },
+        {
+          "id": "CUL013",
+          "answer": "Labubu",
+          "category": "文化",
+          "era": "近期",
+          "image_query": "Labubu toy figure grin"
+        },
+        {
+          "id": "CUL014",
+          "answer": "Crybaby",
+          "category": "文化",
+          "era": "近期",
+          "image_query": "Crybaby doll toy crying face"
+        },
+        {
+          "id": "CUL015",
+          "answer": "熊貓龍鳳胎",
+          "category": "文化",
+          "era": "近期",
+          "image_query": "Hong Kong Ocean Park panda twins Jia Jia De De 加加 得得"
+        },
+        {
+          "id": "CUL016",
+          "answer": "啟德體育園",
+          "category": "文化",
+          "era": "近期",
+          "image_query": "Kai Tak Sports Park Hong Kong stadium"
+        },
+        {
+          "id": "CUL017",
+          "answer": "Threads",
+          "category": "文化",
+          "era": "近期",
+          "image_query": "Threads app logo interface"
+        },
+        {
+          "id": "CUL018",
+          "answer": "維港煙花",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Victoria Harbour fireworks skyline"
+        },
+        {
+          "id": "CUL019",
+          "answer": "幻彩詠香江",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Symphony of Lights skyline laser show"
+        },
+        {
+          "id": "CUL020",
+          "answer": "山頂纜車",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Peak Tram steep railway"
+        },
+        {
+          "id": "CUL021",
+          "answer": "海洋公園",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Ocean Park cable car amusement park entrance"
+        },
+        {
+          "id": "CUL022",
+          "answer": "香港迪士尼",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Disneyland castle"
+        },
+        {
+          "id": "CUL023",
+          "answer": "昂坪360",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Ngong Ping 360 cable car Hong Kong"
+        },
+        {
+          "id": "CUL024",
+          "answer": "大佛",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Tian Tan Big Buddha Lantau Hong Kong"
+        },
+        {
+          "id": "CUL025",
+          "answer": "尖沙咀鐘樓",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Tsim Sha Tsui clock tower Hong Kong"
+        },
+        {
+          "id": "CUL026",
+          "answer": "青馬大橋",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Tsing Ma Bridge Hong Kong suspension bridge"
+        },
+        {
+          "id": "CUL027",
+          "answer": "紅館",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Coliseum inverted pyramid exterior"
+        },
+        {
+          "id": "CUL028",
+          "answer": "港鐵",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong MTR train platform red logo"
+        },
+        {
+          "id": "CUL029",
+          "answer": "紅的",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong red urban taxi"
+        },
+        {
+          "id": "CUL030",
+          "answer": "大排檔",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong dai pai dong outdoor food stall green metal"
+        },
+        {
+          "id": "CUL031",
+          "answer": "霓虹招牌",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong traditional neon street signs at night"
+        },
+        {
+          "id": "CUL032",
+          "answer": "飛行棋",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Hong Kong Ludo aeroplane chess board game"
+        },
+        {
+          "id": "CUL033",
+          "answer": "維他奶",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Vitasoy Hong Kong soy milk carton classic packaging"
+        },
+        {
+          "id": "CUL034",
+          "answer": "藍罐曲奇",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Kjeldsens blue Danish butter cookie tin sewing kit Hong Kong"
+        },
+        {
+          "id": "CUL035",
+          "answer": "大富翁",
+          "category": "文化",
+          "era": "經典",
+          "image_query": "Monopoly Hong Kong edition board game"
+        },
+        {
+          "id": "CUL036",
+          "answer": "M+博物館",
+          "category": "文化",
+          "era": "近年",
+          "image_query": "M Plus museum Hong Kong West Kowloon facade"
+        },
+        {
+          "id": "CUL037",
+          "answer": "香港故宮",
+          "category": "文化",
+          "era": "近年",
+          "image_query": "Hong Kong Palace Museum West Kowloon exterior"
+        }
+      ]
+    },
+    {
+      "name": "網絡創作者 / 網絡流行文化",
+      "questions": [
+        {
+          "id": "NET001",
+          "answer": "JFFT",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "JFFT Hong Kong YouTube group"
+        },
+        {
+          "id": "NET002",
+          "answer": "小薯茄",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "Pomato Hong Kong YouTube group"
+        },
+        {
+          "id": "NET003",
+          "answer": "試當真",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "Trial and Error Hong Kong YouTube group"
+        },
+        {
+          "id": "NET004",
+          "answer": "燒鵝都Dope",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "燒鵝都Dope meme Hong Kong Brian"
+        },
+        {
+          "id": "NET005",
+          "answer": "67",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "67 six seven meme hand gesture"
+        },
+        {
+          "id": "NET006",
+          "answer": "Jayden家長",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "Jayden 家長 Hong Kong meme"
+        },
+        {
+          "id": "NET007",
+          "answer": "熊仔頭",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "FHProductionHK Hong Kong bear head mascot YouTube"
+        },
+        {
+          "id": "NET008",
+          "answer": "達哥",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Tat Gor Hong Kong gaming streamer portrait"
+        },
+        {
+          "id": "NET009",
+          "answer": "高登討論區",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "經典",
+          "image_query": "HKGolden Hong Kong forum logo old interface"
+        },
+        {
+          "id": "NET010",
+          "answer": "連登",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "LIHKG Hong Kong forum pig mascot logo"
+        },
+        {
+          "id": "NET011",
+          "answer": "連登豬",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "LIHKG pig mascot sticker Hong Kong"
+        },
+        {
+          "id": "NET012",
+          "answer": "連登狗",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "LIHKG dog mascot sticker Hong Kong"
+        },
+        {
+          "id": "NET013",
+          "answer": "笑波子",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Smiling Boris Hong Kong YouTuber portrait"
+        },
+        {
+          "id": "NET014",
+          "answer": "黑咪",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Hong Kong beauty YouTuber 黑咪 Hakme portrait"
+        },
+        {
+          "id": "NET015",
+          "answer": "Mill MILK",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Mill MILK Hong Kong YouTube channel logo"
+        },
+        {
+          "id": "NET016",
+          "answer": "啱Channel",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Arm Channel Hong Kong YouTube cast group photo"
+        },
+        {
+          "id": "NET017",
+          "answer": "大J",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Hong Kong YouTuber Jason 大J portrait"
+        },
+        {
+          "id": "NET018",
+          "answer": "100毛",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "100Most Hong Kong magazine cover logo"
+        },
+        {
+          "id": "NET019",
+          "answer": "毛記電視",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "TV Most Hong Kong parody television logo"
+        },
+        {
+          "id": "NET020",
+          "answer": "林鍾一戰",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "林鍾一戰 Hong Kong YouTube creators group photo"
+        },
+        {
+          "id": "NET021",
+          "answer": "煮家男人",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Bob's Your Uncle Hong Kong cooking YouTube Bob portrait"
+        },
+        {
+          "id": "NET022",
+          "answer": "米紙",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "米紙 Ricezi Hong Kong YouTube channel logo"
+        },
+        {
+          "id": "NET023",
+          "answer": "點 Cook Guide",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "點 Cook Guide 香港 YouTube kitchen logo"
+        },
+        {
+          "id": "NET024",
+          "answer": "雪姨",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近年",
+          "image_query": "Hong Kong YouTuber 雪姨 portrait"
+        },
+        {
+          "id": "NET025",
+          "answer": "我要做富翁",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "香港 我要做富翁 YouTube channel logo"
+        },
+        {
+          "id": "NET026",
+          "answer": "Brian哥",
+          "category": "網絡創作者 / 網絡流行文化",
+          "era": "近期",
+          "image_query": "Let's Go Eat with Brian 李凱賢 Hong Kong food YouTuber portrait"
+        }
+      ]
+    },
+    {
+      "name": "潮語 / 迷因",
+      "questions": [
+        {
+          "id": "SLG001",
+          "answer": "社恐",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "social anxiety meme shy person corner"
+        },
+        {
+          "id": "SLG002",
+          "answer": "社牛",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "extrovert meme party center"
+        },
+        {
+          "id": "SLG003",
+          "answer": "大癲",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "dramatic crazy reaction meme"
+        },
+        {
+          "id": "SLG004",
+          "answer": "0尊",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "being ignored zero respect meme"
+        },
+        {
+          "id": "SLG005",
+          "answer": "Kam",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "awkward embarrassing moment meme"
+        },
+        {
+          "id": "SLG006",
+          "answer": "老best",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "best friend buddy shoulder meme"
+        },
+        {
+          "id": "SLG007",
+          "answer": "內耗",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "overthinking internal struggle meme"
+        },
+        {
+          "id": "SLG008",
+          "answer": "情緒價值",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "emotional support praise meme"
+        },
+        {
+          "id": "SLG009",
+          "answer": "牛馬",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "corporate slave worker meme"
+        },
+        {
+          "id": "SLG010",
+          "answer": "I人",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "introvert I person meme"
+        },
+        {
+          "id": "SLG011",
+          "answer": "E人",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "extrovert E person meme"
+        },
+        {
+          "id": "SLG012",
+          "answer": "電子榨菜",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "watching videos while eating meme"
+        },
+        {
+          "id": "SLG013",
+          "answer": "食花生",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme spectator eating peanuts watching drama illustration"
+        },
+        {
+          "id": "SLG014",
+          "answer": "放飛機",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese stood up friend airplane metaphor cartoon illustration"
+        },
+        {
+          "id": "SLG015",
+          "answer": "中伏",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme person falling into hidden trap illustration"
+        },
+        {
+          "id": "SLG016",
+          "answer": "潛水",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme person hiding underwater from group chat illustration"
+        },
+        {
+          "id": "SLG017",
+          "answer": "屈機",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese gaming meme overpowered player winning game illustration"
+        },
+        {
+          "id": "SLG018",
+          "answer": "派膠",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Hong Kong forum 派膠 plastic figurine meme"
+        },
+        {
+          "id": "SLG019",
+          "answer": "O嘴",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese shocked person mouth forming O illustration"
+        },
+        {
+          "id": "SLG020",
+          "answer": "扮工",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese office worker pretending to work illustration"
+        },
+        {
+          "id": "SLG021",
+          "answer": "收兵",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme queen surrounded by admirers cartoon"
+        },
+        {
+          "id": "SLG022",
+          "answer": "炒車",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme bicycle crashing after embarrassing mistake illustration"
+        },
+        {
+          "id": "SLG023",
+          "answer": "宅男",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese meme solitary gamer in dark room illustration"
+        },
+        {
+          "id": "SLG024",
+          "answer": "Hea",
+          "category": "潮語 / 迷因",
+          "era": "經典",
+          "image_query": "Cantonese lazy person lounging on sofa illustration"
+        },
+        {
+          "id": "SLG025",
+          "answer": "躺平",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Young person lying flat ignoring work illustration"
+        },
+        {
+          "id": "SLG026",
+          "answer": "佛系",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Calm person meditating while chaos happens illustration"
+        },
+        {
+          "id": "SLG027",
+          "answer": "打工仔",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Exhausted office worker carrying briefcase Hong Kong illustration"
+        },
+        {
+          "id": "SLG028",
+          "answer": "打卡",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Person photographing food and posing for social media illustration"
+        },
+        {
+          "id": "SLG029",
+          "answer": "出Pool",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Cantonese dating meme couple leaving swimming pool single person illustration"
+        },
+        {
+          "id": "SLG030",
+          "answer": "已讀不回",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Chat message read receipts unanswered phone illustration"
+        },
+        {
+          "id": "SLG031",
+          "answer": "Chur",
+          "category": "潮語 / 迷因",
+          "era": "近年",
+          "image_query": "Cantonese exhausted worker overwhelmed by deadlines illustration"
+        },
+        {
+          "id": "SLG032",
+          "answer": "0傾",
+          "category": "潮語 / 迷因",
+          "era": "近期",
+          "image_query": "Hong Kong meme zero conversation awkward silent chat illustration"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "all_questions": 236,
+    "電影": 37,
+    "電視": 34,
+    "音樂": 36,
+    "美食": 34,
+    "文化": 37,
+    "網絡創作者 / 網絡流行文化": 26,
+    "潮語 / 迷因": 32
+  }
+}

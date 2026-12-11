@@ -3,6 +3,18 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /* TV + host only game (manifest usesPhones: false): no 角色選擇, just the notice */
+  function noPhone(m) {
+    var btn = document.querySelector('.intro .btn');
+    if (btn) btn.hidden = true;
+    var intro = document.querySelector('.intro');
+    if (intro && !document.getElementById('hubNoPhone')) {
+      var p = document.createElement('p');
+      p.id = 'hubNoPhone'; p.className = 'hub__nophone'; p.setAttribute('role', 'status');
+      p.textContent = m.phoneNotice || '呢隻遊戲唔使用手機，睇電視就得';
+      intro.appendChild(p);
+    }
+  }
   Promise.all([GameNight.games(), GameNight.active().catch(function () { return null; })]).then(function (r) {
     var games = r[0], act = r[1] || (games[0] && games[0].id), m = null;
     games.forEach(function (g) { if (g.id === act) m = g; });
@@ -10,6 +22,7 @@
       return '<li class="' + (g.id === act ? 'is-on' : '') + '">' + esc(g.shortName || g.name) + '<small>' + esc(g.players.best || '') + '人 · ' + g.durationMin + '分鐘</small></li>';
     }).join('');
     if (!m) return;
+    if (m.usesPhones === false) noPhone(m);
     $('hubGame').textContent = m.name;
     document.title = '遊戲之夜 · ' + m.name;
     GameNight.applyTheme(m.theme);

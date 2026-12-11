@@ -20,6 +20,7 @@ switches games. Four layers:
 |---|---|---|---|
 | Who Will You Follow? 你會跟隨誰？ | `who-will-you-follow` / `/api/wwyf/` | `meadow@v1` | `games/who-will-you-follow/{tv,lobby,identity,round,vote,admin}/` |
 | 在座各位都係_ _（誰是臥底） | `undercover` / `/api/undercover/` | `neon@v1` | `games/undercover/{tv,phone,admin}/` |
+| 大電視（超級無敵大電視） | `big-tv` / `/api/bigtv/` | `meadow@v1` | `games/big-tv/{tv,admin}/` — TV + host only, no phones (`usesPhones: false`) |
 
 Local test server: `/workspace/pwt/dev/server.mjs` (`ROOT=<repo> PORT=8787 WWYF_PIN=1234 node server.mjs`, in-memory blobs, honours `_redirects`).
 

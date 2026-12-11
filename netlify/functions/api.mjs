@@ -2,15 +2,17 @@
 //   /api/platform/*     game night, shared player identity, shared character roster  (netlify/lib/platform.mjs)
 //   /api/wwyf/*         Who Will You Follow?                                         (games/who-will-you-follow/server/api.mjs)
 //   /api/undercover/*   在座各位都係_ _ (誰是臥底)                                    (games/undercover/server/api.mjs)
+//   /api/bigtv/*        大電視 (TV + host only, no phones)                          (games/big-tv/server/api.mjs)
 //   /api/<other>        legacy Who Will You Follow paths (before the platform) — kept so old pages / tools keep working
 // Every game response carries X-Night: <active game id>, so pages notice a game switch without extra requests.
 import { cors, getNight } from '../lib/core.mjs';
 import * as platform from '../lib/platform.mjs';
 import * as wwyf from '../../games/who-will-you-follow/server/api.mjs';
 import * as undercover from '../../games/undercover/server/api.mjs';
+import * as bigtv from '../../games/big-tv/server/api.mjs';
 
 export const config = { path: '/api/*' };
-const GAMES = { wwyf, undercover };
+const GAMES = { wwyf, undercover, bigtv };
 
 export default async (req, context) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });

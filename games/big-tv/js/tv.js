@@ -1,0 +1,290 @@
+/* 大電視 — TV. Polls GET /api/bigtv/state (the word is public: the guesser has their back to the TV).
+   The TV shows ONLY the question — no scores, no timer: 準備 / 下一隊 → 玩法說明 (shared slides) → 3-2-1 → the question →
+   一隊完成 (just the words) → 最終結果 (the winner's name, only after the host taps 公佈結果). Scores and the clock live in the admin.
+   The question = picture on top, text below, drawn on two canvases (never cropped). While the cover is on, the picture — and the
+   text, unless the host turned it off for that question — is pixelated (馬賽克) or blurred (模糊) and clears smoothly over the reveal time. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var W = 1024, H = 576;
+  var stage = $('stage');
+  function fit() { stage.style.setProperty('--k', String(Math.min(window.innerWidth / W, window.innerHeight / H))); }
+  window.addEventListener('resize', fit); fit();
+  var howto = GNHowto($('howto'), BT.howto);
+
+  var qKey = '', last = null, got = 0, view = '', lastSeq = null, flashT = 0, endKey = '', overKey = '', lastFlashKind = '';
+
+  /* ---- 3-2-1 (local ticks between polls) ---- */
+  function tick() {
+    var s = last;
+    if (s && s.phase === 'count' && s.turn) {
+      var c = Math.max(0, s.turn.countMs - (Date.now() - got));
+      $('countN').textContent = c > 0 ? String(Math.ceil(c / 1000)) : 'GO!';
+    }
+  }
+  setInterval(tick, 100);
+
+  /* ---- flash on ✓ / 跳過 / 作廢 ---- */
+  var FLASH = { ok: ['答中！', 'ok'], skip: ['跳過', 'skip'], void: ['作廢！', 'void'], undo: ['已還原', 'undo'] };
+  function flash(kind) {
+    var f = FLASH[kind]; if (!f) return;
+    var el = $('flash');
+    $('flashT').textContent = f[0];
+    el.className = 'bt-flash is-' + f[1];
+    el.hidden = false; void el.offsetWidth; el.classList.add('go');
+    lastFlashKind = kind;
+    clearTimeout(flashT);
+    flashT = setTimeout(function () { el.hidden = true; el.className = 'bt-flash'; }, kind === 'void' ? 1200 : 800);
+  }
+
+  /* ---- the question: picture on top, text below ---- */
+  var CW = 396, CH = 268, S = 3, GAP = 10, PAD = 6, INK = '#6e462d', EDGE = '#5e3f26', bgKey = '';
+  var cvImg = $('cvImg'), cvTxt = $('cvTxt');
+  var baseImg = document.createElement('canvas'), baseTxt = document.createElement('canvas'), small = document.createElement('canvas');
+  /* the TV scenery is ONE css variable (--bt-bg) set from the host's choice; the question is drawn inside the scenery's box
+     (the TV screen by default) and everything is sized from the box */
+  function setBg(k) {
+    if (!BT.BGS[k]) k = 'audience';
+    if (k === bgKey) return;
+    bgKey = k; stage.setAttribute('data-bg', k);
+    var d = BT.BGS[k], b = d.box;
+    stage.style.setProperty('--bt-bg', "url('" + BT.bgUrl(k) + "')");
+    stage.style.setProperty('--bx', b[0] + 'px'); stage.style.setProperty('--by', b[1] + 'px');
+    stage.style.setProperty('--bw', b[2] + 'px'); stage.style.setProperty('--bh', b[3] + 'px');
+    stage.style.setProperty('--cx', d.cat[0] + 'px'); stage.style.setProperty('--cy', d.cat[1] + 'px');
+    var kd = d.card, cardEl = $('card');
+    cardEl.hidden = !kd;
+    if (kd) { cardEl.style.left = kd[0] + 'px'; cardEl.style.top = kd[1] + 'px'; cardEl.style.width = kd[2] + 'px'; cardEl.style.height = kd[3] + 'px'; }
+    CW = b[2]; CH = b[3]; GAP = Math.round(CW * 0.025); PAD = Math.max(4, Math.round(CW * 0.012));
+    [cvImg, cvTxt, baseImg, baseTxt].forEach(function (c) { c.width = CW * S; c.height = CH * S; });
+    layer = { img: {}, txt: {} }; qKey = '';
+  }
+  setBg('audience');
+  var img = new Image(), imgId = '', imgReady = false, rafId = 0, clearAnim = null, layer = { img: {}, txt: {} };
+  var FONT = '"Huninn TV", "Chiron GoRound TC", "Noto Sans TC", "PingFang TC", system-ui, sans-serif';   // 粉圓 (self-hosted subset) first
+  var pic = { p: 0, block: 0, blur: '', cover: false, imgCover: false, txtCover: false, lines: 0, font: 0, imgBox: null, txtBox: null };
+  img.onload = function () { imgReady = true; paintBase(); layer = { img: {}, txt: {} }; kick(); };
+
+  function wrap(ctx, text, size, maxW) {
+    ctx.font = '400 ' + size + 'px ' + FONT;
+    var toks = text.match(/[A-Za-z0-9'’.\-]+|\s|[\s\S]/g) || [], lines = [], cur = '';
+    toks.forEach(function (t) {
+      var nx = cur + t;
+      if (cur && ctx.measureText(nx.replace(/\s+$/, '')).width > maxW) { lines.push(cur.replace(/\s+$/, '')); cur = /^\s$/.test(t) ? '' : t; } else cur = nx;
+    });
+    if (cur.replace(/\s+$/, '')) lines.push(cur.replace(/\s+$/, ''));
+    return lines;
+  }
+  /* layout: text height first (as big as fits), the picture gets the rest and is shown whole (contain) */
+  function paintBase() {
+    var t = last && last.turn;
+    var ci = baseImg.getContext('2d'), ct = baseTxt.getContext('2d');
+    [ci, ct].forEach(function (c) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, CW * S, CH * S); c.setTransform(S, 0, 0, S, 0, 0); });
+    if (!t || t.empty) { pic.imgBox = pic.txtBox = null; return; }
+    var text = t.word || '', hasI = !!t.img, hasT = !!text;
+    var lines = [], font = 0, textH = 0;
+    if (hasT) {
+      var Lx = BT.BGS[bgKey].lay, slotH = Lx && hasI ? CH - Lx.txtTop : 1e9;
+      var maxF = Math.round(CW * (hasI ? (Lx ? 0.092 : 0.08) : 0.17)), minF = Math.round(CW * (hasI ? 0.05 : 0.07)), maxLines = hasI ? 2 : 3;
+      for (font = maxF; font >= minF; font -= 2) { lines = wrap(ct, text, font, CW - 16); if (lines.length <= maxLines && lines.length * font * 1.2 <= slotH) break; }
+      if (lines.length > maxLines) lines = wrap(ct, text, minF, CW - 40);
+      textH = Math.round(lines.length * font * 1.2);
+    }
+    var Ly = BT.BGS[bgKey].lay;
+    var imgH = hasI ? (Ly && hasT ? Ly.imgH : Ly ? CH - 28 : CH - (hasT ? textH + GAP : 0)) : 0;
+    pic.imgBox = pic.txtBox = null;
+    if (hasI && imgReady && img.naturalWidth) {
+      // the picture is shown whole (contain), centred above the text
+      var k = Math.min(CW / img.naturalWidth, imgH / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      var x = (CW - w) / 2, y = (imgH - h) / 2;
+      if (Ly) feathered(ci, img, x, y, w, h);
+      else { ci.save(); ci.beginPath(); if (ci.roundRect) ci.roundRect(x, y, w, h, 6); else ci.rect(x, y, w, h); ci.clip(); ci.drawImage(img, x, y, w, h); ci.restore(); }
+      pic.imgBox = { x: x, y: y, w: w, h: h };
+    }
+    if (hasT) {
+      var top = hasI ? (Ly ? Ly.txtTop + (CH - Ly.txtTop - textH) / 2 : imgH + GAP) : (CH - textH) / 2;
+      ct.font = '400 ' + font + 'px ' + FONT; ct.textAlign = 'center'; ct.textBaseline = 'middle';
+      if ('letterSpacing' in ct) ct.letterSpacing = Math.max(1, Math.round(font / 14)) + 'px';
+      ct.fillStyle = INK; ct.lineJoin = 'round'; ct.strokeStyle = '#fff8e6'; ct.lineWidth = Math.max(4, font * 0.24);
+      lines.forEach(function (ln, i) { var lx = CW / 2 + (('letterSpacing' in ct) ? Math.max(1, Math.round(font / 14)) / 2 : 0), ly = top + font * 1.2 * (i + 0.5); ct.strokeText(ln, lx, ly); ct.fillText(ln, lx, ly); });
+      pic.txtBox = { x: 0, y: top, w: CW, h: textH }; pic.lines = lines.length; pic.font = font;
+    }
+  }
+  /* the picture drawn straight on the scenery: rounded corners with a soft (feathered, ~2.5 %) edge, no frame, no box */
+  var fcv = document.createElement('canvas'), mcv = document.createElement('canvas');
+  function feathered(ctx, im, x, y, w, h) {
+    var pw = Math.max(2, Math.ceil(w * S)), ph = Math.max(2, Math.ceil(h * S)), f = Math.max(4, w * 0.025) * S;
+    fcv.width = mcv.width = pw; fcv.height = mcv.height = ph;
+    var t = fcv.getContext('2d'), m = mcv.getContext('2d');
+    t.drawImage(im, 0, 0, pw, ph);
+    // mask: a rounded rectangle blurred by the feather width (drawn as a shadow so it works on every browser)
+    var ins = f * 0.9, r = Math.min(pw, ph) * 0.07, OFF = 20000;
+    m.shadowColor = '#000'; m.shadowBlur = f; m.shadowOffsetX = OFF; m.fillStyle = '#000';
+    m.beginPath(); if (m.roundRect) m.roundRect(ins - OFF, ins, pw - 2 * ins, ph - 2 * ins, r); else m.rect(ins - OFF, ins, pw - 2 * ins, ph - 2 * ins); m.fill();
+    t.globalCompositeOperation = 'destination-in'; t.drawImage(mcv, 0, 0); t.globalCompositeOperation = 'source-over';
+    ctx.drawImage(fcv, x, y, w, h);
+  }
+  function progress() {
+    var s = last, t = s && s.turn;
+    if (!t) return 1;
+    var q = t.qMs + (s.phase === 'play' ? Date.now() - got : 0);
+    var p = t.revealMs ? Math.min(1, q / t.revealMs) : 1;
+    if (t.clear && p < 1) {
+      if (!clearAnim) clearAnim = { t0: Date.now(), from: p };
+      p = clearAnim.from + (1 - clearAnim.from) * Math.min(1, (Date.now() - clearAnim.t0) / 450);
+    }
+    return p;
+  }
+  /* put `base` on `cv` through the cover: 馬賽克 blocks shrink from ~1/9 of the content to single pixels, 模糊 fades from heavy blur */
+  /* stage units (the stage is 1024 wide; 1 unit = 1.875 px on a 1920 screen): 34 px → 18.13, 9 px → 4.8 */
+  var BLOCK0 = 34 * 1024 / 1920, BLUR0 = 9 * 1024 / 1920, BLUR_ONLY = 26 * 1024 / 1920;
+  var ease = function (p) { return Math.pow(1 - p, 1.6); };
+  function paintLayer(cv, base, st, p, effect, on) {
+    var ctx = cv.getContext('2d'), Wc = cv.width, Hc = cv.height;
+    if (!on || effect === 'off' || p >= 0.999) {
+      if (st.mode !== 'clear') { ctx.clearRect(0, 0, Wc, Hc); ctx.drawImage(base, 0, 0); st.mode = 'clear'; st.block = 0; }
+      cv.style.filter = ''; return { block: 0, blur: '' };
+    }
+    if (effect === 'blur') {
+      if (st.mode !== 'blur') { ctx.clearRect(0, 0, Wc, Hc); ctx.drawImage(base, 0, 0); st.mode = 'blur'; st.block = 0; }
+      var b = (BLUR_ONLY * ease(p)).toFixed(2);
+      cv.style.filter = 'blur(' + b + 'px)'; return { block: 0, blur: 'blur(' + b + 'px)' };
+    }
+    // 馬賽克: blocks of 34 px (at 1920 wide) + a 9 px blur at the start, both easing smoothly to sharp. Same numbers for the picture and the text.
+    var e = ease(p), blk = Math.max(1, Math.round(BLOCK0 * S * e)), bl = BLUR0 * e;
+    cv.style.filter = bl > 0.15 ? 'blur(' + bl.toFixed(2) + 'px)' : '';
+    var fl = cv.style.filter;
+    if (st.mode !== 'pix' || st.block !== blk || st.dirty) {
+      var sw = Math.max(1, Math.ceil(Wc / blk)), sh = Math.max(1, Math.ceil(Hc / blk));
+      small.width = sw; small.height = sh;
+      var sc = small.getContext('2d'); sc.clearRect(0, 0, sw, sh); sc.drawImage(base, 0, 0, sw, sh);
+      ctx.clearRect(0, 0, Wc, Hc); ctx.imageSmoothingEnabled = false; ctx.drawImage(small, 0, 0, sw, sh, 0, 0, sw * blk, sh * blk);
+      st.mode = 'pix'; st.block = blk; st.dirty = false;
+    }
+    return { block: blk, blur: fl };
+  }
+  function frame() {
+    rafId = 0;
+    var t = last && last.turn;
+    if (!t || $('play').hidden || t.empty) return;
+    var p = progress(), eff = t.effect;
+    var imgOn = !!t.img, txtOn = !!t.cover;
+    var a = paintLayer(cvImg, baseImg, layer.img, p, eff, imgOn), b = paintLayer(cvTxt, baseTxt, layer.txt, p, eff, txtOn);
+    pic.p = p; pic.block = Math.max(a.block, b.block); pic.blur = a.blur || b.blur;
+    pic.imgCover = imgOn && eff !== 'off' && p < 0.999; pic.txtCover = txtOn && eff !== 'off' && p < 0.999; pic.cover = pic.imgCover || pic.txtCover;
+    if (pic.cover || (imgOn && !imgReady)) rafId = requestAnimationFrame(frame);
+  }
+  function kick() { if (!rafId) rafId = requestAnimationFrame(frame); }
+  if (document.fonts && document.fonts.load) document.fonts.load('80px "Huninn TV"', '大電視菠蘿包').then(function () { if (last && last.turn) { paintBase(); layer = { img: {}, txt: {} }; kick(); } }).catch(function () {});
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (last && last.turn) { paintBase(); layer = { img: {}, txt: {} }; kick(); } });
+
+  function renderQuestion(t) {
+    var key = [t.n, t.qi, t.img || '', t.word || ''].join('|');
+    var fresh = key !== qKey;
+    $('cat').textContent = t.cat ? '類別：' + t.cat : '';
+    $('word').textContent = t.empty ? '' : t.word || '';
+    if (!fresh) { kick(); return; }
+    qKey = key; clearAnim = null; layer = { img: {}, txt: {} };
+    if (t.img && imgId !== t.img) { imgId = t.img; imgReady = false; img.src = BT.imgUrl(t.img); }
+    else if (!t.img) { imgId = ''; imgReady = false; }
+    paintBase();
+    if (t.empty) { var c = cvTxt.getContext('2d'); c.setTransform(S, 0, 0, S, 0, 0); c.clearRect(0, 0, CW, CH); c.font = '400 ' + Math.round(CW * 0.075) + 'px ' + FONT; c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('呢隊嘅題目用晒喇！', CW / 2, CH / 2); cvImg.getContext('2d').clearRect(0, 0, CW * S, CH * S); layer = { img: {}, txt: {} }; return; }
+    kick();
+  }
+
+  function renderLobby(s) {
+    var su = s.setup, m = BT.MODES[su.mode];
+    $('nextL').textContent = s.roundNo && s.roundNo <= (s.roundsTotal || 99) ? '第' + (BT.zhNum ? BT.zhNum(s.roundNo) : s.roundNo) + '回合' : '輪到';
+    $('nextT').textContent = s.teams[su.team];
+    $('nextT').className = 'bt-next__t bt-c' + su.team;
+    $('nextM').textContent = m.name;
+    $('nextR').textContent = m.rule;
+  }
+  function renderPlay(s) {
+    var t = s.turn;
+    renderQuestion(t);
+    var cnt = s.phase === 'count';
+    $('count').hidden = !cnt;
+    if (cnt) $('countWho').innerHTML = '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span> · ' + BT.esc(BT.modeName(t.mode));
+    $('content').style.visibility = cnt ? 'hidden' : '';
+    $('cat').style.visibility = cnt ? 'hidden' : '';
+    $('paused').hidden = s.phase !== 'paused';
+  }
+  function renderEnd(s) {
+    var t = s.turn, key = s.gameId + '|' + t.n;
+    if (key === endKey) return;
+    endKey = key;
+    $('endCard').innerHTML = '<p class="bt-end__why">' + BT.esc(BT.reasonText(t.reason) || '完成') + '</p>' +
+      '<p class="bt-end__who">' + (s.roundNo ? '第' + BT.zhNum(s.roundNo) + '回合 · ' : '') + '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span> · ' + BT.esc(BT.modeName(t.mode)) + '</p>';
+    GNReveal.pop($('endCard'));
+    if (t.reason === 'clear') GNConfetti.burst(stage, 60, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9']);
+  }
+  /* 公佈結果: the winner's name only (no numbers) */
+  function renderOver(s) {
+    var key = s.gameId + '|' + s.played + '|' + s.winners;
+    if (key === overKey) return;
+    overKey = key;
+    var ws = s.winners || [];
+    var names = ws.map(function (i) { return '<span class="bt-c' + i + '">' + BT.esc(s.teams[i]) + '</span>'; }).join('、');
+    $('overT').classList.toggle('is-many', ws.length > 2);
+    $('overT').innerHTML = ws.length === 1 ? '<span class="bt-trophy">🏆</span>' + names + ' 勝出！' : ws.length > 1 ? '<span class="bt-trophy">🏆</span>' + names + '<br>打和！' : '打和！';
+    GNReveal.pop($('overT'));
+    if (ws.length === 1) GNConfetti.burst(stage, 110, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9', '#b88be8']);
+  }
+
+  function apply(s) {
+    last = s; got = Date.now();
+    setBg(s.bg);
+    var v = s.screen === 'howto' ? 'howto' : s.phase === 'lobby' ? 'lobby' : s.phase === 'over' ? 'over' : s.phase === 'end' ? 'end' : 'play';
+    howto[v === 'howto' ? 'show' : 'hide'](s.howto);
+    $('lobby').hidden = v !== 'lobby';
+    $('play').hidden = v !== 'play';
+    $('end').hidden = v !== 'end';
+    $('over').hidden = v !== 'over';
+    if (v === 'lobby') renderLobby(s);
+    if (v === 'play') renderPlay(s);
+    if (v === 'end') renderEnd(s); else endKey = '';
+    if (v === 'over') renderOver(s); else overKey = '';
+    if (v !== 'play') qKey = '';
+    // flash: only for changes seen after the page loaded (and never for an old one)
+    var f = s.flash;
+    if (f && lastSeq !== null && f.seq !== lastSeq && s.t - f.at < 4000 && v === 'play') flash(f.kind);
+    lastSeq = f ? f.seq : 0;
+    if (v !== view) { view = v; document.body.setAttribute('data-view', v); }
+    tick();
+  }
+
+  var timer = 0, fails = 0;
+  function poll() {
+    clearTimeout(timer);
+    WWYF.request('GET', '/state').then(function (s) { fails = 0; $('conn').hidden = true; apply(s); })
+      .catch(function () { fails++; if (fails > 2) $('conn').hidden = false; })
+      .then(function () {
+        if (document.hidden) return;
+        var ph = last && last.phase;
+        timer = setTimeout(poll, ph === 'play' || ph === 'count' ? 400 : 1000);
+      });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  BT.ready.then(poll);
+
+  window.BT_TV = {
+    get state() { return last; }, get view() { return view; },
+    get word() { return $('word').textContent; },
+    get cat() { return $('cat').textContent; },
+    /* the cover: p = how clear (0..1), block = pixel size (馬賽克), blur = css filter (模糊), cover flags per layer */
+    get reveal() { var t = last && last.turn; return t ? { effect: t.effect, p: pic.p, block: pic.block, blur: pic.blur, cover: pic.cover, imgCover: pic.imgCover, txtCover: pic.txtCover, hasImg: !!t.img, hasText: !!t.word, clear: !!t.clear, loaded: imgReady, natural: img.naturalWidth, imgBox: pic.imgBox, txtBox: pic.txtBox, lines: pic.lines, font: pic.font } : null; },
+    get content() { var r = $('content').getBoundingClientRect(); return { w: r.width, h: r.height, x: r.left, y: r.top }; },
+    get bg() { return bgKey; },
+    get cardBox() { var e = $('card'); if (e.hidden) return null; var r = e.getBoundingClientRect(), st = stage.getBoundingClientRect(), k = st.width / 1024; return { x: (r.left - st.left) / k, y: (r.top - st.top) / k, w: r.width / k, h: r.height / k }; },
+    get count() { return $('count').hidden ? null : $('countN').textContent; },
+    get paused() { return !$('paused').hidden; },
+    get flash() { return $('flash').hidden ? null : lastFlashKind; },
+    get lastFlash() { return lastFlashKind; },
+    get next() { return $('lobby').hidden ? null : { team: $('nextT').textContent, mode: $('nextM').textContent }; },
+    get end() { return $('end').hidden ? null : $('endCard').textContent; },
+    get over() { return $('over').hidden ? null : $('overT').textContent; },
+    get visibleText() { return stage.innerText; },
+    get howto() { return howto.page; }
+  };
+})();

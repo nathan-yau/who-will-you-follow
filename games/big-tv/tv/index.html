@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="meadow">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="robots" content="noindex" />
+  <title>TV · 大電視</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
+  <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
+  <link rel="stylesheet" href="../css/tv.css?v=14" />
+</head>
+<body>
+  <main class="tv" id="tv">
+    <div class="tv-stage" id="stage">
+      <div class="bt-card" id="card" aria-hidden="true"></div>
+      <!-- 準備 / 下一隊: nothing is running -->
+      <section class="bt-lobby bt-box" id="lobby">
+        <h1 class="bt-logo">大電視</h1>
+        <div class="bt-next" id="next">
+          <p class="bt-next__l" id="nextL">輪到</p>
+          <p class="bt-next__t" id="nextT">紅隊</p>
+          <p class="bt-next__m" id="nextM"></p>
+          <p class="bt-next__r" id="nextR"></p>
+        </div>
+      </section>
+
+      <!-- 玩緊: the picture on top, the text below, both under the same gradually clearing cover. No scores, no timer. -->
+      <section class="bt-play" id="play" hidden>
+        <p class="bt-cat" id="cat"></p>
+        <div class="bt-content bt-box" id="content">
+          <canvas id="cvImg" aria-hidden="true"></canvas>
+          <canvas id="cvTxt" aria-hidden="true"></canvas>
+        </div>
+        <span class="bt-sr" id="word"></span>
+        <div class="bt-count bt-box" id="count" hidden><p class="bt-count__who" id="countWho"></p><b id="countN">3</b><p class="bt-count__hint">估字嘅人請背住電視！</p></div>
+        <div class="bt-paused bt-box" id="paused" hidden><b>暫停</b></div>
+      </section>
+
+      <!-- 一隊完成: no numbers -->
+      <section class="bt-end bt-box" id="end" hidden aria-live="polite">
+        <div class="bt-end__card" id="endCard"></div>
+      </section>
+
+      <!-- 最終結果: only when the host taps 公佈結果, and only the winner's name -->
+      <section class="bt-over bt-box" id="over" hidden aria-live="polite">
+        <h2 class="bt-over__t" id="overT"></h2>
+      </section>
+
+      <section class="gn-howto" id="howto" hidden aria-live="polite"></section>
+      <div class="bt-flash bt-box" id="flash" hidden><span id="flashT"></span></div>
+      <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
+    </div>
+  </main>
+  <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
+  <script src="../../../platform/js/night.js?v=2" data-game="big-tv" data-role="tv"></script>
+  <script src="../../../shared/components/reveal.js?v=1"></script>
+  <script src="../../../shared/components/confetti.js?v=1"></script>
+  <script src="../../../shared/components/howto.js?v=1"></script>
+  <script src="../js/common.js?v=15"></script>
+  <script src="../js/tv.js?v=18"></script>
+</body>
+</html>

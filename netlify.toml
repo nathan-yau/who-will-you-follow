@@ -7,3 +7,14 @@
   node_bundler = "esbuild"
 
 # API: netlify/functions/api.mjs is mounted at /api/* via its config.path.
+
+# 大電視: the bundled default pictures (games/big-tv/data/img/<id>.webp) are requested as ...webp?v=<content hash>
+[[headers]]
+  for = "/games/big-tv/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/games/big-tv/data/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
