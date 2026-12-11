@@ -34,7 +34,7 @@
     el.hidden = false; void el.offsetWidth; el.classList.add('go');
     lastFlashKind = kind;
     clearTimeout(flashT);
-    flashT = setTimeout(function () { el.hidden = true; el.className = 'bt-flash'; }, kind === 'void' ? 1200 : 800);
+    flashT = setTimeout(function () { el.hidden = true; el.className = 'bt-flash'; }, 1000);
   }
 
   /* ---- the question: picture on top, text below ---- */

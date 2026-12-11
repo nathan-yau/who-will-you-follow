@@ -135,3 +135,23 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 @keyframes bt-rk-pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes bt-rk-crown { 0% { opacity: 0; transform: translateY(-80%) rotate(-24deg); } 100% { opacity: 1; transform: translateY(0) rotate(-12deg); } }
 @keyframes bt-rk-glow { 0% { box-shadow: 0 0 0 0 rgba(241, 197, 82, 0.55), 0 4px 14px rgba(120, 90, 50, 0.2); } 100% { box-shadow: 0 0 calc(var(--u) * 0.035) calc(var(--u) * 0.01) rgba(241, 197, 82, 0.85), 0 4px 14px rgba(120, 90, 50, 0.2); } }
+
+/* result feedback (答中 / 跳過 / 作廢 / 已還原): a small pill that never covers the picture or the text, shown for about 1 s.
+   audience: top-left, just right of the 類別 label. tvframe / stage: top-right corner of the TV screen / stage. */
+.bt-flash { position: absolute; width: max-content; height: auto; padding: calc(var(--u) * 0.006) calc(var(--u) * 0.024);
+  border-radius: 999px; border: calc(var(--u) * 0.004 + 1px) solid #fff8e6; box-shadow: 0 2px 8px rgba(120, 90, 50, 0.18); }
+.bt-flash span { font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.05); letter-spacing: 0.06em; padding-left: 0.06em; color: #6e462d;
+  -webkit-text-stroke: calc(var(--u) * 0.006) #fff8e6; paint-order: stroke fill; }
+.bt-flash.is-undo span { font-size: calc(var(--u) * 0.04); }
+#stage[data-bg="audience"] .bt-flash { left: 10px; right: auto; top: auto; bottom: 8px; }
+#stage[data-bg="audience"] .bt-flash, #stage[data-bg="audience"] .bt-flash.go { padding: 3px 16px; }
+#stage[data-bg="audience"] .bt-flash span { font-size: 28px; }
+#stage[data-bg="audience"] .bt-flash.is-undo span { font-size: 24px; }
+#stage[data-bg="tvframe"] .bt-flash { left: auto; right: 40px; top: 104px; }
+#stage[data-bg="stage"] .bt-flash { left: auto; right: 3px; top: 42px; padding: 3px 12px; }
+#stage[data-bg="stage"] .bt-flash span { font-size: 28px; }
+#stage[data-bg="stage"] .bt-flash.is-undo span { font-size: 24px; }
+.bt-flash.go span { animation: btflash 1s ease-out both; }
+.bt-flash.is-void.go span { animation-duration: 1s; }
+.bt-flash.go { animation: btflashbg 1s ease-out both; }
+.bt-flash.is-void.go { animation-duration: 1s; }
