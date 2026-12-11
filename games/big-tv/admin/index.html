@@ -42,9 +42,9 @@
 
       <!-- ===================== 比賽 ===================== -->
       <div id="tab-play">
-        <section class="acc bt-live" id="live">
-          <div class="acc__head"><span class="acc__toggle"><i class="dot" id="liveDot"></i><span class="acc__title">比賽控制</span></span></div>
-          <div class="acc__body bt-livebody">
+        <section class="acc bt-live" id="live" data-acc="live">
+          <div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accbLive"><i class="dot" id="liveDot"></i><span class="acc__title">比賽控制</span><span class="acc__sum" id="liveSum"></span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <div class="acc__body bt-livebody" id="accbLive">
           <p class="bt-status" id="status">載入中…</p>
           <div class="bt-clockrow"><em id="modeLbl" hidden></em><b class="gn-time" id="clock">1:30</b></div>
           <div class="bt-chips bt-chips--score" id="chips" aria-label="各隊分數（撳一下可以改分）"></div>
@@ -221,11 +221,10 @@
 
       <!-- ===================== 題庫 ===================== -->
       <div id="tab-bank" hidden>
-        <section class="acc bt-plain" id="mgr">
+        <section class="acc" id="mgr" data-acc="bank"><div class="acc__head"><button class="acc__toggle" type="button" aria-expanded="true" aria-controls="accbBank"><span class="acc__title">題庫</span><span class="acc__sum" id="mgrHint"></span><svg class="acc__chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="acc__body" id="accbBank">
           <!-- list -->
           <div id="mgrList">
-            <h2 class="bt-h">題庫 <small id="mgrHint"></small></h2>
-            <input class="input bt-in" id="qSearch" type="search" placeholder="🔍 搜尋答案" aria-label="搜尋答案" autocomplete="off" />
+                        <input class="input bt-in" id="qSearch" type="search" placeholder="🔍 搜尋答案" aria-label="搜尋答案" autocomplete="off" />
             <div class="bt-chips bt-chips--cats" id="qCats" role="group" aria-label="類別"></div>
             <div class="bt-row bt-row--tight">
               <button class="btn btn--primary bt-b bt-b--go bt-b--sm" type="button" id="qNew">＋ 新增題目</button>
@@ -298,6 +297,7 @@
             <button class="btn btn--primary bt-b bt-b--go bt-b--wide" type="button" id="linesGo">加入呢啲題目</button>
             <p class="tvnote hint" id="linesMsg" role="status"></p>
           </div>
+        </div>
         </section>
       </div>
     </div>

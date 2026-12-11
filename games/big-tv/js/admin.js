@@ -46,16 +46,19 @@
     return cq;
   }
 
-  /* collapsible sections (same markup / behaviour as the WWYF host admin): .acc > .acc__head > .acc__toggle + .acc__body; open/closed is remembered per tab session */
+  /* collapsible sections — exactly the WWYF host admin behaviour: click the header, .is-closed + aria-expanded, open/closed remembered in localStorage */
   (function () {
-    var KEY = 'bt.acc', saved = {};
-    try { saved = JSON.parse(sessionStorage.getItem(KEY) || '{}'); } catch (e) {}
-    document.querySelectorAll('.acc[data-acc]').forEach(function (a) {
-      var b = a.querySelector('button.acc__toggle'), id = a.getAttribute('data-acc');
-      if (!b) return;
-      function set(open) { a.classList.toggle('is-closed', !open); b.setAttribute('aria-expanded', String(open)); }
-      if (saved[id] === false) set(false);
-      b.addEventListener('click', function () { var open = a.classList.contains('is-closed'); set(open); saved[id] = open; try { sessionStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} });
+    var KEY = 'bt.admin.acc.';
+    Array.prototype.forEach.call(document.querySelectorAll('.acc[data-acc]'), function (sec) {
+      var id = sec.getAttribute('data-acc'), btn = sec.querySelector('.acc__toggle');
+      function set(open, save) {
+        sec.classList.toggle('is-closed', !open);
+        btn.setAttribute('aria-expanded', String(open));
+        if (save) try { localStorage.setItem(KEY + id, open ? '1' : '0'); } catch (e) {}
+      }
+      var saved = null; try { saved = localStorage.getItem(KEY + id); } catch (e) {}
+      set(saved !== '0', false);
+      btn.addEventListener('click', function () { set(sec.classList.contains('is-closed'), true); });
     });
   })();
 
@@ -123,6 +126,7 @@
     st = s; got = Date.now();
     var ph = s.phase, t = s.turn, live = ph === 'play' || ph === 'paused', cnt = ph === 'count', how = s.screen === 'howto';
     $('status').innerHTML = statusText(s);
+    if ($('liveSum')) $('liveSum').textContent = $('status').textContent.trim();
     $('liveDot').classList.toggle('live', live || cnt);
     $('modeLbl').hidden = true;   // only one mode: no mode label
     renderChips(s);
