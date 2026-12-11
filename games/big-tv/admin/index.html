@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <!-- the SAME stylesheet as the Who Will You Follow host admin (buttons, cards, accordions, inputs, header, segmented control) + a thin big-tv layer on top -->
   <link rel="stylesheet" href="../../who-will-you-follow/css/admin.css?v=29" />
-  <link rel="stylesheet" href="../css/admin.css?v=12" />
+  <link rel="stylesheet" href="../css/admin.css?v=13" />
 </head>
 <body>
   <header class="top">
@@ -48,6 +48,10 @@
           <p class="bt-status" id="status">載入中…</p>
           <div class="bt-clockrow"><em id="modeLbl" hidden></em><b class="gn-time" id="clock">1:30</b></div>
           <div class="bt-chips bt-chips--score" id="chips" aria-label="各隊分數（撳一下可以改分）"></div>
+          <div class="bt-rankbox" id="rankBox" hidden>
+            <b class="bt-rankbox__t" id="rankBoxT">排名</b>
+            <ol class="bt-rankbox__l" id="rankBoxL"></ol>
+          </div>
           <div class="bt-adjust" id="adjust" hidden>
             <b id="adjName">紅隊</b>
             <button class="btn btn--ghost bt-s bt-s--sq" type="button" id="adjMinus" aria-label="減 1 分">−1</button>
@@ -58,7 +62,7 @@
           <div class="bt-word" id="wordBox"><small id="wordCat"></small><div class="bt-word__m"><img id="wordImg" alt="" hidden /><b id="word">—</b></div><small id="wordProg"></small></div>
           <button class="btn btn--amber bt-b bt-b--clear" type="button" id="bClear" hidden>👁 即刻顯示清楚</button>
           <div class="bt-grid bt-grid--play" id="playBtns">
-            <button class="btn btn--primary bt-b bt-b--ok" type="button" id="bOk">估中 ✓</button>
+            <button class="btn btn--primary bt-b bt-b--ok" type="button" id="bOk">答啱 ✓</button>
             <button class="btn btn--ghost bt-b bt-b--skip" type="button" id="bSkip">跳過</button>
             <button class="btn btn--danger bt-b bt-b--void" type="button" id="bVoid">犯規 / 作廢</button>
           </div>
@@ -76,6 +80,7 @@
             <button class="btn btn--primary bt-b bt-b--go" type="button" id="bStart">開始</button>
             <button class="btn btn--primary bt-b bt-b--go" type="button" id="bNext">下一隊</button>
             <button class="btn btn--ghost bt-b bt-b--fin" type="button" id="bFinish">公佈結果</button>
+            <button class="btn btn--primary bt-b bt-b--go" type="button" id="bReplay" hidden>🔁 重播排名動畫（TV）</button>
           </div>
           <div class="bt-row" id="subRow">
             <button class="btn btn--ghost bt-s" type="button" id="bHowto">玩法說明</button>
@@ -307,6 +312,6 @@
   <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
   <script src="../../../platform/js/night.js?v=2"></script>
   <script src="../js/common.js?v=15"></script>
-  <script src="../js/admin.js?v=18"></script>
+  <script src="../js/admin.js?v=19"></script>
 </body>
 </html>

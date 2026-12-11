@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
   <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=16" />
+  <link rel="stylesheet" href="../css/tv.css?v=17" />
 </head>
 <body>
   <main class="tv" id="tv">
@@ -50,9 +50,13 @@
         <div class="bt-end__card" id="endCard"></div>
       </section>
 
-      <!-- 最終結果: only when the host taps 公佈結果, and only the winner's name -->
+      <!-- 最終排名: only after the host published the results (all turns done) — animated rank page. Never shown during the game. -->
       <section class="bt-over bt-box" id="over" hidden aria-live="polite">
-        <h2 class="bt-over__t" id="overT"></h2>
+        <div class="bt-rank" id="rank" style="--n:4">
+          <header class="bt-rank__h"><h2 class="bt-rank__t">最終排名</h2><p class="bt-rank__s" id="rankSub">&nbsp;</p></header>
+          <ol class="bt-rank__list" id="rankList"></ol>
+        </div>
+        <h2 class="bt-sr" id="overT"></h2>
       </section>
 
       <section class="gn-howto" id="howto" hidden aria-live="polite"></section>
@@ -65,7 +69,7 @@
   <script src="../../../shared/components/reveal.js?v=1"></script>
   <script src="../../../shared/components/confetti.js?v=1"></script>
   <script src="../../../shared/components/howto.js?v=1"></script>
-  <script src="../js/common.js?v=16"></script>
-  <script src="../js/tv.js?v=21"></script>
+  <script src="../js/common.js?v=17"></script>
+  <script src="../js/tv.js?v=22"></script>
 </body>
 </html>

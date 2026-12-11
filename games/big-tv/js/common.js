@@ -41,6 +41,6 @@
       var s = tenths ? Math.floor(ms / 1000) : Math.ceil(ms / 1000), t = tenths ? Math.floor((ms % 1000) / 100) : 0;
       return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) + (tenths ? '.' + t : '');
     },
-    reasonText: function (r) { return r === 'time' ? '時間到！' : r === 'clear' ? '20 題全部完成！' : r === 'host' ? '提早結束' : ''; }
+    reasonText: function (r) { return r === 'time' ? '時間到！' : r === 'clear' ? '全部題目完成！' : r === 'host' ? '提早結束' : ''; }
   };
 })();

@@ -218,3 +218,14 @@ select.bt-in { appearance: auto; }
 .bt-catn__row.is-short .bt-catn__m small { color: #b3541e; font-weight: 700; }
 .bt-stale { margin: 8px 0; padding: 8px 10px; border-radius: 12px; background: #fff7f3; border: 1.5px solid #ecc0b1; }
 .bt-stale p { margin: 0; font-size: 13px; font-weight: 700; color: #b3541e; }
+/* 排名 (答啱 / 跳過) */
+.bt-rankbox { margin: 8px 0; padding: 8px 10px; background: #fff; border: 1px solid #e6dfcb; border-radius: 12px; }
+.bt-rankbox__t { display: block; font-size: 12px; font-weight: 700; color: #8d6d55; margin-bottom: 4px; }
+.bt-rankbox__l { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bt-rankbox__r { display: grid; grid-template-columns: 22px 10px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 14px; }
+.bt-rankbox__r small { font-size: 12px; color: #8d877a; min-width: 52px; text-align: right; }
+.bt-rankbox__r b { font-size: 14px; }
+.bt-rankbox__n { width: 22px; height: 22px; border-radius: 50%; background: #efe6d2; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.bt-rankbox__r.is-top .bt-rankbox__n { background: #f1c552; }
+.bt-rankbox__r > i { width: 10px; height: 10px; border-radius: 50%; display: block; background: var(--c, #999); }
+.bt-rankbox__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

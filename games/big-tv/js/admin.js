@@ -116,11 +116,21 @@
     if (s.screen === 'howto') return '玩法說明中 <small>（TV 顯示緊）</small>';
     if (s.phase === 'lobby') return (s.roundNo && s.roundNo <= s.roundsTotal ? '<b>第' + BT.zhNum(s.roundNo) + '回合</b> · ' : '') + '準備：<b class="bt-c' + (s.setup.team % 8) + '">' + name(s.setup.team) + '</b>' + (s.played || s.history.length ? ' <small>· 已完成 ' + s.history.length + ' 隊</small>' : '');
     if (s.phase === 'count') return '預備… <b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> 即將開始';
-    if (s.phase === 'play') return '比賽中：<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b>' + ' <small>答中 ' + t.correct + ' · 跳過 ' + t.skipped + ' · 作廢 ' + t.voided + '</small>';
+    if (s.phase === 'play') return '比賽中：<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b>' + ' <small>答啱 ' + t.correct + ' · 跳過 ' + t.skipped + ' · 作廢 ' + t.voided + '</small>';
     if (s.phase === 'paused') return '暫停中 <small>· ' + name(t.team) + '</small>';
-    if (s.phase === 'end') return '<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> 完成：' + BT.esc(BT.reasonText(t.reason) || '完') + ' <small>答中 ' + t.correct + '</small>';
-    if (s.phase === 'over') return '已公佈結果' + (s.winners && s.winners.length === 1 ? '：<b>' + name(s.winners[0]) + '</b> 勝出' : '：打和');
+    if (s.phase === 'end') return '<b class="bt-c' + (t.team % 8) + '">' + name(t.team) + '</b> 完成：' + BT.esc(BT.reasonText(t.reason) || '完') + ' <small>答啱 ' + t.correct + '</small>';
+    if (s.phase === 'over') return '已公佈結果（TV 顯示排名）' + (s.winners && s.winners.length === 1 ? '：<b>' + name(s.winners[0]) + '</b> 勝出' : '：打和');
     return '';
+  }
+  /* 排名 (answered correctly / skipped): the same numbers the TV rank page shows; ties share a rank */
+  function renderRankBox(s) {
+    var R = s.liveRanking || [], show = s.history.length > 0 || s.phase === 'play' || s.phase === 'paused';
+    $('rankBox').hidden = !show || !R.length;
+    if ($('rankBox').hidden) return;
+    $('rankBoxT').textContent = s.phase === 'over' ? '最終排名（TV 顯示緊）' : s.done ? '全部隊伍完成 · 排名（未公佈）' : '目前排名（TV 唔會顯示）';
+    $('rankBoxL').innerHTML = R.map(function (r) {
+      return '<li class="bt-rankbox__r' + (r.rank === 1 && R[0].correct > 0 ? ' is-top' : '') + '"><span class="bt-rankbox__n">' + r.rank + '</span><i class="bt-t' + (r.team % 8) + '"></i><span class="bt-rankbox__name">' + BT.esc(r.name) + '</span><b>答啱 ' + r.correct + '</b><small>跳過 ' + r.skipped + '</small></li>';
+    }).join('');
   }
   function renderChips(s) {
     var live = s.turn && (s.phase === 'play' || s.phase === 'paused' || s.phase === 'count') ? s.turn.team : (s.phase === 'lobby' ? s.setup.team : -1);
@@ -142,7 +152,7 @@
     if ($('liveSum')) $('liveSum').textContent = $('status').textContent.trim();
     $('liveDot').classList.toggle('live', live || cnt);
     $('modeLbl').hidden = true;   // only one mode: no mode label
-    renderChips(s);
+    renderChips(s); renderRankBox(s);
     // the question on screen (host sees the answer)
     var box = $('wordBox'), word = t && (live || ph === 'end') ? t.word : '';
     box.classList.toggle('is-live', live); box.classList.toggle('is-wait', !live);
@@ -163,9 +173,10 @@
     $('bUndo').disabled = !s.canUndo;
     ['bOk', 'bSkip', 'bVoid'].forEach(function (id) { $(id).disabled = !live || (t && t.empty); });
     $('bStart').hidden = !(ph === 'lobby' && !how);
-    $('bNext').hidden = ph !== 'end';
+    $('bNext').hidden = ph !== 'end'; $('bNext').textContent = ph === 'end' && s.done ? '公佈排名 🏆（TV）' : '下一隊';
+    $('bReplay').hidden = ph !== 'over';
     $('bFinish').hidden = !((ph === 'lobby' && s.history.length) || ph === 'end');
-    $('flow').hidden = $('bStart').hidden && $('bNext').hidden && $('bFinish').hidden;
+    $('flow').hidden = $('bStart').hidden && $('bNext').hidden && $('bFinish').hidden && $('bReplay').hidden;
     $('skipRow').hidden = !(ph === 'lobby' && !how && s.roundNo <= s.roundsTotal);
     $('bSkipTeam').textContent = '跳過' + s.teams[s.setup.team] + '今回合'; $('bSkipRound').textContent = '跳過成個第' + BT.zhNum(s.roundNo || 1) + '回合';
     $('bHowto').hidden = live || cnt;
@@ -339,6 +350,7 @@
   $('bPause').addEventListener('click', function () { act('pause', { on: st && st.phase === 'play' }); });
   $('bEnd').addEventListener('click', function () { if (confirmed(this, '再撳確認結束')) act('end'); });
   $('bNext').addEventListener('click', function () { act('next'); });
+  $('bReplay').addEventListener('click', function () { act('rank-replay'); });
   $('bFinish').addEventListener('click', function () { if (st && st.phase === 'end' && !confirmed(this, '再撳公佈結果')) return; act('finish'); });
   $('bReset').addEventListener('click', function () { if (confirmed(this, '再撳開新一場')) act('reset', {}, '已開新一場（分數清零，今晚已用過嘅題目唔會重複）'); });
   $('bHowto').addEventListener('click', function () { act('howto', { action: st && st.screen === 'howto' ? 'exit' : 'enter' }); });

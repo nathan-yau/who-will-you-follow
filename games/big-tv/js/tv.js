@@ -1,6 +1,6 @@
 /* 大電視 — TV. Polls GET /api/bigtv/state (the word is public: the guesser has their back to the TV).
    The TV shows ONLY the question — no scores, no timer: 準備 / 下一隊 → 玩法說明 (shared slides) → 3-2-1 → the question →
-   一隊完成 (just the words) → 最終結果 (the winner's name, only after the host taps 公佈結果). Scores and the clock live in the admin.
+   一隊完成 (just the words) → 最終排名 (animated rank page with the correct / skipped counts, only after the results are published). Scores and the clock live in the admin.
    The question = picture on top, text below, drawn on two canvases (never cropped). While the cover is on, the picture — and the
    text, unless the host turned it off for that question — is pixelated (馬賽克) or blurred (模糊) and clears smoothly over the reveal time. */
 (function () {
@@ -219,17 +219,49 @@
     GNReveal.pop($('endCard'));
     if (t.reason === 'clear') GNConfetti.burst(stage, 60, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9']);
   }
-  /* 公佈結果: the winner's name only (no numbers) */
+  /* 最終排名 (after 公佈結果 / the last team's 下一隊): bars grow from last place to first, the numbers count up, then the winner(s) get a crown + glow.
+     One clock drives everything (so a screenshot at any moment shows a consistent frame). Never drawn during the game. */
+  var CROWN = '<svg class="bt-rk__crown" viewBox="0 0 40 32" aria-hidden="true"><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#fff8e6" stroke-width="3" stroke-linejoin="round"/><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#6e462d" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  var rk = { key: '', rows: [], t0: 0, raf: 0, final: false, n: 0, top: 0 };
+  var ROW_GAP = 0.55, LEAD = 0.5, GROW = 1.6;
+  function rkEase(p) { return 1 - Math.pow(1 - p, 3); }
+  function rankFrame() {
+    var t = (performance.now() - rk.t0) / 1000, allDone = true;
+    rk.rows.forEach(function (r) {
+      var p = Math.min(1, Math.max(0, (t - r.d) / GROW)), e = rkEase(p), a = Math.min(1, Math.max(0, (t - r.d + 0.35) / 0.35));
+      r.el.style.opacity = String(a); r.el.style.transform = 'translateY(' + Math.round((1 - a) * 14) + 'px)';
+      r.bar.style.transform = 'scaleX(' + (r.w * e) + ')';
+      r.val = Math.round(r.c * e); r.vEl.textContent = String(r.val);
+      if (p < 1) allDone = false;
+    });
+    if (allDone && !rk.final) {
+      rk.final = true; $('rank').classList.add('is-final');
+      if (rk.top > 0 && rk.winners.length) GNConfetti.burst(stage, 110, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9', '#b88be8']);
+    }
+    rk.t = t;
+    if (!(allDone && rk.final)) rk.raf = requestAnimationFrame(rankFrame); else rk.raf = 0;
+  }
   function renderOver(s) {
-    var key = s.gameId + '|' + s.played + '|' + s.winners;
-    if (key === overKey) return;
-    overKey = key;
-    var ws = s.winners || [];
-    var names = ws.map(function (i) { return '<span class="bt-c' + i + '">' + BT.esc(s.teams[i]) + '</span>'; }).join('、');
-    $('overT').classList.toggle('is-many', ws.length > 2);
-    $('overT').innerHTML = ws.length === 1 ? '<span class="bt-trophy">🏆</span>' + names + ' 勝出！' : ws.length > 1 ? '<span class="bt-trophy">🏆</span>' + names + '<br>打和！' : '打和！';
-    GNReveal.pop($('overT'));
-    if (ws.length === 1) GNConfetti.burst(stage, 110, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9', '#b88be8']);
+    var R = s.ranking || [];
+    var key = s.gameId + '|' + s.rankSeq + '|' + R.map(function (r) { return r.team + ':' + r.correct + ':' + r.skipped; }).join(',');
+    if (key === rk.key) return;
+    rk.key = key; cancelAnimationFrame(rk.raf);
+    var n = R.length, max = Math.max.apply(null, R.map(function (r) { return r.correct; }).concat([1])), top = R.length ? R[0].correct : 0;
+    rk.n = n; rk.top = top; rk.final = false; rk.winners = R.filter(function (r) { return r.rank === 1; });
+    $('rank').style.setProperty('--n', String(Math.max(2, n))); $('rank').classList.remove('is-final');
+    $('rankList').innerHTML = R.map(function (r, i) {
+      var win = r.rank === 1 && top > 0, len = Array.from(r.name || '').length, fs = len > 5 ? ' style="font-size:' + Math.max(0.55, 5.5 / len).toFixed(2) + 'em"' : '';
+      return '<li class="bt-rk' + (win ? ' is-win' : '') + '" data-c="' + (r.team % 8) + '" data-team="' + r.team + '">' + (win ? CROWN : '') +
+        '<span class="bt-rk__n">' + r.rank + '</span><span class="bt-rk__name"' + fs + '>' + BT.esc(r.name) + '</span>' +
+        '<span class="bt-rk__track"><i class="bt-rk__bar"></i></span><b class="bt-rk__v">0</b><span class="bt-rk__sk">跳過 ' + r.skipped + '</span></li>';
+    }).join('');
+    var els = $('rankList').children;
+    rk.rows = R.map(function (r, i) { return { el: els[i], bar: els[i].querySelector('.bt-rk__bar'), vEl: els[i].querySelector('.bt-rk__v'), c: r.correct, w: r.correct / max, d: (n - 1 - i) * ROW_GAP + LEAD, val: 0 }; });
+    var names = rk.winners.map(function (r) { return BT.esc(r.name); }).join('、');
+    $('rankSub').innerHTML = !R.length ? '&nbsp;' : top === 0 ? '大家都係 0 題 · 打和！' : rk.winners.length === 1 ? names + ' 勝出！' : names + ' 並列第一！';
+    $('overT').textContent = !R.length ? '' : top === 0 ? '打和！' : rk.winners.length === 1 ? rk.winners[0].name + ' 勝出！' : rk.winners.map(function (r) { return r.name; }).join('、') + ' 並列第一（打和）！';
+    rk.t0 = performance.now(); rk.t = 0;
+    rankFrame();
   }
 
   function apply(s) {
@@ -246,7 +278,7 @@
     if (v === 'lobby') renderLobby(s);
     if (v === 'play') renderPlay(s);
     if (v === 'end') renderEnd(s); else endKey = '';
-    if (v === 'over') renderOver(s); else overKey = '';
+    if (v === 'over') renderOver(s); else if (rk.key) { rk.key = ''; cancelAnimationFrame(rk.raf); $('rankList').innerHTML = ''; }
     if (v !== 'play') qKey = '';
     // flash: only for changes seen after the page loaded (and never for an old one)
     var f = s.flash;
@@ -287,6 +319,7 @@
     get next() { return $('lobby').hidden ? null : { team: $('nextT').textContent, mode: $('nextM').textContent }; },
     get end() { return $('end').hidden ? null : $('endCard').textContent; },
     get over() { return $('over').hidden ? null : $('overT').textContent; },
+    get rank() { return $('over').hidden ? null : { t: rk.t, final: rk.final, n: rk.n, shown: rk.rows.map(function (r) { return { team: +r.el.getAttribute('data-team'), value: r.val, target: r.c }; }) }; },
     get visibleText() { return stage.innerText; },
     get howto() { return howto.page; }
   };

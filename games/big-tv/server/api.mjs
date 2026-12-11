@@ -34,7 +34,7 @@ const EFFECTS = ['pixel', 'blur', 'off'];
 export const BGS = ['audience', 'tvframe', 'stage'];   // TV scenery: games/big-tv/img/bg-<name>.jpg (default audience)
 const IMG_MAX = 600 * 1024, IMG_TYPES = { 'image/webp': 1, 'image/jpeg': 1, 'image/png': 1 };
 const MAX_Q = 1500, MAX_CATS = 40, L = { cat: 24, text: 40, era: 12, hint: 120 };
-const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 90, team: 0, lead: 3, off: [], perCat: 1, rounds: 2, total: 0, effect: 'pixel', revealSec: 7, bg: 'audience', skipBack: true };
+const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 240, team: 0, lead: 3, off: [], perCat: 1, rounds: 1, total: 0, effect: 'pixel', revealSec: 10, bg: 'audience', skipBack: true };
 const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
 /* ---------------- question database ---------------- */
@@ -103,13 +103,13 @@ async function getConfig(s) {
   const teams = Array.from({ length: n }, (_, i) => cleanText(names[i], 10) || TEAM_NAMES[i]);
   return {
     teams, mode: MODES[c.mode] ? c.mode : 'normal',
-    seconds: intIn(c.seconds, 5, 600, 90),
+    seconds: intIn(c.seconds, 5, 600, 240),
     team: Number.isInteger(c.team) && c.team >= 0 && c.team < n ? c.team : 0, lead: [0, 3, 5].includes(c.lead) ? c.lead : 3,
     off: Array.isArray(c.off) ? c.off.filter((x) => typeof x === 'string').slice(0, 60) : [],
-    perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 2), total: intIn(c.total, 0, 400, 0),
+    perCat: intIn(c.perCat, 1, 40, 1), rounds: intIn(c.rounds, 1, 6, 1), total: intIn(c.total, 0, 400, 0),
     catN: c.catN && typeof c.catN === 'object' && !Array.isArray(c.catN) ? Object.fromEntries(Object.entries(c.catN).filter(([k, v]) => typeof k === 'string' && Number.isInteger(v) && v >= 0).map(([k, v]) => [k, Math.min(40, v)])) : null,
     effect: EFFECTS.includes(c.effect) ? c.effect : 'pixel',
-    revealSec: intIn(c.revealSec, 1, 60, 7), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
+    revealSec: intIn(c.revealSec, 1, 60, 10), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
 }
 const elapsed = (t, at = now()) => (t.accMs || 0) + (t.resumedAt ? Math.max(0, at - t.resumedAt) : 0);
@@ -265,6 +265,20 @@ function standings(history, n, adj) {
   return { totals: tot, roundWins: wins, winners: w, winner: w.length === 1 ? w[0] : -1 };
 }
 
+/** 排名: most correct first, ties share a rank (1,1,3). correct includes the host's manual corrections; skipped = 跳過 counted per team */
+export function ranking(history, live, adj, n, names) {
+  const cor = totals(history, live, adj, n), sk = Array(n).fill(0);
+  for (const h of history) if (h.team < n) sk[h.team] += h.skipped || 0;
+  if (live && live.team < n) sk[live.team] += live.skipped || 0;
+  const rows = cor.map((c, i) => ({ team: i, name: names[i], correct: c, skipped: sk[i], rank: 1 + cor.filter((x) => x > c).length }));
+  return rows.sort((a, b) => a.rank - b.rank || a.team - b.team);
+}
+/** every team has had its turn of every round (played or skipped) */
+export function gameDone(meta, n, R) {
+  const seen = new Set(meta.history.filter((h) => h.team < n).map((h) => h.round + ':' + h.team));
+  return meta.history.length > 0 && seen.size >= n * Math.max(1, R);
+}
+
 /* ---------------- views ---------------- */
 function howtoView(meta) {
   const h = meta.howto || { page: 0 };
@@ -307,6 +321,9 @@ function baseView(meta, cfg, host) {
     turn: turnView(meta, cfg, host), flash: meta.flash || null, played: meta.history.length,
     ...(host ? { totals: totals(meta.history, live, m.adj, n), adj: m.adj, history: meta.history, rounds: roundResults(meta.history, n), roundWins: st.roundWins } : {}),
     winner: meta.phase === 'over' ? st.winner : null, winners: meta.phase === 'over' ? st.winners : null,
+    // the rank page data: only once the host has published the results (never during the game); rankSeq re-plays the animation
+    ranking: meta.phase === 'over' ? ranking(meta.history, null, m.adj, n, cfg.teams) : null, rankSeq: meta.phase === 'over' ? meta.rankSeq || 0 : 0,
+    ...(host ? { liveRanking: ranking(meta.history, live, m.adj, n, cfg.teams), done: gameDone(meta, n, (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds) } : {}),
     howto: meta.screen === 'howto' ? howtoView(meta) : null,
   };
 }
@@ -362,7 +379,7 @@ async function setConfig(req, s) {
     if (b.lead !== undefined) c.lead = [0, 3, 5].includes(Number(b.lead)) ? Number(b.lead) : 3;
     if (Array.isArray(b.off)) c.off = b.off.filter((x) => typeof x === 'string').slice(0, 60);
     if (b.perCat !== undefined) c.perCat = intIn(b.perCat, 1, 40, 1);
-    if (b.rounds !== undefined) c.rounds = intIn(b.rounds, 1, 6, 2);
+    if (b.rounds !== undefined) c.rounds = intIn(b.rounds, 1, 6, 1);
     if (b.total !== undefined) c.total = intIn(b.total, 0, 400, 0);
     if (b.catN === undefined && (b.perCat !== undefined || b.total !== undefined || Array.isArray(b.off))) c.catN = null;   // old-style settings take over again
     if (b.catN !== undefined && b.catN && typeof b.catN === 'object' && !Array.isArray(b.catN)) {
@@ -493,6 +510,8 @@ async function next(req, s) {
     if (m.phase !== 'end') { err = [409, 'not_ended', '呢隊未完（或者已公佈結果）']; return undefined; }
     nextTeam = (m.turn.team + 1) % n;
     m.phase = 'lobby'; delete m.flash;
+    // the last team of the last round just finished: straight to the rank page (the host can still fix scores before tapping 下一隊)
+    if (gameDone(m, n, (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds)) { m.phase = 'over'; m.screen = 'main'; delete m.howto; m.rankSeq = (m.rankSeq || 0) + 1; }
     return m;
   });
   if (err) fail(...err);
@@ -505,7 +524,18 @@ async function finish(req, s) {
     settleMeta(m);
     if (m.phase !== 'lobby' && m.phase !== 'end') { err = [409, 'busy_turn', '比賽進行緊，請先完結呢隊']; return undefined; }
     if (!m.history.length) { err = [409, 'no_results', '仲未有任何結果']; return undefined; }
-    m.phase = 'over'; m.screen = 'main'; delete m.howto; delete m.flash;
+    m.phase = 'over'; m.screen = 'main'; delete m.howto; delete m.flash; m.rankSeq = (m.rankSeq || 0) + 1;
+    return m;
+  });
+  if (err) fail(...err);
+  return { ok: true };
+}
+/** 重播排名動畫: show the rank page again from the start (only after the results are published) */
+async function rankReplay(req, s) {
+  let err = null;
+  await update(s, 'meta', (m) => {
+    if (m.phase !== 'over') { err = [409, 'not_over', '未公佈結果']; return undefined; }
+    m.rankSeq = (m.rankSeq || 0) + 1;
     return m;
   });
   if (err) fail(...err);
@@ -835,6 +865,7 @@ const ROUTES = {
   'POST admin/deal-reroll': withState((req, s) => dealSwap(req, s, true)),
   'POST admin/next': next,
   'POST admin/finish': finish,
+  'POST admin/rank-replay': rankReplay,
   'POST admin/reset': reset,
   'POST admin/words-reset': resetWords,
   'POST admin/howto': howto,
