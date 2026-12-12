@@ -1,0 +1,13 @@
+{
+  "id": "photo-pick",
+  "name": "隨機抽相",
+  "shortName": "隨機抽相",
+  "kind": "app",
+  "description": "揀一個放滿相片嘅資料夾（淨係喺你部機讀取，唔會上載），撳一下就用動畫隨機抽一張出嚟。",
+  "theme": "meadow@v1",
+  "usesPhones": false,
+  "needsServer": false,
+  "entry": {
+    "app": "index.html"
+  }
+}

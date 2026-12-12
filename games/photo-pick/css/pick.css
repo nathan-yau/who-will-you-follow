@@ -1,0 +1,77 @@
+@font-face { font-family: 'Huninn TV'; src: url('../../big-tv/fonts/huninn-subset.woff2?v=1') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+/* 隨機抽相 — same meadow look as the other games: the big-tv audience scenery, jf open 粉圓 text (#6e462d with a cream outline), WWYF buttons.
+   One screen, nothing scrolls, nothing is position:fixed. The chosen photo is always shown whole (object-fit: contain). */
+html, body { height: 100%; margin: 0; overflow: hidden; background: #fef3e1; }
+body { min-height: 0; }
+.pp {
+  position: absolute; inset: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  max-width: none; margin: 0; isolation: isolate; background: #fdf1de; color: #6e462d;
+  --pp-ink: #6e462d; --pp-cream: #fff8e6;
+}
+/* the existing big-tv audience scenery, a little oversized so the artwork's own faded edge falls outside the screen */
+.pp::before { content: ''; position: absolute; inset: -3.4%; z-index: -1; background: url('../../big-tv/img/bg-audience.jpg') center bottom / cover no-repeat; }
+.pp-head { position: relative; flex: none; width: 100%; max-width: min(96vw, 1500px); display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.pp-back { position: absolute; left: 0; top: 50%; transform: translateY(-50%); font-size: 12px; font-weight: 700; color: var(--green-d); text-decoration: none; padding: 5px 10px; border-radius: 999px; border: 1.5px solid #c9d7bd; background: #fff; white-space: nowrap; }
+.pp-title, .pp-empty__t, .pp-info {
+  font-family: 'Huninn TV', 'Chiron GoRound TC', 'Fredoka', system-ui, sans-serif; font-weight: 400; color: var(--pp-ink);
+  -webkit-text-stroke: 0.09em var(--pp-cream); paint-order: stroke fill;
+}
+.pp-title { margin: 0; font-size: clamp(26px, 6.4vmin, 64px); line-height: 1.1; letter-spacing: 0.14em; padding-left: 0.14em; text-shadow: 0 0.06em 0 rgba(120, 90, 50, 0.18); }
+
+/* the photo frame takes all the free height; the photo inside is contained, never cropped */
+.pp-stage { position: relative; flex: 1 1 0; min-height: 0; width: 100%; max-width: min(96vw, 1500px); display: flex; align-items: center; justify-content: center; padding: 4px 0 6px; }
+.pp-frame {
+  position: relative; width: 100%; height: 100%; display: grid; place-items: center; overflow: hidden; border-radius: clamp(18px, 3vmin, 34px);
+  background: #fffcf4; border: 3px solid #eadfc6; box-shadow: 0 8px 26px rgba(120, 100, 50, 0.16);
+}
+.pp-frame { --pad: clamp(6px, 1.4vmin, 14px); }
+/* absolutely sized to the frame's inside so a tall or wide photo is always fitted whole (contain), never cropped or pushed out */
+.pp-img { position: absolute; left: var(--pad); top: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); object-fit: contain; display: block; }
+.pp-img.is-tick { animation: pp-tick 0.16s ease-out; }
+.pp-img.is-spin { filter: saturate(1.1); }
+.pp-img.is-win { animation: pp-win 0.7s cubic-bezier(.2, 1.4, .4, 1); }
+.pp-frame.is-win { border-color: #f1c552; box-shadow: 0 0 0 5px rgba(241, 197, 82, 0.45), 0 10px 30px rgba(120, 100, 50, 0.25); }
+.pp-frame.is-spin { border-color: #c9d7bd; }
+@keyframes pp-tick { from { transform: translateY(-5%) rotate(-1.4deg) scale(0.97); opacity: 0.55; } to { transform: none; opacity: 1; } }
+@keyframes pp-win { 0% { transform: scale(0.82); opacity: 0.4; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); } }
+.pp-empty { text-align: center; padding: 0 12px; }
+.pp-empty__t { margin: 0; font-size: clamp(22px, 5vmin, 48px); line-height: 1.25; letter-spacing: 0.1em; }
+.pp-empty__s { margin: 10px 0 0; font-size: clamp(12px, 2.2vmin, 18px); color: #8d6a4e; letter-spacing: 0.06em; }
+.pp-bad { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0; text-align: center; font-weight: 700; color: var(--coral-d); font-size: 14px; }
+
+/* a bit of life: the existing sprites (shared/characters) sit at the sides, run while spinning, sit idle otherwise */
+.pp-char { position: absolute; bottom: -6px; width: clamp(54px, 13vmin, 130px); height: auto; pointer-events: none; z-index: 2; user-select: none; }
+.pp-char--l { left: clamp(-6px, 0.5vw, 8px); } .pp-char--r { right: clamp(-6px, 0.5vw, 8px); }
+.pp[data-state="spin"] .pp-char { animation: pp-hop 0.24s ease-in-out infinite alternate; }
+.pp[data-state="win"] .pp-char { animation: pp-hop 0.4s ease-in-out 3 alternate; }
+@keyframes pp-hop { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+.pp-spark { position: absolute; width: clamp(22px, 5vmin, 44px); z-index: 2; opacity: 0; pointer-events: none; }
+.pp-spark--l { left: 1%; top: 4%; } .pp-spark--r { right: 1%; top: 6%; }
+.pp[data-state="win"] .pp-spark { animation: pp-spark 1.4s ease-out both; }
+.pp[data-state="win"] .pp-spark--r { animation-delay: 0.15s; }
+@keyframes pp-spark { 0% { opacity: 0; transform: scale(0.4) rotate(-20deg); } 30% { opacity: 1; transform: scale(1.25) rotate(8deg); } 100% { opacity: 0.9; transform: scale(1) rotate(0); } }
+
+.pp-info { flex: none; margin: 0; min-height: 1.4em; max-width: 100%; padding: 0 8px; text-align: center; font-size: clamp(14px, 2.8vmin, 24px); letter-spacing: 0.08em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* controls: WWYF buttons (.btn 44px / 15px) and the .seg switch, in a cream panel */
+.pp-bar { flex: none; width: 100%; max-width: clamp(760px, 52vw, 1000px); margin-top: 6px; padding: 10px 12px; border-radius: 22px; background: rgba(253, 250, 241, 0.94); border: 2px solid #e6dfcb; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 18px rgba(120, 100, 50, 0.12); }
+.pp-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.pp-row .btn { flex: 1 1 auto; }
+.pp-go { flex: 2 1 160px !important; letter-spacing: 3px; }
+.pp-row--opt { gap: 10px; }
+.pp-lbl { flex: none; font-size: 13px; font-weight: 700; color: var(--ink2); }
+.pp-seg { flex: 0 0 auto; }
+.pp-seg .seg__btn { min-width: 52px; min-height: 40px; }
+.pp-row--opt .btn { flex: 0 0 auto; }
+.pp-hint { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink2); text-align: center; }
+.btn:disabled { cursor: default; }
+
+/* short screens (phone sideways / small TV windows): tighter bar */
+@media (max-height: 520px) {
+  .pp-head { min-height: 36px; } .pp-title { font-size: 24px; }
+  .pp-bar { flex-direction: row; flex-wrap: wrap; padding: 6px 10px; gap: 6px; max-width: 900px; }
+  .pp-bar .pp-row { flex: 1 1 auto; }
+  .pp-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pp-img.is-tick, .pp-img.is-win, .pp[data-state] .pp-char, .pp[data-state="win"] .pp-spark { animation: none !important; } .pp[data-state="win"] .pp-spark { opacity: 1; } }

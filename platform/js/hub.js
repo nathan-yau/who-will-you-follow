@@ -34,4 +34,17 @@
       for (var i = sparks.length - 1; i >= 0; i--) tb.insertBefore(sparks[i], tb.firstChild);
     }).catch(function () {});
   }).catch(function () {});
+  /* client-only apps (games/registry.json "apps", e.g. 隨機抽相): a plain link next to TV 畫面 / 主持人; they are not games of the night */
+  GameNight.registry().then(function (r) {
+    var ids = (r && r.apps || []).map(function (a) { return a.id; });
+    return Promise.all(ids.map(function (id) { return GameNight.manifest(id).catch(function () { return null; }); }));
+  }).then(function (apps) {
+    var box = document.querySelector('.hub__links');
+    if (!box) return;
+    apps.filter(Boolean).forEach(function (m) {
+      var sep = document.createElement('span'); sep.setAttribute('aria-hidden', 'true'); sep.textContent = '·';
+      var a = document.createElement('a'); a.href = m.base + ((m.entry && m.entry.app) || 'index.html'); a.textContent = m.shortName || m.name;
+      box.appendChild(sep); box.appendChild(a);
+    });
+  }).catch(function () {});
 })();

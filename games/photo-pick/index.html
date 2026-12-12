@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="meadow">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#e9f2e3" />
+  <meta name="robots" content="noindex" />
+  <title>隨機抽相 · 遊戲之夜</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
+  <!-- the SAME stylesheet as the Who Will You Follow host admin (.btn, .seg) + a thin photo-pick layer on top -->
+  <link rel="stylesheet" href="../who-will-you-follow/css/admin.css?v=29" />
+  <link rel="stylesheet" href="css/pick.css?v=4" />
+</head>
+<body>
+  <main class="pp" id="pp" data-state="empty">
+    <header class="pp-head">
+      <a class="pp-back" href="../../" title="返回遊戲之夜">‹ 遊戲之夜</a>
+      <h1 class="pp-title">隨機抽相</h1>
+    </header>
+
+    <section class="pp-stage" aria-live="polite">
+      <div class="pp-frame" id="frame">
+        <img class="pp-img" id="img" alt="" hidden />
+        <div class="pp-empty" id="empty">
+          <p class="pp-empty__t">揀一個放相片嘅資料夾</p>
+          <p class="pp-empty__s">相片只喺你部機讀取，唔會上載去任何地方</p>
+        </div>
+        <p class="pp-bad" id="bad" hidden>呢張相喺呢個瀏覽器顯示唔到，再抽一次啦</p>
+      </div>
+      <img class="pp-spark pp-spark--l" src="../../shared/themes/meadow/v1/img/spark-l.png?v=5" alt="" aria-hidden="true" />
+      <img class="pp-spark pp-spark--r" src="../../shared/themes/meadow/v1/img/spark-r.png?v=5" alt="" aria-hidden="true" />
+      <img class="pp-char pp-char--l" id="chL" alt="" aria-hidden="true" />
+      <img class="pp-char pp-char--r" id="chR" alt="" aria-hidden="true" />
+    </section>
+
+    <p class="pp-info" id="info" role="status">未揀相片</p>
+
+    <section class="pp-bar" aria-label="控制">
+      <div class="pp-row">
+        <button class="btn btn--ghost" type="button" id="bDir">📁 揀資料夾</button>
+        <button class="btn btn--ghost" type="button" id="bFiles">🖼 揀相片</button>
+        <button class="btn btn--primary pp-go" type="button" id="bGo" disabled>🎲 抽一張</button>
+      </div>
+      <div class="pp-row pp-row--opt">
+        <span class="pp-lbl">抽過嘅唔再抽</span>
+        <div class="seg__btns pp-seg" id="seg" role="group" aria-label="抽過嘅唔再抽">
+          <button class="seg__btn" type="button" data-rep="1" aria-pressed="true">開</button>
+          <button class="seg__btn" type="button" data-rep="0" aria-pressed="false">關</button>
+        </div>
+        <button class="btn btn--ghost" type="button" id="bReset" disabled>重新洗牌</button>
+      </div>
+      <p class="pp-hint" id="hint" hidden>iPhone / iPad 唔可以揀成個資料夾：撳「揀相片」，再一次揀多張相就得。</p>
+    </section>
+
+    <input type="file" id="inDir" webkitdirectory multiple hidden />
+    <input type="file" id="inFiles" accept="image/*" multiple hidden />
+  </main>
+  <script src="js/pick.js?v=1"></script>
+</body>
+</html>

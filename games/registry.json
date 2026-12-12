@@ -5,5 +5,8 @@
     { "id": "who-will-you-follow", "api": "wwyf" },
     { "id": "undercover", "api": "undercover" },
     { "id": "big-tv", "api": "bigtv" }
+  ],
+  "apps": [
+    { "id": "photo-pick" }
   ]
 }
