@@ -933,6 +933,32 @@ export async function clearNight() {
   return { ok: true };
 }
 
+/** 排次序: the host reorders ONE team's queue for one round (drag & drop or up/down in the review list).
+ *  order is the full new list of ids for that queue. It must be exactly the same ids as now; questions that were already
+ *  shown (in used: skipped ones put back at the end of the queue) keep their slot. The question on screen is out of the
+ *  queue, so it is never moved. Only game state (meta.deal) changes; the bank is not touched. */
+async function dealReorder(req, s) {
+  const b = await body(req);
+  const ri = Math.round(Number(b.round === undefined ? 0 : b.round)), team = Math.round(Number(b.team)), order = b.order;
+  let err = null;
+  await update(s, 'meta', (m) => {
+    settleMeta(m);
+    const d = m.deal;
+    if (!d || !d.rounds) { err = [409, 'no_deal', '未派題，請先撳「派題（準備）」']; return undefined; }
+    const list = d.rounds[ri] && d.rounds[ri][team];
+    if (!list) { err = [400, 'bad_slot', '回合或者隊伍唔啱']; return undefined; }
+    if (m.phase === 'over') { err = [409, 'game_over', '已經公佈結果，唔可以再排次序']; return undefined; }
+    if (!Array.isArray(order) || order.length !== list.length || order.some((x) => typeof x !== 'string')) { err = [409, 'stale_order', '題目列表已經變咗，請再試一次']; return undefined; }
+    const a = list.slice().sort(), c = order.slice().sort();
+    if (a.some((x, i) => x !== c[i])) { err = [409, 'stale_order', '題目列表已經變咗，請再試一次']; return undefined; }
+    const used = new Set(m.used);
+    if (list.some((id, i) => used.has(id) && order[i] !== id)) { err = [409, 'shown_fixed', '已經出過嘅題目唔可以移動']; return undefined; }
+    d.rounds[ri][team] = order.slice();
+    return m;
+  });
+  if (err) fail(...err);
+  return { ok: true };
+}
 const withState = (fn) => async (req, s) => ({ ...(await fn(req, s)), state: await adminState(s) });
 
 const ROUTES = {
@@ -956,6 +982,7 @@ const ROUTES = {
   'POST admin/deal-swap': withState((req, s) => dealSwap(req, s, false)),
   'POST admin/deal-exchange': withState(dealExchange),
   'POST admin/deal-reroll': withState((req, s) => dealSwap(req, s, true)),
+  'POST admin/deal-reorder': withState(dealReorder),
   'POST admin/next': next,
   'POST admin/finish': finish,
   'POST admin/rank-replay': rankReplay,

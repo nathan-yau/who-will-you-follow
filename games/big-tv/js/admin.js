@@ -259,7 +259,9 @@
   var rvTeam = 0, rvSlot = -1, rvRound = 0;
   function qById(id) { return db && db.qs.filter(function (x) { return x.id === id; })[0]; }
   function qLabel(x) { return x ? (x.text || '（圖片題）') : '（已刪除）'; }
+  var rvDrag = null, rvSaving = false;
   function renderReview(s) {
+    if (rvDrag || rvSaving) return;   // don't redraw the list while the host is dragging or a new order is being saved
     var d = s.deal, n = s.teams.length;
     if (rvTeam >= n) rvTeam = 0;
     $('rvTeams').innerHTML = s.teams.map(function (nm, i) { return '<button type="button" class="btn btn--ghost bt-chip bt-t' + (i % 8) + (rvTeam === i ? ' is-sel' : '') + '" data-rv="' + i + '"><i>' + BT.esc(nm) + '</i></button>'; }).join('');
@@ -271,13 +273,22 @@
     $('rvTeams').hidden = false;
     if (rvSlot >= 0 && (!d.lists[rvRound] || !d.editable[rvRound][rvTeam] || rvSlot >= d.lists[rvRound][rvTeam].length)) rvSlot = -1;
     $('rvMain').hidden = rvSlot >= 0; $('rvPick').hidden = rvSlot < 0;
-    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，（「換題」隨機同其他隊互換一條同類別嘅題；🔀 換一條未派過嘅）';
+    $('rvNote').textContent = s.teams[rvTeam] + '：共 ' + d.rounds + ' 個回合，（「換題」隨機同其他隊互換一條同類別嘅題；🔀 換一條未派過嘅）。想改出題次序：拖住 ☰ 拉上拉落，或者撳 ↑ ↓；已經出過嘅題目唔會郁。';
+    var usedSet = {}; (s.usedIds || []).forEach(function (u) { usedSet[u] = 1; });
+    var canOrder = s.phase !== 'over';
     $('rvList').innerHTML = d.lists.map(function (rl, r) {
       var list = rl[rvTeam] || [], ok = d.editable[r][rvTeam];
+      var movable = list.map(function (id) { return canOrder && !usedSet[id]; });
+      var nMov = movable.filter(Boolean).length;
       return '<h3 class="bt-rv__h">第' + BT.zhNum(r + 1) + '回合 <small>' + list.length + ' 題' + (ok ? '' : ' · 已經開始 / 玩完，唔可以換') + '</small></h3>' + list.map(function (id, k) {
-        var x = qById(id);
-        return '<div class="bt-rv__row" data-k="' + k + '"><span class="bt-rv__n">' + (k + 1) + '</span><span class="bt-rv__t">' + BT.esc(qLabel(x)) + '<small>' + BT.esc(x ? x.cat : '') + '</small></span>' +
-          (ok ? '<button type="button" class="btn btn--ghost bt-s" data-rvswap="' + r + ':' + k + '">換題</button><button type="button" class="btn btn--ghost bt-s" data-rvroll="' + r + ':' + k + '" aria-label="重新洗牌呢條">🔀</button>' : '') + '</div>';
+        var x = qById(id), mv = movable[k];
+        var prevM = false, nextM = false;
+        for (var a = k - 1; a >= 0; a--) if (movable[a]) { prevM = true; break; }
+        for (var b2 = k + 1; b2 < list.length; b2++) if (movable[b2]) { nextM = true; break; }
+        var ord = mv && nMov > 1 ? '<span class="bt-rv__ord"><button type="button" class="btn btn--ghost bt-s bt-rv__mv" data-rvup="' + r + ':' + k + '" aria-label="移上"' + (prevM ? '' : ' disabled') + '>↑</button><button type="button" class="btn btn--ghost bt-s bt-rv__mv" data-rvdown="' + r + ':' + k + '" aria-label="移落"' + (nextM ? '' : ' disabled') + '>↓</button></span>' : '';
+        var grip = mv && nMov > 1 ? '<span class="bt-rv__grip" aria-hidden="true">☰</span>' : '';
+        return '<div class="bt-rv__row' + (mv ? ' is-movable' : ' is-fixed') + '" data-r="' + r + '" data-k="' + k + '" data-id="' + BT.esc(id) + '">' + grip + '<span class="bt-rv__n">' + (k + 1) + '</span><span class="bt-rv__t">' + BT.esc(qLabel(x)) + '<small>' + BT.esc(x ? x.cat : '') + (usedSet[id] ? ' · 已出過' : '') + '</small></span>' +
+          ord + (ok ? '<button type="button" class="btn btn--ghost bt-s" data-rvswap="' + r + ':' + k + '">換題</button><button type="button" class="btn btn--ghost bt-s" data-rvroll="' + r + ':' + k + '" aria-label="重新洗牌呢條">🔀</button>' : '') + '</div>';
       }).join('');
     }).join('');
     if (rvSlot >= 0) renderPick(s);
@@ -293,6 +304,72 @@
     $('rvPickN').textContent = '「' + cur.cat + '」未派嘅題目 ' + free.length + ' 條' + (all.length - free.length ? '；另外 ' + (all.length - free.length) + ' 條已派畀各隊／回合或者今晚用過，唔會出現（確保唔重複）' : '') + (shownC.length > 40 ? '（顯示頭 40 條，可以搜尋）' : '');
     $('rvCand').innerHTML = shownC.slice(0, 40).map(function (x) { return '<button type="button" class="bt-q" data-to="' + BT.esc(x.id) + '">' + (x.img ? '<img src="' + BT.esc(BT.imgUrl(x.img)) + '" alt="" loading="lazy" />' : '<i class="bt-q__noimg">字</i>') + '<span class="bt-q__m"><b>' + BT.esc(qLabel(x)) + '</b><small>' + BT.esc(x.era || '') + '</small></span></button>'; }).join('') || '<p class="hint">冇符合嘅題目</p>';
   }
+  /* ---------- 排次序: drag & drop (pointer events, works with mouse and touch) + ↑ / ↓ ---------- */
+  function rvMovableIdx(r, list) {
+    var usedSet = {}; ((st && st.usedIds) || []).forEach(function (u) { usedSet[u] = 1; });
+    var out = []; list.forEach(function (id, k) { if (st.phase !== 'over' && !usedSet[id]) out.push(k); });
+    return out;
+  }
+  function rvSaveOrder(r, order) {
+    rvSaving = true;
+    WWYF.admin('POST', 'deal-reorder', { round: r, team: rvTeam, order: order }).then(function (res) { rvSaving = false; render(res.state); msg('rvMsg', '已經改咗' + st.teams[rvTeam] + '嘅出題次序'); }).catch(function (er) { rvSaving = false; fail(er, 'rvMsg'); load(); });
+  }
+  function rvMoveTo(r, fromId, toId, after) {
+    if (!st || !st.deal || fromId === toId) return;
+    var list = st.deal.lists[r][rvTeam].slice(), slots = rvMovableIdx(r, list), seq = slots.map(function (k) { return list[k]; });
+    var fi = seq.indexOf(fromId), ti = seq.indexOf(toId);
+    if (fi < 0 || ti < 0) return;
+    seq.splice(fi, 1); ti = seq.indexOf(toId); seq.splice(after ? ti + 1 : ti, 0, fromId);
+    slots.forEach(function (k, i) { list[k] = seq[i]; });
+    if (list.join('\u0000') === st.deal.lists[r][rvTeam].join('\u0000')) return;
+    rvSaveOrder(r, list);
+  }
+  function rvStep(r, k, dir) {
+    if (!st || !st.deal) return;
+    var list = st.deal.lists[r][rvTeam].slice(), slots = rvMovableIdx(r, list), pos = slots.indexOf(k), np = pos + dir;
+    if (pos < 0 || np < 0 || np >= slots.length) return;
+    var a = slots[pos], b = slots[np], tmp = list[a]; list[a] = list[b]; list[b] = tmp;
+    rvSaveOrder(r, list);
+  }
+  $('rvList').addEventListener('click', function (e) {
+    var u = e.target.closest('[data-rvup]'), dn = e.target.closest('[data-rvdown]');
+    if (!u && !dn) return;
+    var q = rk((u || dn).getAttribute(u ? 'data-rvup' : 'data-rvdown'));
+    rvStep(q.r, q.k, u ? -1 : 1);
+  });
+  $('rvList').addEventListener('pointerdown', function (e) {
+    var grip = e.target.closest('.bt-rv__grip'); if (!grip || rvDrag || (e.button && e.button !== 0)) return;
+    var row = grip.closest('.bt-rv__row'); if (!row) return;
+    e.preventDefault();
+    rvDrag = { row: row, r: +row.getAttribute('data-r'), id: row.getAttribute('data-id'), pid: e.pointerId, y0: e.clientY, target: null, after: false };
+    row.classList.add('is-dragging');
+    try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  $('rvList').addEventListener('pointermove', function (e) {
+    if (!rvDrag || e.pointerId !== rvDrag.pid) return;
+    e.preventDefault();
+    var dy = e.clientY - rvDrag.y0;
+    rvDrag.row.style.transform = 'translateY(' + dy + 'px)';
+    // auto-scroll near the top / bottom of the screen while dragging
+    if (e.clientY < 70) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 12);
+    $('rvList').querySelectorAll('.is-over').forEach(function (x) { x.classList.remove('is-over', 'is-after'); });
+    var el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest ? el.closest('.bt-rv__row') : null;
+    rvDrag.target = null;
+    if (t && t !== rvDrag.row && +t.getAttribute('data-r') === rvDrag.r && t.classList.contains('is-movable')) {
+      var rc = t.getBoundingClientRect(); rvDrag.after = e.clientY > rc.top + rc.height / 2;
+      rvDrag.target = t.getAttribute('data-id'); t.classList.add('is-over'); if (rvDrag.after) t.classList.add('is-after');
+    }
+  });
+  function rvDragEnd(e, cancel) {
+    if (!rvDrag || (e && e.pointerId !== rvDrag.pid)) return;
+    var d = rvDrag; rvDrag = null;
+    d.row.style.transform = ''; d.row.classList.remove('is-dragging');
+    $('rvList').querySelectorAll('.is-over').forEach(function (x) { x.classList.remove('is-over', 'is-after'); });
+    if (!cancel && d.target) rvMoveTo(d.r, d.id, d.target, d.after);
+    else if (st) renderReview(st);
+  }
+  $('rvList').addEventListener('pointerup', function (e) { rvDragEnd(e, false); });
+  $('rvList').addEventListener('pointercancel', function (e) { rvDragEnd(e, true); });
   function rk(v) { var p = v.split(':'); return { r: +p[0], k: +p[1] }; }
   $('rvTeams').addEventListener('click', function (e) { var b = e.target.closest('[data-rv]'); if (!b) return; rvTeam = +b.getAttribute('data-rv'); rvSlot = -1; $('rvSearch').value = ''; msg('rvMsg', ''); renderReview(st); });
   $('rvList').addEventListener('click', function (e) {
