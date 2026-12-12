@@ -29,7 +29,7 @@ body { min-height: 0; }
 /* absolutely sized to the frame's inside so a tall or wide photo is always fitted whole (contain), never cropped or pushed out */
 .pp-img { position: absolute; left: var(--pad); top: var(--pad); width: calc(100% - 2 * var(--pad)); height: calc(100% - 2 * var(--pad)); object-fit: contain; display: block; }
 .pp-img.is-tick { animation: pp-tick 0.16s ease-out; }
-.pp-img.is-spin { filter: saturate(1.1); }
+.pp-img.is-spin { filter: blur(14px) saturate(1.1); }
 .pp-img.is-win { animation: pp-win 0.7s cubic-bezier(.2, 1.4, .4, 1); }
 .pp-frame.is-win { border-color: #f1c552; box-shadow: 0 0 0 5px rgba(241, 197, 82, 0.45), 0 10px 30px rgba(120, 100, 50, 0.25); }
 .pp-frame.is-spin { border-color: #c9d7bd; }
