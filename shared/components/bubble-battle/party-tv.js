@@ -1,8 +1,8 @@
 /* Canvas adapter for directional warm-ups. The existing GNWarmupTV owns
    identity, delivery, deduplication, clock sampling, pause and the TV lease. */
-(function () {
+(function (window) {
   'use strict';
-  var assets = new URL('.', document.currentScript.src);
+  var assets = typeof document !== 'undefined' && new URL('.', document.currentScript.src);
   var TAU = Math.PI * 2, STEP = 1 / 60;
   var font = ' "Chiron GoRound TC", "Noto Sans TC", system-ui, sans-serif';
   function circle(ctx, x, y, r) {
@@ -161,15 +161,13 @@
     c.restore();
   }
   window.GNPartyTV = function (o, mode, state) {
-    var field = o.bubLayer.parentElement, canvas = document.createElement('canvas');
-    var ctx = canvas.getContext('2d'), hud = document.createElement('div');
-    var title = window.GNPartyCatalog[mode].title;
-    var running = false, paused = false, request, last = null, accumulated = 0;
+    var headless = !!o.headless, field, canvas, ctx, hud, summary;
+    var running = headless, paused = false, request, last = null, accumulated = 0;
     var stats = { frames: 0, mode: mode }, bubbles = Object.create(null);
     var fx = [], names = [], placed = [], banner, low = false, lastHUD, lastStatus = '';
-    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)'), lowSetting = false;
+    var reduced = !headless && window.matchMedia('(prefers-reduced-motion: reduce)'), lowSetting = false;
     var motion = window.GNCharacterMotion;
-    var sky = mode === 'tiles' ? image(new URL('cloud-sea.png', assets).href) : null;
+    var sky = !headless && mode === 'tiles' ? image(new URL('cloud-sea.png', assets).href) : null;
     var seed = (state.gameId + '-' + state.epoch + '-' + state.serial).split('').reduce(function (a, c) {
       return Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0;
     }, 2166136261);
@@ -193,17 +191,27 @@
       }
     };
     var rules = window.GNPartyModes[mode](g);
-    canvas.className = 'gn-party-field';
-    canvas.dataset.mode = mode;
-    canvas.width = 1536; canvas.height = 864;
-    ctx.scale(1.5, 1.5);
-    hud.className = 'gn-party-hud';
-    var tag = document.createElement('strong'), summary = document.createElement('span');
-    tag.textContent = title;
-    hud.append(tag, summary);
-    field.append(canvas, hud);
-    field.dataset.party = mode;
-    field.classList.add('has-party');
+    function attach() {
+      field.append(canvas, hud);
+      field.dataset.party = mode;
+      field.classList.add('has-party');
+    }
+    if (!headless) {
+      field = o.bubLayer.parentElement;
+      canvas = document.createElement('canvas');
+      canvas.className = 'gn-party-field';
+      canvas.dataset.mode = mode;
+      canvas.width = 1536; canvas.height = 864;
+      ctx = canvas.getContext('2d');
+      ctx.scale(1.5, 1.5);
+      hud = document.createElement('div');
+      hud.className = 'gn-party-hud';
+      var tag = document.createElement('strong');
+      summary = document.createElement('span');
+      tag.textContent = window.GNPartyCatalog[mode].title;
+      hud.append(tag, summary);
+      attach();
+    }
 
     function drawSky(c) {
       var gradient = c.createLinearGradient(0, 152, 0, 576);
@@ -221,6 +229,7 @@
     }
     function effect(x, y, label, color, points) {
       if (!Number.isFinite(x + y)) return;
+      if (headless) fx = fx.filter(function (f) { return g.time - f.time < .68; });
       fx.push({ x: x, y: y, points: points, color: color || 'white', time: g.time });
       if (fx.length > (low ? 6 : 24)) fx.shift();
     }
@@ -446,36 +455,41 @@
     }
     var tapping = [];
     function now() { return Math.round(g.time * 1000); }
+    function advance(seconds, wall) {
+      if (!running || paused) return;
+      accumulated += seconds;
+      while (accumulated + 1e-10 >= STEP) {
+        accumulated -= STEP;
+        g.time += STEP;
+        var t = headless ? now() : wall;
+        for (var i = 0; i < g.players.length; i++) {
+          var p = g.players[i];
+          if (p.until <= t) p.dx = p.dy = 0;
+          if (p.tap) {
+            if (!p.tap.steps || p.until <= t) p.tap = null;
+            else {
+              p.dx = p.tap.dx; p.dy = p.tap.dy;
+              tapping.push(p);
+            }
+          }
+          if (!p.resting && now() - p.lastMove >= 30000) {
+            p.resting = true; clear(p); o.onEvent(p, 'rest');
+          }
+        }
+        rules.step(STEP);
+        // Expose the real neutral stick to snapshots and subsequent input.
+        while (tapping.length) {
+          var actor = tapping.pop();
+          actor.dx = actor.dy = 0;
+          if (actor.tap && !--actor.tap.steps) actor.tap = null;
+        }
+      }
+    }
     function frame() {
       if (!running) return;
       var t = performance.now();
       if (!paused && !document.hidden) {
-        accumulated += last == null ? 0 : clamp((t - last) / 1000, 0, .1);
-        while (accumulated >= STEP) {
-          accumulated -= STEP;
-          g.time += STEP;
-          for (var i = 0; i < g.players.length; i++) {
-            var p = g.players[i];
-            if (p.until <= t) p.dx = p.dy = 0;
-            if (p.tap) {
-              if (!p.tap.steps || p.until <= t) p.tap = null;
-              else {
-                p.dx = p.tap.dx; p.dy = p.tap.dy;
-                tapping.push(p);
-              }
-            }
-            if (!p.resting && now() - p.lastMove >= 30000) {
-              p.resting = true; clear(p); o.onEvent(p, 'rest');
-            }
-          }
-          rules.step(STEP);
-          // Expose the real neutral stick to snapshots and subsequent input.
-          while (tapping.length) {
-            var actor = tapping.pop();
-            actor.dx = actor.dy = 0;
-            if (actor.tap && !--actor.tap.steps) actor.tap = null;
-          }
-        }
+        advance(last == null ? 0 : clamp((t - last) / 1000, 0, .1), t);
         render();
         stats.frames++;
         o.onFrame();
@@ -487,6 +501,7 @@
     }
     function setChar(p, id) {
       p.cid = id;
+      if (headless) return;
       var src = o.img(id, 'stale1');
       if (src !== p.src) {
         p.src = src; p.art = image(src);
@@ -494,7 +509,7 @@
           var current = p.art;
           var ready = motion.prepare(current);
           if (mode === 'adventure') ready.then(function (ok) {
-            if (ok && running && current === p.art) motion.prepare(current, true);
+            if (ok && bubbles[p.id] === p && current === p.art) motion.prepare(current, true);
           });
         }
       }
@@ -556,11 +571,64 @@
       if (mode === 'adventure' && event && event.s) {
         p.lastInput = [event.s, event.q, now(), accepted ? 1 : 0];
       }
-      o.onAction(p, key, accepted ? 'applied' : 'cooldown', Math.max(0, performance.now() - time), sample);
+      if (!headless) o.onAction(p, key, accepted ? 'applied' : 'cooldown', Math.max(0, performance.now() - time), sample);
       return accepted;
+    }
+    // A frame carries only draw inputs. Never copy live entities, input tails,
+    // collision graphs, image references or functions to the wire.
+    var fields = ['id', 'x', 'y', 'vx', 'vy', 'facing', 'resting', 'located'];
+    if (mode === 'adventure') {
+      fields.push('pose', 'anim', 'flags', 'charge', 'power', 'pack', 'say', 'coins', 'ground');
+    } else {
+      fields.push('motion', 'motionStart', 'color', 'badge', 'shield');
+      if (mode === 'tiles') fields.push('air', 'out', 'waiting', 'fellAt', 'burst');
+      else if (mode === 'giant' || mode === 'infection') fields.push('awake', 'carrier', 'stun', 'burst');
+      else fields.push('faceUntil', 'run', 'team');
+    }
+    function capture() {
+      return { mode: mode, t: now(), hud: g.hud, field: rules.capture(),
+        banner: banner && banner.end > g.time ? banner : null,
+        fx: fx.filter(function (f) { return g.time - f.time < .68; }),
+        actors: g.players.map(function (p) {
+          return fields.map(function (k) {
+            var v = p[k];
+            if (k === 'coins') return v && v.slice();
+            return typeof v === 'number' ? Math.round(v * 1000) / 1000 : v;
+          });
+        }) };
+    }
+    var remoteRegion;
+    function remoteFrame(data) {
+      if (headless || !data || data.mode !== mode || !Array.isArray(data.actors) || !data.field) return false;
+      if (field.dataset.party !== mode) attach();
+      g.time = data.t / 1000;
+      g.hud = data.hud; banner = data.banner; fx = data.fx || [];
+      if (o.onSound) {
+        if (mode === 'adventure') {
+          var region = data.field.boss ? 'boss' : data.field.world;
+          if (region !== remoteRegion) o.onSound('region-' + region);
+          remoteRegion = region;
+        }
+        if (data.sounds) data.sounds.forEach(function (kind) { o.onSound(kind); });
+      }
+      var roster = g.players;
+      g.players = [];
+      data.actors.forEach(function (row) {
+        var p = bubbles[row[0]];
+        if (!p) return;
+        for (var i = 1; i < fields.length; i++) p[fields[i]] = row[i];
+        g.players.push(p);
+      });
+      try {
+        rules.restore(data.field, bubbles);
+        render();
+        stats.frames++;
+      } finally { g.players = roster; }
+      return true;
     }
     return {
       stats: stats, bubbles: bubbles, slotOf: {}, slots: [], order: [], W: 1024, H: 576, R0: 22, now: now,
+      advance: advance, capture: capture, remoteFrame: remoteFrame,
       makeBubble: makeBubble, removeBubble: removeBubble, clearInputs: clear, queueAction: queue,
       setChar: setChar, assignSlots: function (list) {
         list.forEach(function (row) { if (bubbles[row.id]) setChar(bubbles[row.id], row.characterId); });
@@ -573,7 +641,7 @@
         return packet;
       },
       configure: function (settings) {
-        lowSetting = settings.fx === 'low'; low = lowSetting || reduced.matches;
+        lowSetting = settings.fx === 'low'; low = lowSetting || !!reduced.matches;
         g.settings = settings;
         if (rules.configure) rules.configure(settings);
       },
@@ -589,7 +657,7 @@
             p.tap = null;
             if (rules.release) rules.release(p);
           });
-          render();
+          if (!headless) render();
         }
         last = null;
       },
@@ -601,10 +669,13 @@
         request = requestAnimationFrame(frame);
       },
       stopLoop: function () {
-        running = false; cancelAnimationFrame(request);
+        running = false;
+        if (headless) return;
+        remoteRegion = null;
+        cancelAnimationFrame(request);
         field.classList.remove('has-party'); delete field.dataset.party;
         canvas.remove(); hud.remove();
       }
     };
   };
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

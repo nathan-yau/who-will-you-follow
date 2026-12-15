@@ -11,7 +11,7 @@
     var clock = WWYF_RT.clock(), lastFrame = 0, lastTime = 0;
     var heartbeat, inputTimer, fetching = false, lastHttp = -Infinity;
     var applied = [], room = null, announced = false, reporting = false, reportAgain = false;
-    var receiver = '', hasLeader = false;
+    var receiver = '', hasLeader = false, remote = false, source = null, serverState = 'off';
     var options = Object.assign({}, o, { onAction: onAction, onFrame: onFrame,
       onEvent: function (b, kind) { if (battle) battle.event(b, kind); },
       onSound: function (kind) { if (battle && battle.sound) battle.sound(kind); }
@@ -27,7 +27,7 @@
       }
     });
     function syncLocal() {
-      if (!local) return;
+      if (!local || remote) return;
       var host = window.GameGroup && GameGroup.adminToken();
       // Signed-in mirrors also receive cloud inputs, but must never win
       // the race to answer the phone's one direct connection.
@@ -43,13 +43,38 @@
     }
     var bubbles = engine.bubbles, now = function () { return performance.now(); };
     var link = WWYF_RT.link({ tv: true, onMessage: receive, onState: function (state) {
-      if (!game) return;
+      if (!game || remote) return;
       syncLocal();
       if (state !== 'connecting') report();
       if (!link.ready) schedule(0);
     } });
 
     var battle = window.GNBattleHost && window.GNBattleHost(o, engine, link, clock);
+    // Server games have exactly one simulation. A display only builds its
+    // roster and draws validated frames, even while the socket reconnects.
+    var server = window.GNServerLink && window.GNServerLink({
+      tv: true,
+      onState: function (state) { serverState = state; },
+      onBattle: function (state) {
+        if (!source || !state || state.adventure === 1 || state.gameId !== game ||
+            source.epoch !== state.epoch || source.serial !== state.serial ||
+            !state.settings || !state.settings.server || state.settings.mode !== mode ||
+            !Array.isArray(state.rows) || !Number.isSafeInteger(state.version) ||
+            state.version < source.version || (state.version > source.version && !state.control) ||
+            (state.version === source.version && (state.mode !== source.mode || state.at < source.at))) return;
+        source = state;
+        if (battle) battle.remote(state);
+      },
+      onFrame: function (frame) {
+        if (source && source.mode === 'play' && !source.sealing && frame.mode === mode &&
+            !document.hidden && players.size) engine.remoteFrame(frame);
+      }
+    });
+    function syncServer() {
+      if (!server) return;
+      if (!source || !players.size || document.hidden) server.close();
+      else server.sync(game, source);
+    }
     function recordSkip(p, reason) {
       p.skips.push({ at: now(), reason: reason });
       if (p.skips.length > 128) p.skips.shift();
@@ -109,7 +134,7 @@
       return { fps: fps, players: rows, paths: paths, skips: skips, localPeers: local ? local.count : 0 };
     }
     function report() {
-      if (!game || document.hidden) return;
+      if (!game || remote || document.hidden) return;
       var device = battle && battle.primaryDevice;
       if (hasLeader && !device) return;
       if (reporting) { reportAgain = true; return; }
@@ -161,7 +186,7 @@
       });
     }
     function receive(id, data, publishedAt, route) {
-      if (!game || document.hidden || !data || typeof data !== 'object') return;
+      if (!game || remote || document.hidden || !data || typeof data !== 'object') return;
       if (data.v === 2 && data.g !== game) return;
       // Ignore provider replay after a long disconnect. Only compare server
       // timestamps, never the uncalibrated clock on a phone or TV.
@@ -211,12 +236,12 @@
     }
     function schedule(ms) {
       clearTimeout(inputTimer); inputTimer = 0;
-      if (!game || !players.size || document.hidden || fetching) return;
+      if (!game || remote || !players.size || document.hidden || fetching) return;
       inputTimer = setTimeout(pollInputs, ms);
     }
     function pollInputs() {
       inputTimer = 0;
-      if (!game || document.hidden || fetching) return;
+      if (!game || remote || document.hidden || fetching) return;
       var ticket = epoch, start = now(), failed = false;
       fetching = true;
       WWYF.request('GET', '/mini/inputs').then(function (s) {
@@ -255,6 +280,8 @@
     function stop() {
       if (battle) battle.stop();
       game = null; epoch++;
+      remote = false; source = null;
+      if (server) server.close();
       clearInterval(heartbeat); clearTimeout(inputTimer);
       inputTimer = 0; fetching = false; lastHttp = -Infinity;
       room = null; announced = reporting = reportAgain = false; applied.length = 0;
@@ -272,15 +299,18 @@
         return;
       }
       clock.sample(s.t, requestStart, s.warmupMs);
-      var initial = game !== s.gameId;
+      if (game === s.gameId && battle && !battle.accepts(s.battle)) return;
+      var fromServer = !!(s.battle && s.battle.settings.server);
+      var initial = game !== s.gameId || fromServer !== remote;
       if (initial) {
         if (game) stop();
         game = s.gameId;
-        if (!engine.running) { engine.resetClock(); engine.startLoop(); }
+        remote = fromServer;
+        if (remote) engine.stopLoop();
+        else if (!engine.running) { engine.resetClock(); engine.startLoop(); }
         lastTime = now(); lastFrame = engine.stats.frames;
-        heartbeat = setInterval(report, 5000);
+        if (!remote) heartbeat = setInterval(report, 5000);
       }
-      if (battle && !battle.accepts(s.battle)) return;
       hasLeader = !!(s.battle && s.battle.leader);
       var selected = s.battle && s.battle.settings.mode || 'classic';
       var changed = selected !== mode || (selected !== 'classic' && serial !== s.battle.serial);
@@ -296,6 +326,9 @@
         var b = bubbles[row.id];
         if (!players.has(row.id)) {
           b = bubbles[row.id] = engine.makeBubble(row);
+          // A roster entry can arrive before the matching frame. The first
+          // authoritative draw replaces these transforms with real positions.
+          if (remote && mode === 'classic') b.el.style.transform = b.sh.style.transform = b.tag.style.transform = 'scale(0)';
           players.set(row.id, { sequences: new Map(), samples: [], skips: [], rtAt: -Infinity });
           var early = pending.get(row.id);
           if (early && now() - early.t <= MAX_AGE) deliver(row.id, early.events, early.via, null, false, early.t);
@@ -304,6 +337,13 @@
       });
       pending.clear();
       if (battle) battle.update(s);
+      if (remote) {
+        // A roster poll can lag behind the latest live score checkpoint.
+        if (!source || s.battle.epoch !== source.epoch || s.battle.version !== source.version ||
+            s.battle.serial !== source.serial || s.battle.at >= source.at) source = s.battle;
+        syncServer();
+        return;
+      }
       inputs(s, initial || changed);
       room = s.rt && s.local || null;
       link.sync(game, !!s.rt);
@@ -314,6 +354,7 @@
     }
     document.addEventListener('visibilitychange', function () {
       if (!game) return;
+      if (remote) { syncServer(); return; }
       if (document.hidden) {
         if (local) local.close();
         schedule(0);
@@ -326,6 +367,9 @@
     });
     window.addEventListener('pagehide', stop);
     return { update: update, stop: stop, get engine() { return engine; }, metrics: metrics,
-      get transport() { return link.state; } };
+      get transport() {
+        if (!remote) return link.state;
+        return server && server.isReady() ? 'server' : server ? serverState : 'down';
+      } };
   };
 })();

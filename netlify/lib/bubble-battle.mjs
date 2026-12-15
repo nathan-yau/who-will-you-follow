@@ -1,5 +1,5 @@
-// One authenticated TV checkpoints the active warm-up. A viewer can still
-// play locally without credentials but cannot overwrite a shared score sheet.
+// One authenticated TV or server checkpoints the active warm-up. A viewer
+// can never claim the lease or overwrite a shared score sheet.
 import { body, cleanText, fail, getNight, now, platformStore, sha, update } from './core.mjs';
 import { roster } from './characters.mjs';
 
@@ -8,10 +8,11 @@ export const partyModes = new Set(['crown', 'soccer', 'paint', 'tiles', 'giant',
 const awardLabels = { crown: '持冠之王', soccer: '球場之星', paint: '塗色達人', tiles: '踏板高手',
   giant: '巨王之星', infection: '感染戰之星', adventure: '冒險之王' };
 const defaults = {
-  mode: 'classic', items: 5, leaderboard: true, music: 0, sound: 35, fx: 'normal',
+  mode: 'classic', server: false, items: 5, leaderboard: true, music: 0, sound: 35, fx: 'normal',
   prank: 'party', phoneView: true, tvNames: 'all', difficulty: 'normal', bossEvery: 3, world: 'random',
 };
 const fields = {
+  server: v => typeof v === 'boolean',
   items: v => Number.isInteger(v) && v >= 0 && v <= 5,
   sound: v => Number.isInteger(v) && v >= 0 && v <= 100,
   music: v => Number.isInteger(v) && v >= 0 && v <= 100,
@@ -125,13 +126,22 @@ export function createBattle({ getMeta, inLobby, cache }) {
       c.battle = { t: now(), data: empty };
       return empty;
     };
-    async function write(b, apply) {
+    async function write(b, apply, server = false) {
       if (!inLobby(meta) || b.gameId !== meta.gameId || b.epoch !== epoch) conflict();
       const initial = await read();
       const data = await update(s, key, raw => {
         if (raw && raw.epoch > epoch) conflict();
         const d = matches(raw) ? raw : structuredClone(initial);
-        if (d.version !== b.version) conflict();
+        if (server) {
+          if (!d.settings.server || d.serial !== b.serial) conflict();
+          // A server can atomically read/claim without a version. If the
+          // host has just paused or changed settings, return the new state
+          // without committing even one row from the previous version.
+          if (b.version !== undefined && d.version !== b.version) {
+            if (!matches(raw)) conflict();
+            return;
+          }
+        } else if (d.version !== b.version) conflict();
         return apply(d, now());
       }, true);
       cache().battle = { t: now(), data };
@@ -151,16 +161,18 @@ export function createBattle({ getMeta, inLobby, cache }) {
     };
   }
 
-  // Signed-in displays claim the lease before publishing. A takeover first
-  // reads the last checkpoint, so a replica never adds its simulated totals.
-  async function sync(req, s) {
-    const [b, meta] = await Promise.all([body(req), getMeta(s)]);
+  // Only the authenticated route chooses the transport. Never use a value
+  // from the request body to decide who can claim or seal the score sheet.
+  async function checkpoint(s, meta, b, server) {
     if (!validId(b.device) || b.device.length < 16 || !Number.isSafeInteger(b.seq) || b.seq < 1) bad();
+    if (server && (!Number.isSafeInteger(b.serial) ||
+        (b.version === undefined ? b.rows !== undefined || b.seal : !Number.isSafeInteger(b.version)))) bad();
     const owner = sha(b.device);
     const state = await (await context(s, meta)).write(b, (d, t) => {
+      if (!!d.settings.server !== server) conflict();
       if (d.owner !== owner && fresh(d, t)) return;
       if (d.owner === owner && d.seq >= b.seq) return;
-      // Only the TV that was primary at the pause can seal it. This last
+      // Only the host that was primary at the pause can seal it. This last
       // packet includes points seen by players since the previous checkpoint.
       const seal = b.seal === true && d.sealUntil > t && d.owner === d.sealer;
       if (d.owner === owner && (d.mode === 'play' || seal) && b.rows) {
@@ -181,12 +193,20 @@ export function createBattle({ getMeta, inLobby, cache }) {
       d.seen = t;
       d.seq = b.seq;
       return d;
-    });
+    }, server);
+    if (server && b.version !== undefined && b.version !== state.version)
+      return { stale: true, primary: false, battle: view(state) };
     return { primary: state.owner === owner, battle: view(state) };
   }
+  async function sync(req, s) {
+    const [b, meta] = await Promise.all([body(req), getMeta(s)]);
+    return checkpoint(s, meta, b, false);
+  }
+  const serverSync = (s, meta, b) => checkpoint(s, meta, b, true);
   async function control(req, s) {
     const [b, meta] = await Promise.all([body(req), getMeta(s)]);
     const result = await (await context(s, meta)).write(b, (d, t) => {
+      const oldSerial = d.serial, wasServer = !!d.settings.server;
       if (d.sealUntil > t && ['next', 'skip', 'replay'].includes(b.action)) conflict();
       if (d.mode === 'play' && ['show', 'pause'].includes(b.action) && fresh(d, t)) {
         d.sealUntil = t + SEAL_MS;
@@ -210,6 +230,12 @@ export function createBattle({ getMeta, inLobby, cache }) {
         if (!b.settings || !Object.keys(b.settings).length) bad();
         for (const [k, v] of Object.entries(b.settings)) {
           if (!Object.hasOwn(fields, k) || !fields[k](v)) bad();
+          if (k === 'server' && v !== !!d.settings.server) {
+            if (d.sealUntil > t) conflict();
+            // Preserve the checkpoint and the other modes' sheets, but
+            // discard the old transport's lease, input tail and tickets.
+            d.serial++;
+          }
           d.settings[k] = v;
         }
       } else if (b.action === 'reset') {
@@ -221,7 +247,8 @@ export function createBattle({ getMeta, inLobby, cache }) {
         d.mode = 'paused';
       } else if (b.action === 'show' && d.mode !== 'show') {
         if (!['both','rank','awards'].includes(b.kind)) bad();
-        if (!fresh(d, t) || !d.rows.length) fail(409, 'no_tv', '請用已登入的瀏覽器開啟 TV，等候玩家加入');
+        if (!fresh(d, t) || !d.rows.length) fail(409, 'no_tv', d.settings.server
+          ? '請等候遊戲伺服器連線和玩家加入' : '請用已登入的瀏覽器開啟 TV，等候玩家加入');
         const prizes = b.prizes;
         if (prizes !== undefined && (b.kind === 'rank' || !Array.isArray(prizes) || !prizes.length ||
             prizes.length > 3 || new Set(prizes).size !== prizes.length || prizes.some(p => !prizeNames.includes(p)))) bad();
@@ -233,6 +260,11 @@ export function createBattle({ getMeta, inLobby, cache }) {
         d.show.index = b.action === 'replay' ? 0 : b.action === 'skip' ? total - 1 : Math.min(step + 1, total - 1);
         d.show.start = t;
       } else bad();
+      // A server room is keyed by serial. Let a new room take over
+      // immediately after a reset or mode change, even with the same host.
+      if (d.serial !== oldSerial && (wasServer || d.settings.server)) {
+        delete d.owner; delete d.seen; delete d.seq; delete d.sealer;
+      }
       d.version++;
       d.at = t;
       return d;
@@ -252,5 +284,5 @@ export function createBattle({ getMeta, inLobby, cache }) {
     });
     if (data) delete cache().battle;
   }
-  return { read, admin, sync, control, leave };
+  return { read, admin, sync, serverSync, control, leave };
 }

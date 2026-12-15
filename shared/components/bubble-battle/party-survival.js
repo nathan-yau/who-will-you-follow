@@ -1,6 +1,6 @@
 /* Three local party arenas. Time and coordinates come from the TV simulation.
    Keep elimination, shields and role rotation separate from the shared scores. */
-(function () {
+(function (window) {
   'use strict';
   var modes = window.GNPartyModes = window.GNPartyModes || {};
   var PI = Math.PI, TAU = 2 * PI, X = 512, Y = 356;
@@ -294,6 +294,15 @@
       c.restore();
     }
     return { join: join, leave: leave, action: action, step: step, draw: draw,
+      capture: function () {
+        return [champion && champion.id, until, (tiles || []).map(function (tile) {
+          return Number.isFinite(tile.fall) ? Math.round(tile.fall * 1000) : null;
+        })];
+      },
+      restore: function (data, players) {
+        champion = players[data[0]]; until = data[1];
+        if (tiles) tiles.forEach(function (tile, i) { tile.fall = data[2][i] == null ? Infinity : data[2][i] / 1000; });
+      },
       gauge: function () {
         return { champion: champion, alive: g.players.filter(alive).length,
           total: g.players.filter(function (p) { return ready(p) && !p.waiting; }).length };
@@ -346,6 +355,11 @@
       c.restore();
     }
     return { join: join, leave: leave, step: step, action: action, draw: draw,
+      capture: function () { return [started, solo, until, rules.capture()]; },
+      restore: function (data, players) {
+        started = data[0]; solo = data[1]; until = data[2];
+        rules.restore(data[3], players);
+      },
       gauge: function () {
         var state = rules.gauge();
         if (solo || (!started && g.time >= until)) state.clock = 0;
@@ -466,6 +480,10 @@
       c.fillRect(king.x - 53, y + 2, 106 * hp / max, 9);
     }
     return rounds(g, { start: start, enter: enter, action: action, step: step, draw: draw,
+      capture: function () { return [king && king.id, hp, max, end, wave, flash]; },
+      restore: function (data, players) {
+        king = players[data[0]]; hp = data[1]; max = data[2]; end = data[3]; wave = data[4]; flash = data[5];
+      },
       gauge: function () { return { king: king, life: max ? hp / max : 1, clock: (end - g.time) / 25 }; },
       valid: function (list) { return list.includes(king); } });
   };
@@ -599,10 +617,12 @@
       });
     }
     return rounds(g, { start: start, enter: enter, action: action, step: step, draw: draw,
+      capture: function () { return [end, stations[0].ready, stations[1].ready]; },
+      restore: function (data) { end = data[0]; stations[0].ready = data[1]; stations[1].ready = data[2]; },
       gauge: function () {
         return { infected: carriers().length, clock: (end - g.time) / 28,
           total: g.players.filter(function (p) { return ready(p) && p.awake; }).length };
       },
       valid: function (list, solo) { return solo ? !list[0].carrier && list[0].awake : carriers().length > 0; } });
   };
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

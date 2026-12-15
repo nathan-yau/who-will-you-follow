@@ -57,7 +57,7 @@
 
 ## 本機驗證
 
-Node.js 24 可直接執行 `npm test`。測試會對本機 API 使用記憶體資料庫及臨時登入密碼，不會讀寫正式 Netlify 資料。安裝鎖定依賴後另可執行 `npm run test:blobs`，啟動暫時的本機 Netlify Blobs 模擬服務。完整的互動預覽需要同時提供靜態檔案和 Netlify Functions 的 `/api/*`。
+使用 Node.js 24，先執行 `npm ci` 安裝依賴，再執行 `npm test`。測試會對本機 API 使用記憶體資料庫及臨時登入密碼，不會讀寫正式 Netlify 資料。安裝鎖定依賴後另可執行 `npm run test:blobs`，啟動暫時的本機 Netlify Blobs 模擬服務。完整的互動預覽需要同時提供靜態檔案和 Netlify Functions 的 `/api/*`。
 
 ---
 
@@ -68,7 +68,7 @@ Game paths are relative to `games/who-will-you-follow/` unless they start with `
 
 The public home at `/` lists enabled groups on demand and accepts a group code or an invitation URL. A valid invitation opens the selected group directly. The root `index.html` mounts the appropriate screen. The player view loads `shared/themes/layout.css` and the group's theme pack.
 
-Netlify publishes the repository root and serves the game APIs. A static web server can preview the public page. Joining a group requires the API.
+Run `npm ci` and `npm run build` with Node.js 24. Netlify publishes `dist/` and separately bundles Functions and the Server. For a CLI deploy, use Netlify CLI 27.17 or newer with the build enabled and the configured publish directory. A static web server can preview the public page. Joining a group requires the API.
 
 Layout: the original 576×1024 composition is always fully visible ("contain", scaled by
 `min(width/576, height/1024)`), and the rest of the screen is covered by the same artwork extended
@@ -156,11 +156,13 @@ The real app runs on **https://game-inventory.netlify.app/** (GitHub Pages stays
 
 ### Shared warm-up
 
-《你會跟隨誰？》 and 《在座各位都係_ _》 use the same bubble battle. A game supplies its scoped store, lobby state, roster, buttons and TV layers. `netlify/lib/warmup.mjs` owns the shared routes under each game's API namespace. `platform/js/rt.js` owns connection and clock handling. The phone uses `GNPad`, and the TV uses `GNWarmupTV` with a local `BubbleEngine`. Opening instructions or starting the main game stops the warm-up.
+《你會跟隨誰？》 and 《在座各位都係_ _》 use the same bubble battle. A game supplies its scoped store, lobby state, roster, buttons and TV layers. `netlify/lib/warmup.mjs` owns the shared routes under each game's API namespace. `platform/js/rt.js` owns connection and clock handling. The phone uses `GNPad`, and the TV uses `GNWarmupTV` with a local `BubbleEngine` by default. Opening instructions or starting the main game stops the warm-up.
 
 * At **總控制台 → 總覽 → 暖場遊戲**, choose a mode and press **切換玩法**. The [party guide](docs/warmup-party-modes.md) covers the six directional games, landscape controls, scoring and the `--party` browser test. Soccer requires landscape on touch phones.
 * See the [classic warm-up guide](docs/warmup-bubble-battle-plan.md) for controls, item limits, scoring and optional awards. Open the TV in a signed-in host browser for shared scores. Click the TV once to enable sound.
-* One signed-in TV checkpoints the current score sheet through `admin/battle-sync`. The host controls play, settings and awards through `admin/battle`. Phone inputs continue on the existing channels. A separate Ably result channel sends live updates with the regular lobby poll as fallback. A game switch or new activity starts a fresh sheet. A change of transport keeps it.
+* **暖場設定 → 暖場主機 → 由 Netlify 伺服器主持（實驗功能）** is off by default. Apply to opt in per group and game. Switching starts a fresh field with the latest saved scores. All eight modes can run without a TV. Adventure can show a personal phone view, while other modes use the TV for the shared picture.
+* When enabled, phones and TVs obtain scoped tickets via `mini/server-ticket` and use WebSocket at `/warmup-live`. A single [Netlify Server](https://docs.netlify.com/build/server/) runs the same engine, checks the roster and checkpoints scores via the scoped handler. It needs access to the same `SESSION_SECRET` and Blobs as the Functions. A restarted process restores scores and resets the field. Check `GET /warmup-live` for readiness. Use `node tools/warmup-server-smoke.mjs --all-modes` for a local browser test of both games using actual WebSockets and in-memory storage.
+* **Default TV hosting** uses the following transport options. One signed-in TV checkpoints the current score sheet through `admin/battle-sync`. The host controls play, settings and awards through `admin/battle`. Phone inputs continue on the existing channels. A separate Ably result channel sends live updates with the regular lobby poll as fallback. A game switch or new activity starts a fresh sheet. A change of transport keeps it.
 
 * Set `ABLY_API_KEY` in the server's environment with publish and subscribe capability for `wwyf:*`. Keep the key out of pages and source control. The server signs limited requests for the current group, activity and game. Without a key both games use HTTP automatically.
 * At **總控制台 → 總覽 → 暖場遊戲** the host can switch Ably on or off for the selected game in this group. The setting survives a reset. When switched off the TV starts fast fallback polling immediately and listens to the old subscription for up to five seconds while phones switch.

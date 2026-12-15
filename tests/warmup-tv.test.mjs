@@ -9,7 +9,7 @@ const scripts = ['platform/js/rt.js', 'shared/components/bubble-battle/engine.js
 const event = (q, s = 'phone1') => ({ s, q, k: q % 2 ? 'push' : 'dodge', at: Date.now(), ts: Date.now() - 12, w: 2 });
 const row = (events = [], id = 'p1') => ({ id, characterId: 'character_01', events, push: 0, dodge: 0 });
 
-function setup(t, battle) {
+function setup(t, battle, server) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 10000 });
   const links = [], polls = [], reports = [], handlers = {};
   let frame;
@@ -47,7 +47,9 @@ function setup(t, battle) {
   };
   let direct;
   ctx.GameGroup = { adminToken: () => 'host' };
-  if (battle) ctx.GNBattleHost = () => battle;
+  if (typeof battle === 'function') battle(ctx);
+  else if (battle) ctx.GNBattleHost = () => battle;
+  ctx.GNServerLink = server;
   ctx.GNLocalRTC = o => {
     direct = { ready: false, count: 0,
       close() { this.ready = false; this.count = 0; },
@@ -64,6 +66,70 @@ function setup(t, battle) {
   const queue = (id = 'p1') => Array.from(tv.engine.bubbles[id].actions, a => a.kind);
   return { ctx, tv, update, links, polls, reports, queue, hidden, direct, draw: () => frame(), tick: ms => t.mock.timers.tick(ms) };
 }
+
+test('a signed server TV draws remote frames and live rows without running physics, claiming or polling', t => {
+  const claims = [], frames = [], scores = [], syncs = [], noop = () => {};
+  let stream, connected = false;
+  const { tv, update, links, direct, polls, reports, queue, tick, draw, hidden } = setup(t, ctx => {
+    ctx.crypto = crypto;
+    ctx.GNBattleStage = () => ({ settings: noop, scene: noop, top: rows => scores.push(rows[0]?.score), audible: noop, stop: noop });
+    ctx.WWYF.onRoster = noop;
+    const request = ctx.WWYF.request;
+    ctx.WWYF.request = (method, path, ...rest) => {
+      if (path !== '/admin/battle-sync') return request(method, path, ...rest);
+      claims.push(path);
+      return Promise.reject(new Error('no claim'));
+    };
+    runInContext(readFileSync(new URL('../shared/components/bubble-battle/host.js', import.meta.url), 'utf8'), ctx);
+  }, callbacks => {
+    stream = callbacks;
+    assert.equal(callbacks.tv, true);
+    return {
+      sync(id, state) { syncs.push([id, state.serial]); connected = true; },
+      close() { connected = false; }, isReady: () => connected,
+    };
+  });
+  const battle = { gameId: 'g1', epoch: 1, version: 4, serial: 3, at: 10000, mode: 'play', leader: '',
+    settings: { mode: 'classic', server: true }, rows: [] };
+  const state = { local: 'room', battle };
+  update([], state);
+  assert.deepEqual(syncs, []);
+  update([row([event(1)])], state);
+  tv.engine.remoteFrame = data => frames.push(data.mode);
+  assert.equal(tv.engine.running, false);
+  assert.equal(tv.transport, 'server');
+  assert.ok(tv.engine.bubbles.p1);
+  assert.deepEqual(syncs, [['g1', 3]]);
+  const live = { ...battle, control: true, leader: 'node', at: 10100, rows: [{ id: 'p1', score: 6 }] };
+  stream.onBattle(live);
+  stream.onBattle({ ...live, serial: 2, rows: [] });
+  update([row([event(2)])], state);
+  assert.equal(scores.at(-1), 6);
+  stream.onFrame({ mode: 'classic' });
+  stream.onFrame({ mode: 'crown' });
+  hidden(true);
+  assert.equal(connected, false);
+  stream.onFrame({ mode: 'classic' });
+  hidden(false);
+  assert.equal(connected, true);
+  draw(); tick(15000);
+  assert.deepEqual(queue(), []);
+  assert.deepEqual(links, []);
+  assert.deepEqual([...claims, ...reports, ...polls], []);
+  assert.equal(direct.ready, false);
+  stream.onBattle({ ...live, mode: 'paused', version: 5 });
+  update([row()], state);
+  assert.equal(tv.engine.paused, true, 'late lobby data cannot undo a live pause');
+  stream.onFrame({ mode: 'classic' });
+  update([row()], { battle: { ...battle, settings: { mode: 'classic' }, version: 6, serial: 4 } });
+  stream.onFrame({ mode: 'classic' });
+  assert.deepEqual(frames, ['classic']);
+  assert.equal(tv.engine.running, true);
+  assert.equal(connected, false);
+  assert.equal(claims.length, 1);
+  assert.equal(links.length, 1);
+  tv.stop();
+});
 
 test('signed mirrors keep cloud input, only the visible lease holder accepts direct input and reports readiness', async t => {
   const battle = { primaryDevice: '', accepts: () => true, update() {}, stop() {}, sound() {}, event() {} };

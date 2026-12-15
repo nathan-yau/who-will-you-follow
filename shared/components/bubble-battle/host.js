@@ -175,6 +175,13 @@
     }
     function tick() {
       if (!battle || document.hidden) return;
+      if (battle.settings.server) {
+        // The server owns scoring and the lease. The TV is a viewer even
+        // when signed in, and must never upload its own replica as a score.
+        if (!paused) hud.top(battle.rows);
+        hud.audible(true);
+        return;
+      }
       var t = performance.now();
       if (primary && t >= lease) primary = false;
       var live = !paused && (primary || !battle.ready);
@@ -205,7 +212,12 @@
       players = s.players || [];
       names();
       apply(s.battle);
-      if (!interval) interval = setInterval(tick, 105);
+      if (!interval && battle && !battle.settings.server) interval = setInterval(tick, 105);
+      tick();
+    }
+    function remote(state) {
+      if (!battle || !battle.settings.server || !accepts(state)) return;
+      apply(state);
       tick();
     }
     function event(b, kind) {
@@ -214,7 +226,7 @@
       hud.sound(kind);
     }
     return { sound: function (kind) { if (battle && !paused) hud.sound(kind); },
-      update: update, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream,
+      update: update, remote: remote, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream,
       get primaryDevice() { return primary && performance.now() < lease ? device : ''; },
       get paused() { return paused; } };
   };

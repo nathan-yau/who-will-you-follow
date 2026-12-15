@@ -1,7 +1,7 @@
 /* Side-scrolling warm-up. The TV owns authoritative physics. A phone can
    replay its owner's motion on the same terrain, never awards or interactions.
    Coordinates are world pixels, player y is the sole of the foot. */
-(function () {
+(function (window) {
   'use strict';
   const modes = window.GNPartyModes = window.GNPartyModes || {};
   const W = window.GNAdventureWorld;
@@ -1238,7 +1238,23 @@
       if(show){info.show=show;info.celebration=g.time-lastFinish;}
       return info;
     }
+    // A TV rebuilds deterministic scenery once per course. Only mutable
+    // terrain, camera, effects and boss state are sent with each actor frame.
+    function capture(){
+      return {seed:stageSeed,zone,world:map.world,level:map.level,phase,since,gate,camera,
+        boss:boss?{...boss}:null,show,lastFinish,checkpoint,effects:effects.slice(),
+        off:Array.from(off),branches:Array.from(map.branches),
+        worldState:!boss&&W?W.pack(map,g.time,time(),g.players):null};
+    }
+    function restore(d){
+      const id=d.boss?.id||0;
+      if(map.seed!==d.seed||map.zone!==d.zone||map.world!==d.world||map.level!==d.level||map.boss!==id)
+        map=course(d.seed,d.zone,d.world,d.level,id);
+      ({seed:stageSeed,zone,phase,since,gate,camera,boss,show,lastFinish,checkpoint,effects}=d);
+      off=new Set(d.off);map.branches=new Map(d.branches);
+      if(!boss&&W)W.unpack(map,d.worldState,g.players);
+    }
     setup(1);
-    return {join,leave,step,control,draw,snapshot,scene,configure,release,reward};
+    return {join,leave,step,control,draw,snapshot,scene,configure,release,reward,capture,restore};
   };
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

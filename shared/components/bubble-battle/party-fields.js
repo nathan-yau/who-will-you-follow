@@ -1,6 +1,6 @@
 /* Three continuous, top-down warm-ups. Geometry is in TV pixels, all clocks
    are in simulation seconds. No timers continue ticking behind a pause. */
-(function () {
+(function (window) {
   'use strict';
   var modes = window.GNPartyModes = window.GNPartyModes || {};
   const PI = Math.PI, TAU = 2 * PI, CX = 512, CY = 364;
@@ -313,7 +313,12 @@
     function gauge() {
       return { owner, shield, charge: owner ? 1 - (nextPoint - g.time) / 3 : nearest, jewel };
     }
-    return { gauge, join, leave(p) { if (p === owner) drop(); if (p === last) last = null; }, action, step, draw };
+    function capture() { return [owner?.id, loose.x, loose.y, shield, safe, nextPoint, nearest]; }
+    function restore(state, players) {
+      owner = players[state[0]];
+      [, loose.x, loose.y, shield, safe, nextPoint, nearest] = state;
+    }
+    return { gauge, join, leave(p) { if (p === owner) drop(); if (p === last) last = null; }, action, step, draw, capture, restore };
   };
 
   /* 2. Two-team football on a striped pitch. */
@@ -510,7 +515,12 @@
       glow(c, ball.x, ball.y, 29, '#fffba997');
       football(c, ball);
     }
-    return { join, leave, action, step, draw, gauge: () => ({ goals, football, teams }) };
+    function capture() { return [owner?.id, ball.x, ball.y, ball.vx, ball.vy, ball.spin, kickedAt, ...goals]; }
+    function restore(state, players) {
+      owner = players[state[0]];
+      [, ball.x, ball.y, ball.vx, ball.vy, ball.spin, kickedAt, goals[0], goals[1]] = state;
+    }
+    return { join, leave, action, step, draw, capture, restore, gauge: () => ({ goals, football, teams }) };
   };
 
   /* 3. A tiled print studio. Colour and shape always travel together. */
@@ -650,6 +660,17 @@
       }
       people(g, c);
     }
-    return { join, leave, action, step, draw, gauge: () => ({ counts, total, teams, clock: (next - g.time) / 8 }) };
+    function capture() {
+      return [next, Array.from(cells, team => team + 1).join(''), splashes.slice()];
+    }
+    function restore(state) {
+      next = state[0];
+      for (let i = 0; i < total; i++) {
+        const team = Number(state[1][i]) - 1;
+        if (team !== cells[i]) flip(i, team);
+      }
+      splashes.splice(0, splashes.length, ...state[2]);
+    }
+    return { join, leave, action, step, draw, capture, restore, gauge: () => ({ counts, total, teams, clock: (next - g.time) / 8 }) };
   };
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

@@ -33,11 +33,13 @@ export function gameWarmup(options) {
     },
     async snapshot(store) {
       const [snapshot, on] = await Promise.all([service.snapshot(store), active()]);
+      const battle = on && options.inLobby(snapshot.meta) ? await service.battle.read(store, snapshot.meta) : undefined;
+      const legacy = on && !battle?.settings.server;
       return {
         ...snapshot,
-        battle: on && options.inLobby(snapshot.meta) ? await service.battle.read(store, snapshot.meta) : undefined,
-        actions: on ? snapshot.actions : new Map(),
-        realtime: on && service.wanted(snapshot.meta),
+        battle,
+        actions: legacy ? snapshot.actions : new Map(),
+        realtime: legacy && service.wanted(snapshot.meta),
       };
     },
   };
@@ -48,6 +50,7 @@ export function gameWarmup(options) {
 const liveWarmup = new Set([
   'POST mini/act', 'GET mini/inputs', 'GET rt-token', 'GET rt-ready', 'POST rt-status',
   'GET local-token', 'GET admin/local-token', 'POST admin/local-refresh',
+  'GET mini/server-ticket', 'POST mini/server-sync',
   'POST admin/battle', 'POST admin/battle-sync',
 ]);
 

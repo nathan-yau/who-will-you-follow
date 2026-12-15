@@ -1,7 +1,7 @@
 /* Adventure reactions are visual only. The TV picks each pose on its
    simulation clock; the existing pose/elapsed pair replicates it to phones.
    Equipment is layered at draw time so skins never need per-item sheets. */
-(function(){
+(function(window){
   'use strict';
   const moods=new WeakMap();
   const clip=(action,seconds)=>({action,elapsed:Math.max(0,seconds)*1000});
@@ -255,4 +255,4 @@
     c.restore();
   }
   window.GNAdventureReactions=Object.freeze({pose,power});
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

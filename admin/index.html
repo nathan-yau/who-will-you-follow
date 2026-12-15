@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../platform/css/admin.css?v=10" />
+  <link rel="stylesheet" href="../platform/css/admin.css?v=11" />
   <script src="../platform/js/group.js?v=5"></script>
   <script src="../platform/js/qrcode.js?v=1"></script>
   <script src="../shared/themes/theme.js?v=4"></script>
@@ -162,6 +162,11 @@
             <details id="battleOptions" hidden>
               <summary><i data-host-icon="settings"></i>暖場設定<small id="battleOptionSummary"></small><i data-host-icon="next"></i></summary>
               <form id="battleForm">
+                <fieldset id="battleSource">
+                  <legend>暖場主機</legend>
+                  <label class="battle-check"><input id="battleServer" type="checkbox" aria-describedby="battleServerHint" disabled />由 Netlify 伺服器主持（實驗功能）</label>
+                  <p id="battleServerHint" class="hint">預設由主 TV 運行。開啟後由伺服器運算，TV 可隨時加入觀看。切換會重開場地，保留最近一次儲存的分數。</p>
+                </fieldset>
                 <fieldset id="battleAdventure" hidden>
                   <legend>動物大冒險</legend>
                   <div class="battle-fields">
@@ -235,6 +240,7 @@
                   </div>
                 </div>
                 <label class="battle-check"><input id="battleLeaderboard" type="checkbox" disabled />暖場期間在 TV 顯示即時前三名</label>
+                <p class="hint" role="status" id="battleServerStatus" hidden></p>
                 <div class="battle-row">
                   <button type="button" class="chip" id="battleUndo" disabled>還原</button>
                   <button type="submit" class="btn btn--primary" id="battleApply" disabled>套用設定</button>
@@ -242,7 +248,7 @@
               </form>
             </details>
           </section>
-          <div class="warmup-setting">
+          <div class="warmup-setting" id="warmupAbly">
             <div>
               <strong id="warmupLabel">即時連線（Ably）</strong>
               <p id="warmupGame"></p>
@@ -252,7 +258,7 @@
               <button type="button" id="warmupOff" aria-pressed="false" disabled>關</button>
             </div>
           </div>
-          <div class="warmup-setting">
+          <div class="warmup-setting" id="warmupLocal">
             <strong id="warmupLocalLabel">本地 WebRTC</strong>
             <div class="host-segment" role="group" aria-labelledby="warmupLocalLabel" aria-describedby="warmupLocalHint">
               <button type="button" id="warmupLocalOn" aria-pressed="false" disabled>開</button>
@@ -472,7 +478,7 @@
   <script src="../platform/js/host-group.js?v=4"></script>
   <script src="../platform/js/warmup-lan.js?v=1"></script>
   <script src="../shared/components/bubble-battle/catalog.js?v=2"></script>
-  <script src="../platform/js/warmup-admin.js?v=10"></script>
+  <script src="../platform/js/warmup-admin.js?v=11"></script>
   <script src="../platform/js/admin.js?v=29"></script>
 </body>
 </html>

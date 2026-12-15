@@ -8,9 +8,10 @@
    be.makeBubble(p) / removeBubble(b) / setChar(b, cid) / assignSlots(list) / startPos(id) / respawn(b),
    be.queueAction(b, kind, be.now()) / clearInputs(b), be.queueInput(b, push, dodge, t) for legacy counters,
    be.startLoop() / stopLoop() / resetClock(). CSS: the .bb* classes. */
-(function () {
+(function (window) {
   'use strict';
   window.BubbleEngine = function (opts) {
+  var headless = !!opts.headless, simulationTime = 0;
   var W = 1024, H = 576;
   var motion = window.GNCharacterMotion;
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,7 +45,8 @@
   function el(tag, cls, parent) { var e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
   var pausedAt = null, practice = null, items = [], itemCap = 5, nextItemAt = 0, lowFx = false;
   var roster = [], field = [], side = 0, tags = [];
-  function now() { return pausedAt === null ? performance.now() : pausedAt; }
+  function wall() { return headless ? simulationTime : performance.now(); }
+  function now() { return pausedAt === null ? wall() : pausedAt; }
   function emit(b, kind) { if (!b.dummy && opts.onEvent) opts.onEvent(b, kind); }
   function clamp(x, min, max) { return Math.max(min, Math.min(max, x)); }
   function radius(b) { return baseR * b.shown; }
@@ -55,7 +57,7 @@
   function dense() { return lowFx || roster.length > 20; }
   function clearItem(b) { b.item = ''; b.itemUntil = 0; }
   function clearField() {
-    items.forEach(function (p) { p.el.remove(); });
+    items.forEach(function (p) { if (p.el) p.el.remove(); });
     items.length = 0; nextItemAt = 0;
   }
   function configure(o) {
@@ -63,7 +65,7 @@
     if (Number.isFinite(o.items)) itemCap = clamp(Math.floor(o.items), 0, 5);
     if (!prev && itemCap) nextItemAt = now() + itemDelay();
     if (o.fx !== undefined) lowFx = o.fx === 'low';
-    while (items.length > itemCap) items.pop().el.remove();
+    while (items.length > itemCap) items.pop().el?.remove();
     if (!itemCap) {
       clearField();
       Object.values(bubbles).forEach(clearItem);
@@ -73,10 +75,10 @@
   // Never advance cooldowns, remaining item time or idle time during a pause.
   function pause(value) {
     if (!!value === (pausedAt !== null)) return;
-    var wall = performance.now(), delta = wall - pausedAt;
-    pausedAt = value ? wall : null;
-    lastT = wall; acc = 0;
-    [bubLayer, shLayer, fxLayer].forEach(function (layer) { layer.classList.toggle('bb-paused', !!value); });
+    var stamp = wall(), delta = stamp - pausedAt;
+    pausedAt = value ? stamp : null;
+    lastT = stamp; acc = 0;
+    if (!headless) [bubLayer, shLayer, fxLayer].forEach(function (layer) { layer.classList.toggle('bb-paused', !!value); });
     var all = Object.values(bubbles);
     if (practice) all.push(practice);
     all.forEach(function (b) {
@@ -99,8 +101,8 @@
   }
 
   /* ---------- bubbles ---------- */
-  var bubbles = {};      // id -> bubble
-  var slotOf = {};       // id -> slot index (kept while the player stays joined)
+  var bubbles = Object.create(null);      // id -> bubble
+  var slotOf = Object.create(null);       // id -> slot index (kept while the player stays joined)
   var order = [];        // ids, joinedAt order
   var baseR = R0;
 
@@ -125,6 +127,7 @@
 
   function setChar(b, cid) {
     b.cid = cid;
+    if (headless) return;
     b.imgs.forEach(function (im) {
       im.src = img(cid, im.getAttribute('data-n'));
       im.style.scale = motion && motion.iconScale && motion.iconScale(im) < 0 ? '-1 1' : '';
@@ -145,6 +148,7 @@
       phase: (hash(p.id) % 1000) / 1000 * Math.PI * 2, spin: (hash(p.id) & 1) ? 1 : -1,
       lastPush: null, lastDodge: null, face: 1, frame: '', lastHit: {}
     };
+    if (headless) { setChar(b, p.characterId); return b; }
     b.el = el('div', 'bb spawn', bubLayer);
     var pop = el('div', 'bb__pop', b.el);
     b.lines = el('div', 'bb__lines', pop);
@@ -173,10 +177,11 @@
   }
   function removeBubble(b) {
     clearInputs(b);
-    b.tag.remove();
     if (!b.dummy && !Object.keys(bubbles).some(function (id) { return id !== b.id; })) {
       clearField(); removePractice();
     }
+    if (headless) return;
+    b.tag.remove();
     b.el.classList.add('gone'); b.sh.remove();
     if (b.hitEl) b.hitEl.remove();
     setTimeout(function () { b.el.remove(); }, 450);
@@ -211,6 +216,7 @@
   function removePractice() {
     if (!practice) return;
     var d = practice; practice = null;
+    if (headless) return;
     d.el.remove(); d.sh.remove(); d.tag.remove();
     if (d.hitEl) d.hitEl.remove();
   }
@@ -220,7 +226,7 @@
       practice = makeBubble({ id: '@practice', name: '練習', dummy: true });
     } else if (roster.length !== 1) removePractice();
     field = practice ? roster.concat(practice) : roster;
-    [bubLayer, shLayer, fxLayer].forEach(function (layer) { layer.classList.toggle('bb-low', dense()); });
+    if (!headless) [bubLayer, shLayer, fxLayer].forEach(function (layer) { layer.classList.toggle('bb-low', dense()); });
   }
   function nearest(b, t) {
     var best, previous, gap = Infinity, oldGap = Infinity;
@@ -323,7 +329,7 @@
         dx * (b.vx * speed(b) - o.vx * speed(o)) + dy * (b.vy * speed(b) - o.vy * speed(o)) <= 0) return;
     b.evasion = null; b.score++; b.perfect++;
     callout(b, 'speed', 'perfect');
-    if (!dense()) {
+    if (!headless && !dense()) {
       var echo = el('div', 'bb-echo', fxLayer);
       echo.style.transform = translate(ev.x, ev.y) + ' scale(' + radius(b) / 50 + ')';
       setTimeout(function () { echo.remove(); }, 550);
@@ -332,6 +338,7 @@
   }
   function translate(x, y) { return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'; }
   function callout(b, item, kind, points) {
+    if (headless) return;
     var fx = el('div', 'bb-note ' + kind, fxLayer);
     fx.style.transform = translate(clamp(b.x, 66, W - 66), Math.max(TOP + 48, b.y - radius(b) + 4));
     // Only local, fixed SVG shapes enter the animated layer.
@@ -339,27 +346,13 @@
     setTimeout(function () { fx.remove(); }, 760);
   }
   function pop(loser, winner, t) {
-    var r = radius(loser);
-    burst(loser.x, loser.y, r);
+    if (!headless) showPop(loser);
     loser.popped = true; loser.popUntil = t + POP_MS;
-    loser.el.style.display = 'none'; loser.sh.style.display = 'none';
     loser.vx = loser.vy = 0; loser.pops = loser.combo = 0; loser.scale = 1;
     clearInputs(loser); clearItem(loser); disarm(winner);
     winner.vx *= 0.7; winner.vy *= 0.7;
     if (loser.dummy) { emit(winner, 'practice'); return; }
-    var h = el('div', 'bb-hit', fxLayer);
-    h.style.transform = translate(loser.x, loser.y) + (loser.face < 0 ? ' scaleX(-1)' : '');
-    var hi = el('img', '', h);
-    var f = loser.cid === 'character_05' ? 'hit2' : (Math.random() < 0.5 ? 'hit1' : 'hit2');
-    hi.src = img(loser.cid, f); hi.alt = ''; loser.hitFrame = f;
-    if (motion && motion.iconScale && motion.iconScale(hi) < 0) hi.style.scale = '-1 1';
-    if (motion) {
-      loser.hitSprite = makeSprite(h);
-      loser.hitImage = hi;
-      winner.celebrateAt = t;
-    }
-    el('b', '', h).innerHTML = DAZE;
-    loser.hitEl = h;
+    winner.celebrateAt = t;
     var points = winner.item === 'star' ? 2 : 1;
     if (points === 2) clearItem(winner);
     winner.score += points; winner.pops++; winner.combo++;
@@ -369,17 +362,37 @@
     stats.pops++;
     emit(winner, 'pop');
   }
+  function showPop(loser) {
+    burst(loser.x, loser.y, radius(loser));
+    loser.el.style.display = 'none'; loser.sh.style.display = 'none';
+    if (loser.dummy) return;
+    var h = el('div', 'bb-hit', fxLayer);
+    h.style.transform = translate(loser.x, loser.y) + (loser.face < 0 ? ' scaleX(-1)' : '');
+    var hi = el('img', '', h);
+    var f = loser.cid === 'character_05' ? 'hit2' : (Math.random() < 0.5 ? 'hit1' : 'hit2');
+    hi.src = img(loser.cid, f); hi.alt = ''; loser.hitFrame = f;
+    if (motion && motion.iconScale && motion.iconScale(hi) < 0) hi.style.scale = '-1 1';
+    if (motion) {
+      loser.hitSprite = makeSprite(h);
+      loser.hitImage = hi;
+    }
+    el('b', '', h).innerHTML = DAZE;
+    loser.hitEl = h;
+  }
   function respawn(b, time) {
     var st = spawnPoint(b.id), t = time === undefined ? now() : time;
     clearInputs(b);
     b.popped = false; b.popUntil = 0; b.x = st.x; b.y = st.y; b.respawned = { x: st.x, y: st.y, at: t };
     b.vx = b.vy = 0; b.px = st.x; b.py = st.y; b.scale = b.shown = 1;
     b.pops = b.combo = 0; b.born = t; b.safeUntil = b.dummy ? 0 : t + SAFE_MS;
+    if (!headless) showRespawn(b);
+    emit(b, 'respawn');
+  }
+  function showRespawn(b) {
     if (b.hitEl) { b.hitEl.remove(); b.hitEl = b.hitImage = b.hitSprite = null; }
     b.el.style.display = ''; b.sh.style.display = '';
     b.el.classList.remove('spawn'); void b.el.offsetWidth; b.el.classList.add('spawn');
     setTimeout(function () { b.el.classList.remove('spawn'); }, 500);
-    emit(b, 'respawn');
   }
 
   var SPARK = '<svg viewBox="0 0 20 20"><path fill="currentColor" d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z"/></svg>';
@@ -416,6 +429,15 @@
     star: emblem('M12 2L15 8L22 9L17 14L18 21L12 17L6 21L7 14L2 9L9 8Z')
   };
   function itemDelay() { return 8000 + Math.random() * 4000; }
+  function makeItem(x, y, kind) {
+    var node;
+    if (!headless) {
+      node = el('div', 'bb-item bb-' + kind, bubLayer);
+      el('span', '', node).innerHTML = MARK[kind];
+      node.style.transform = translate(x, y);
+    }
+    return { x: x, y: y, kind: kind, el: node };
+  }
   function spawnItem() {
     var st, kind = ITEM_KIND[Math.floor(Math.random() * ITEM_KIND.length)];
     for (var n = 0; n < 64; n++) {
@@ -426,10 +448,7 @@
         st = startPos(b.id);
         return Math.hypot(st.x - x, st.y - y) < baseR + 18;
       })) continue;
-      var node = el('div', 'bb-item bb-' + kind, bubLayer);
-      el('span', '', node).innerHTML = MARK[kind];
-      node.style.transform = translate(x, y);
-      items.push({ x: x, y: y, kind: kind, el: node });
+      items.push(makeItem(x, y, kind));
       break;
     }
   }
@@ -460,7 +479,7 @@
         if (hit <= 1 && hit < first) { first = hit; winner = b; }
       }
       if (!winner) continue;
-      items.splice(i, 1); item.el.remove();
+      items.splice(i, 1); if (item.el) item.el.remove();
       winner.item = item.kind; winner.itemUntil = t + (item.kind === 'speed' ? 3000 : 5000);
       callout(winner, item.kind, 'pickup');
       emit(winner, 'pickup');
@@ -716,7 +735,7 @@
   }
   function startLoop() { if (running) return; running = true; lastT = 0; scheduleFrame(); }
   function stopLoop() { running = false; acc = 0; }
-  scheduleFrame();
+  if (!headless) scheduleFrame();
 
   // Queue time uses the TV clock at receipt and dispatch, independent of both
   // the phone's clock and the simulated timestamps of catch-up steps.
@@ -774,8 +793,65 @@
     if (dodge) queueAction(b, 'dodge', t);
   }
 
+  // The room clock advances in the same fixed ticks as the browser. No
+  // wall-clock timers, sprite creation or DOM reads run on the room host.
+  function advance(seconds) {
+    if (!headless || pausedAt !== null || !running) return;
+    updateField();
+    acc += seconds;
+    while (acc + 1e-10 >= STEP) {
+      acc -= STEP;
+      simulationTime += STEP * 1000;
+      step(STEP, simulationTime);
+    }
+  }
+  var fields = ['id', 'x', 'y', 'vx', 'vy', 'shown', 'phase', 'combo', 'resting', 'popped',
+    'item', 'born', 'popUntil', 'safeUntil', 'dashUntil', 'evadeUntil', 'findUntil',
+    'dodgeAt', 'lastAttack', 'celebrateAt', 'findAt', 'lastBounce'];
+  function capture() {
+    updateField();
+    return { mode: 'classic', t: Math.round(now()), radius: baseR,
+      items: items.map(function (item) { return [item.x, item.y, item.kind]; }),
+      actors: field.map(function (b) {
+        return fields.map(function (key) {
+          var v = b[key];
+          if (typeof v !== 'number') return v;
+          return Number.isFinite(v) ? Math.round(v * 1000) / 1000 : null;
+        });
+      }) };
+  }
+  function remoteFrame(data) {
+    if (headless || !data || data.mode !== 'classic' || !Array.isArray(data.actors)) return false;
+    if (opts.onSound && data.sounds) data.sounds.forEach(function (kind) { opts.onSound(kind); });
+    updateField();
+    baseR = data.radius;
+    frameDt = clamp((data.t - lastT) / 1000, 0, .1);
+    lastT = data.t; alpha = 1;
+    field = [];
+    data.actors.forEach(function (row) {
+      var b = row[0] === '@practice' ? practice : bubbles[row[0]];
+      if (!b) return;
+      var popped = b.popped, prior = b.celebrateAt;
+      for (var i = 1; i < fields.length; i++) b[fields[i]] = row[i] == null ? -Infinity : row[i];
+      if (!popped && b.popped) showPop(b);
+      else if (popped && !b.popped) showRespawn(b);
+      if (b.celebrateAt > prior && data.t - b.celebrateAt < 650) callout(b, 'star', 'score', 1);
+      field.push(b);
+    });
+    // Retain settled pickup nodes so CSS animations survive frame changes.
+    var old = items;
+    items = data.items.map(function (row) {
+      var i = old.findIndex(function (p) { return p.x === row[0] && p.y === row[1] && p.kind === row[2]; });
+      return i >= 0 ? old.splice(i, 1)[0] : makeItem(row[0], row[1], row[2]);
+    });
+    old.forEach(function (p) { p.el.remove(); });
+    render(data.t);
+    stats.frames++;
+    return true;
+  }
   return {
     W: W, H: H, R0: R0, bubbles: bubbles, slotOf: slotOf, slots: SLOTS, stats: stats,
+    advance: advance, capture: capture, remoteFrame: remoteFrame,
     get baseR() { return baseR; }, set baseR(v) { baseR = v; },
     get running() { return running; }, get paused() { return pausedAt !== null; },
     get items() { return items; }, get practice() { return practice; },
@@ -787,4 +863,4 @@
     resetClock: function () { lastT = 0; acc = 0; }, hash: hash, el: el, now: now
   };
   };
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

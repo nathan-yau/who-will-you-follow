@@ -50,6 +50,22 @@ function phone(touch = false) {
   return { elements, render, hud, ctx, root, animations };
 }
 
+test('server connection notices never send players to find a TV and clear on reconnect', () => {
+  const { hud, elements: el } = phone(true);
+  const render = (mode, serverState) => hud.render({
+    battle: { settings: { mode, server: true }, mode: 'play', rows: [] },
+    player: { id: 'me', characterId: 'rabbit' }, now: 1000, charges: [true, true], serverState,
+  });
+  for (const mode of ['classic', 'adventure', 'tiles']) {
+    render(mode, 'down');
+    assert.equal(el.bbViewStatus.hidden, false);
+    assert.match(el.bbViewStatus.textContent, /重試/);
+    assert.doesNotMatch(el.bbViewStatus.textContent, /TV/);
+    render(mode, 'ready');
+    assert.equal(el.bbViewStatus.hidden, true);
+  }
+});
+
 test('both phone hosts load adventure artwork and view before the shared controller', () => {
   for (const file of ['games/undercover/phone/index.html', 'games/who-will-you-follow/lobby/index.html']) {
     const scripts = Array.from(read(file).matchAll(/bubble-battle\/([\w-]+)\.js/g), m => m[1]);

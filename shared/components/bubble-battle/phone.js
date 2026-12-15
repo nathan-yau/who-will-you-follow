@@ -582,16 +582,17 @@
       var watching = !!(showScene && fresh);
       // The eye is a preference. A green eye means that this player has
       // actually received a full frame from the current TV.
-      var waiting = showScene && !watching;
+      var waiting = showScene && !watching || !!adventure.connection;
       var notice = get('bbViewStatus');
       notice.hidden = !waiting;
       eye.classList.toggle('bbp-waiting', waiting);
       if (waiting) {
-        var message = !adventure.b.leader ? '等候主持人登入並開啟 TV' :
+        var message = adventure.connection || (adventure.b.settings.server ? '正在連接遊戲畫面' :
+          !adventure.b.leader ? '等候主持人登入並開啟 TV' :
           adventure.realtime === false ? '即時連線未就緒' :
-          next && next.ready === false ? '正在重新連接畫面' : '正在連接遊戲畫面';
+          next && next.ready === false ? '正在重新連接畫面' : '正在連接遊戲畫面');
         text(notice, message);
-        eye.setAttribute('aria-label', message + '，切換至手掣模式');
+        if (showScene) eye.setAttribute('aria-label', message + '，切換至手掣模式');
       } else if (watching) eye.setAttribute('aria-label', '只顯示手掣');
       root.classList.toggle('bbp-world', watching);
       root.classList.toggle('bbp-arena', !!(watching && next.boss));
@@ -716,7 +717,14 @@
     function render(s) {
       var b = s.battle, r = s.row, p = s.player || {};
       var mode = (b && b.settings && b.settings.mode) || 'classic';
-      if (mode !== 'adventure') { stopAdventure(); get('bbNameChoice').hidden = true; }
+      var connection = s.serverState && s.serverState !== 'ready' && b.mode === 'play' && !b.sealing ?
+        (s.serverState === 'connecting' ? '正在連接遊戲伺服器' : '連線中斷，正在重試') : '';
+      if (mode !== 'adventure') {
+        stopAdventure();
+        get('bbNameChoice').hidden = true;
+        get('bbViewStatus').hidden = !connection;
+        if (connection) text(get('bbViewStatus'), connection);
+      }
       var def = mode !== 'classic' && window.GNPartyCatalog && window.GNPartyCatalog[mode];
       var turn = needsTurn(mode) && b.mode === 'play' && !b.sealing;
       var next = artwork(mode, (r && r.status) || '');
@@ -781,7 +789,12 @@
       status(s, def, turn);
       if (mode === 'adventure') {
         var playing = b.mode === 'play' && !b.sealing && !turn;
-        adventure = { b: b, id: p.id, status: r && r.status || '', playing: playing, realtime: s.realtime };
+        if (connection && adventure && !adventure.connection) {
+          if (view) view.stop();
+          info = null;
+        }
+        adventure = { b: b, id: p.id, status: r && r.status || '', playing: playing,
+          realtime: s.realtime, connection: connection };
         root.classList.toggle('bbp-trail', playing);
         if (!playing) closeWheel();
         syncAdventure();

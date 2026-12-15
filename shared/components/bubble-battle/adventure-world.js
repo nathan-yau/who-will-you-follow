@@ -1,6 +1,6 @@
 /* Deterministic routes shared by the TV and controller. Only step/visit/use
    and enemy contacts on the TV can award anything or alter the course. */
-(function(){
+(function(window){
   'use strict';
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const acting=p=>!p.resting&&!p.lifted&&!p.bubble&&!p.finished;
@@ -547,4 +547,4 @@
   }
   window.GNAdventureWorld=Object.freeze({build,step,visit,input,use,move,floor,contact,attack,
     enemy,special,pack,unpack,powers,hints,xAt});
-})();
+})(typeof window === 'undefined' ? (globalThis.GNWarmup ||= {}) : window);

@@ -15,6 +15,20 @@
     sdk: 'TV 未能載入 Ably 連線程式。'
   };
   var skipLabels = { cooldown: '冷卻中', popped: '等待復活', stale: '已逾時', overflow: '隊列已滿', other: '其他' };
+  function serverState(b) {
+    return b.ready ? '伺服器已連線' : b.joined ? '等待伺服器連線' : '伺服器待命';
+  }
+  // Probe only after a host explicitly applies the switch. A static fallback
+  // page can also return HTTP 200 on deployments without the socket service.
+  async function availableServer() {
+    var options = { cache: 'no-store', credentials: 'omit' };
+    if (window.AbortSignal && window.AbortSignal.timeout) options.signal = window.AbortSignal.timeout(10000);
+    try {
+      var response = await fetch('/warmup-live', options);
+      var info = response.ok && await response.json();
+      return info && info.ok === true && info.protocol === 1;
+    } catch (_) { return false; }
+  }
   function value(n) { return Number.isFinite(n) ? String(Math.round(n)) : '—'; }
   function pathTable(label, path) {
     if (!path) return '';
@@ -52,6 +66,7 @@
       tiles: '踏板高手', giant: '巨王之星', infection: '感染戰之星', adventure: '冒險之王' };
     var labels = { rank: '排名', awards: '獎項', both: '排名及獎項' };
     var fields = {
+      server: $('battleServer'),
       items: $('battleItems'), music: $('battleMusic'), sound: $('battleSound'),
       fx: $('battleFx'), leaderboard: $('battleLeaderboard'),
       prank: $('battlePrank'), difficulty: $('battleDifficulty'), world: $('battleWorld'),
@@ -63,7 +78,8 @@
       if (['prank', 'difficulty', 'world', 'bossEvery', 'phoneView', 'tvNames'].includes(key)) return gameMode === 'adventure';
       return true;
     }
-    function checkbox(key) { return key === 'leaderboard' || key === 'phoneView'; }
+    function checkbox(key) { return key === 'leaderboard' || key === 'phoneView' || key === 'server'; }
+    function savedValue(key) { return key === 'server' ? !!current.settings.server : current.settings[key]; }
     var prizes = [0, 1, 2, 3, 4, 5].map(function (i) { return $('battlePrize' + i); });
     function selected() { return prizes.filter(function (el) { return el.checked; }).map(function (el) { return el.value; }); }
     function prizeOptions() {
@@ -97,7 +113,9 @@
       $('battleReplay').disabled = !show || !!current.sealing;
       $('battleReturn').disabled = !show;
       keys.forEach(function (key) { fields[key].disabled = locked || !available(key); });
-      $('battleApply').disabled = $('battleUndo').disabled = locked || !Object.keys(draft).length;
+      fields.server.disabled = locked || !!current.sealing;
+      $('battleUndo').disabled = locked || !Object.keys(draft).length;
+      $('battleApply').disabled = $('battleUndo').disabled || (fields.server.disabled && Object.hasOwn(draft, 'server'));
     }
     function command(action, extra) {
       if (locked) return;
@@ -135,13 +153,14 @@
       // changed fields so e.g. a music adjustment cannot overwrite a new cap.
       keys.forEach(function (key) {
         if (!available(key)) { delete draft[key]; return; }
-        var saved = current.settings[key];
+        var saved = savedValue(key);
         if (draft[key] === saved) delete draft[key];
         if (Object.hasOwn(draft, key)) return;
         if (checkbox(key)) fields[key].checked = saved;
         else fields[key].value = String(saved);
       });
       levels();
+      if (!draft.server) $('battleServerStatus').hidden = true;
       var items = current.settings.items;
       $('battleOptionSummary').textContent = gameMode === 'adventure' ? '世界、難度、名牌及手機畫面' :
         gameMode !== 'classic' ? '音效、特效及排行榜' : items ? '道具最多 ' + items + ' 件' : '道具已關閉';
@@ -152,7 +171,8 @@
         if (locked || !available(key)) return;
         var v = checkbox(key) ? field.checked :
           ['items', 'music', 'sound', 'bossEvery'].includes(key) ? Number(field.value) : field.value;
-        if (v === current.settings[key]) delete draft[key];
+        if (key === 'server') $('battleServerStatus').hidden = true;
+        if (v === savedValue(key)) delete draft[key];
         else draft[key] = v;
         levels();
         lock(false);
@@ -172,6 +192,7 @@
       current = gameId = gameMode = null;
       draft = {};
       $('battleHost').hidden = true;
+      $('battleServerStatus').hidden = true;
       $('battleOptions').open = false;
       $('battleKind').value = 'both';
       $('battlePrizes').open = false;
@@ -198,16 +219,17 @@
         });
       }
       live = data.phase === 'lobby';
-      var show = live && b.show;
+      var show = live && b.show, remote = b.settings.server;
       var photo = show && show.step >= show.total - 1;
       $('battleHost').hidden = false;
       $('battleState').textContent = !live ? (data.phase === 'howto' ? '玩法說明中' : '暖場已結束') :
-        show ? (photo ? '大合照' : '播放中') : b.mode === 'paused' ? '已暫停' : b.ready ? '暖場中' : '等待主 TV';
+        show ? (photo ? '大合照' : '播放中') : b.mode === 'paused' ? '已暫停' :
+        remote ? serverState(b) : b.ready ? '主 TV 暖場中' : '等待主 TV';
       $('battleJoined').textContent = value(b.joined);
       $('battleActive').textContent = value(b.active);
       $('battleCapacity').textContent = value(b.capacity);
       $('battleCapacityHint').textContent = b.capacity < 24 ? '約 20 人聚會，建議預備 24 個角色。' : '';
-      $('battleNoTV').hidden = !live || b.ready;
+      $('battleNoTV').hidden = !live || b.ready || !!remote;
       $('battleControls').hidden = $('battleOptions').hidden = !live;
       $('battleMainLabel').textContent = live ? '前往玩法說明及開場控制' : '返回正式遊戲控制台';
       $('battlePlay').hidden = $('battleChoose').hidden = !!show;
@@ -219,7 +241,8 @@
           (photo ? '大合照' : '第 ' + (show.step + 1) + ' / ' + show.total + ' 項');
       }
       $('battleShowHint').textContent = show ? '返回暖場會保留分數。播完後由主持人決定何時開場。' :
-        !b.joined ? '等候玩家加入後才可播放成績。' : b.ready && !hasResults() ? '等候主 TV 傳送成績。' :
+        !b.joined ? '等候玩家加入後才可播放成績。' : remote && (!b.ready || !hasResults()) ? '等候伺服器同步成績。' :
+        b.ready && !hasResults() ? '等候主 TV 傳送成績。' :
         '開始播放會暫停暖場，播完不會自動開場。';
       settings();
       lock(false);
@@ -402,20 +425,25 @@
     }
     function render(data) {
       var rt = data.rt, live = data.phase === 'lobby';
+      var remote = !!(data.battle && data.battle.settings.server);
       // The server expires old reports. Ignore reports for the previous game.
-      var report = live && data.report && data.report.gameId === data.gameId && data.report;
+      var report = live && !remote && data.report && data.report.gameId === data.gameId && data.report;
       var metrics = report && report.metrics;
-      controls(rt);
+      $('warmupAbly').hidden = $('warmupLocal').hidden = remote;
+      controls(remote ? null : rt);
       battle.render(data);
-      renderLan(data);
+      if (remote) hideLan();
+      else renderLan(data);
       $('warmupReport').hidden = false;
-      $('warmupTV').textContent = !live ? '暖場已暫停' : rt.active ? 'TV 已連上 Ably' :
+      $('warmupTV').textContent = !live ? '暖場已暫停' : remote ? 'Netlify · ' + serverState(data.battle) : rt.active ? 'TV 已連上 Ably' :
         report ? 'TV 使用輪詢' : '等待 TV 回報';
-      $('warmupTV').classList.toggle('is-live', live && rt.active);
+      $('warmupTV').classList.toggle('is-live', live && (remote ? data.battle.ready : rt.active));
       $('warmupFPS').textContent = metrics && Number.isFinite(metrics.fps) ? Math.round(metrics.fps) + ' FPS' : '';
       $('warmupPeers').hidden = !rt.localReady || !metrics || !Number.isInteger(metrics.localPeers);
       $('warmupPeers').textContent = $('warmupPeers').hidden ? '' : '已直連 ' + metrics.localPeers + ' 部手機';
       $('warmupReason').textContent = !live ? '返回等候畫面後會再顯示連線資料。' :
+        remote ? (data.battle.joined ? '手機直接連線至伺服器，毋須主 TV。' : '等候玩家連線後啟動，毋須主 TV。') +
+          '如連線失敗，可在暖場設定關閉伺服器並套用，改回主 TV。' :
         reasons[rt.reason] || (!metrics ? '等候 TV 傳送操作資料。' : !metrics.players.length ? '等候玩家加入。' : '');
       renderSummary(metrics);
       $('warmupPhones').hidden = !metrics || !metrics.players.length;
@@ -443,6 +471,18 @@
           resetSuggestions();
           lockLan(true);
           $('warmupMsg').textContent = action ? '正在更新暖場…' : '正在更新連線設定…';
+          if (action === 'settings' && change.body.settings.server === true) {
+            var status = $('battleServerStatus');
+            status.hidden = false;
+            status.textContent = '正在檢查伺服器連線…';
+            var available = await availableServer();
+            if (seq !== version || !visible()) return;
+            if (!available) {
+              status.textContent = '未能連接 Netlify 暖場服務。設定未套用，請稍後再試或取消勾選。';
+              return update(null, status.textContent);
+            }
+            status.hidden = true;
+          }
         }
         var data = change
           ? await WWYF.requestNs(game.api, 'POST', '/admin/' + change.route, change.body || refresh || { on: change.on }, headers)
@@ -491,6 +531,7 @@
       clearTimeout(timer);
       version++;
       controls(null);
+      $('battleServerStatus').hidden = true;
       battle.lock(true);
       lockLan(true);
       $('warmupReport').hidden = true;
@@ -505,6 +546,7 @@
       if (!next || !game || game.api !== next.api) {
         hideLan();
         battle.clear();
+        $('warmupAbly').hidden = $('warmupLocal').hidden = true;
         $('warmupDiagnostics').open = false;
         if (next) {
           $('battleMain').href = GameCatalog.destination(next, 'admin') + '#live';

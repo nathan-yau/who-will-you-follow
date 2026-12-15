@@ -161,6 +161,73 @@ test('settings preserve a draft across polls, allow 0 items and independent volu
   assert.equal(ids.battleApply.disabled, true);
 });
 
+test('server mode probes the deployment only on apply, retains drafts on failure and can always switch back', async () => {
+  const { ids, ctx, poll, state, battle, calls, last } = await battleHost();
+  const probes = [];
+  let protocol = 0;
+  ctx.fetch = async (route, options) => {
+    probes.push([route, options.cache, options.credentials]);
+    return { ok: true, json: async () => ({ ok: true, protocol }) };
+  };
+  const apply = () => ids.battleForm.onsubmit({ preventDefault() {} });
+  assert.equal(ids.battleServer.checked, false);
+  ids.battleServer.checked = true;
+  ids.battleServer.onchange();
+  await poll();
+  assert.deepEqual(probes, []);
+  assert.equal(ids.battleServer.checked, true);
+  await apply();
+  assert.deepEqual(probes, [['/warmup-live', 'no-store', 'omit']]);
+  assert.equal(calls.some(c => c.method === 'POST'), false);
+  assert.equal(ids.battleServerStatus.hidden, false);
+  assert.match(ids.battleServerStatus.textContent, /未套用/);
+  assert.equal(ids.battleApply.disabled, false);
+  protocol = 1;
+  await apply();
+  assert.deepEqual(last(), { gameId: 'a', epoch: 7, version: 3, action: 'settings', settings: { server: true } });
+  Object.assign(battle.settings, last().settings);
+  battle.joined = 0; battle.ready = false;
+  state.rt = { ...lanEnabled(), active: true, localReady: true };
+  state.report = { gameId: 'a', metrics: { fps: 60, players: [{ id: 'p1', via: 'rtc' }] } };
+  await poll();
+  assert.match(ids.battleState.textContent, /待命/);
+  assert.match(ids.warmupReason.textContent, /毋須主 TV/);
+  for (const id of ['battleNoTV', 'warmupAbly', 'warmupLocal', 'warmupLanPanel', 'warmupDiagnostics', 'battleServerStatus']) {
+    assert.equal(ids[id].hidden, true, id);
+  }
+  assert.equal(ids.warmupFPS.textContent, '');
+  assert.equal(ids.warmupOn.disabled, true);
+  battle.joined = 1;
+  await poll();
+  assert.match(ids.battleState.textContent, /等待伺服器/);
+  battle.ready = true;
+  await poll();
+  assert.match(ids.warmupTV.textContent, /伺服器已連線/);
+  ids.battleServer.checked = false;
+  ids.battleServer.onchange();
+  await apply();
+  assert.equal(probes.length, 2);
+  assert.deepEqual(last().settings, { server: false });
+  Object.assign(battle.settings, last().settings);
+  await poll();
+  assert.equal(ids.warmupAbly.hidden, false);
+  assert.equal(ids.warmupLocal.hidden, false);
+  assert.equal(ids.warmupOn.disabled, false);
+});
+
+test('a late deployment probe cannot activate another game', async () => {
+  const { ids, ctx, view, calls } = await battleHost();
+  const probe = Promise.withResolvers();
+  ctx.fetch = () => probe.promise;
+  ids.battleServer.checked = true;
+  ids.battleServer.onchange();
+  const pending = ids.battleForm.onsubmit({ preventDefault() {} });
+  view.setGame(null);
+  probe.resolve({ ok: true, json: async () => ({ ok: true, protocol: 1 }) });
+  await pending;
+  assert.equal(calls.some(c => c.method === 'POST'), false);
+});
+
 test('pause, resume, confirmed reset and stale commands respect the server revision', async () => {
   let approved = false;
   const { ids, poll, battle, calls, last } = await battleHost(() => approved);

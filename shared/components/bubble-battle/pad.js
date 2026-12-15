@@ -1,5 +1,5 @@
-/* Shared input, local charge timers and transport. Only the TV supplies
-   scores, movement outcomes and prizes. phone.js renders the optional HUD. */
+/* Shared input, local charge timers and transport. The active simulation
+   supplies scores, movement outcomes and prizes. phone.js renders the HUD. */
 (function () {
   'use strict';
 
@@ -12,12 +12,33 @@
     function scene(packet) {
       if (session && session.mode === 'adventure' && o.onScene) o.onScene(packet);
     }
-    var local = window.GNLocalRTC && window.GNLocalRTC({ tv: false, onScene: scene });
+    var server = window.GNServerLink && window.GNServerLink({
+      tv: false,
+      onBattle: function (b) {
+        if (!session || !session.remote || !b) return;
+        if (b.adventure === 1) { scene(b); return; }
+        // Only this authenticated connection may introduce a new server
+        // leader. A slow roster poll may still have the previous checkpoint.
+        acceptBattle(b, true, true);
+      },
+      onState: function (state) {
+        if (!session || !session.remote) return;
+        session.serverState = state;
+        session.realtime = state === 'ready';
+        if (o.onConnection) o.onConnection(state);
+        refresh();
+      }
+    });
+    var local = window.GNLocalRTC && window.GNLocalRTC({ tv: false, onScene: function (data) {
+      if (session && !session.remote) scene(data);
+    } });
     var link = WWYF_RT.link({ tv: false, onBattle: function (battle) {
+      if (!session || session.remote) return;
       if (battle && battle.adventure === 1) { scene(battle); return; }
       acceptBattle(battle, true);
     }, onState: function (state) {
       acks = []; // ACKs from a previous connection must not tune a new one.
+      if (session && session.remote) return;
       if (local && state !== 'ably') local.close();
       if (state === 'ably') {
         hello();
@@ -53,7 +74,7 @@
 
     // Keep idle connected players distinguishable from phones waiting for HTTP.
     function hello() {
-      if (!session || !link.ready) return;
+      if (!session || session.remote || !link.ready) return;
       nextHello = performance.now() + 8000;
       publish({ v: 2, g: session.game, hello: true });
     }
@@ -70,6 +91,7 @@
       release(false);
       nextAction = { a: 0, b: 0 };
       session = null; if (local) local.close(); link.close();
+      if (server) server.close();
       charges = [0, 0]; dodgeAt = findAt = 0;
       o.dash.disabled = o.dodge.disabled = true;
       if (o.actionA) o.actionA.disabled = o.actionB.disabled = true;
@@ -80,7 +102,7 @@
       o.dodge.classList.remove('is-cooling');
       if (o.reset) o.reset();
     }
-    function acceptBattle(b, live) {
+    function acceptBattle(b, live, fromServer) {
       if (!session || !b || b.gameId !== session.game || !Array.isArray(b.rows) ||
           !Number.isFinite(b.version) || !Number.isFinite(b.at) ||
           ['play', 'paused', 'show'].indexOf(b.mode) < 0) return;
@@ -89,10 +111,13 @@
       var sameTV = sameEpoch && b.leader === old.leader;
       var mode = (b.settings && b.settings.mode) || 'classic';
       var serial = Number.isSafeInteger(b.serial) ? b.serial : 0;
-      var changed = mode !== session.mode || serial !== session.serial;
+      var remote = !!(b.settings && b.settings.server);
+      var changed = mode !== session.mode || serial !== session.serial || remote !== session.remote;
       // The poll elects the TV. Only that publisher can relay a confirmed
       // command. Ordinary score updates never change the mode or version.
-      if (live && (!sameTV || !b.leader)) return;
+      if (fromServer) {
+        if (!remote || !sameEpoch || changed || !b.leader || (!sameTV && !b.control)) return;
+      } else if (live && (!sameTV || !b.leader || remote)) return;
       if (live && b.control === true) {
         if (b.version === old.version && b.mode !== old.mode) return;
       } else if (live && (b.version !== old.version || b.mode !== 'play' ||
@@ -101,6 +126,7 @@
       if (sameEpoch && b.version < old.version) return;
       if (sameEpoch && b.version === old.version) {
         if (changed) return;
+        if (remote && !live && old.leader && (!b.leader || b.at <= old.at && !sameTV)) return;
         // Score samples use the TV clock. A new server-elected display may
         // start from a slightly older checkpoint than our last live score.
         if ((sameTV && b.at < old.at) || (old.show && b.show && b.show.step < old.show.step)) return;
@@ -119,6 +145,15 @@
       }
       session.mode = mode;
       session.serial = serial;
+      if (session.remote !== remote) {
+        session.remote = remote;
+        session.serverState = remote ? (server ? 'connecting' : 'down') : '';
+        session.room = null;
+        if (remote) {
+          link.close();
+          if (local) local.close();
+        } else if (server) server.close();
+      }
       // Keep the phone's charge display on the same paused clock as the TV.
       if (b.mode !== 'play' && session.pausedAt == null) session.pausedAt = performance.now();
       if (b.mode === 'play' && session.pausedAt != null) {
@@ -131,7 +166,8 @@
       if (live) refresh();
     }
     function canPlay(now) {
-      return (!session.battle || (!session.battle.sealing && session.battle.mode === 'play')) &&
+      return (!session.remote || (server && server.isReady())) &&
+        (!session.battle || (!session.battle.sealing && session.battle.mode === 'play')) &&
         !(o.menu && o.menu.open) &&
         !(o.chatMenu && o.chatMenu.open) &&
         !(o.needsTurn && o.needsTurn(session.mode)) &&
@@ -166,6 +202,7 @@
       else o.dodge.classList.remove('is-cooling');
       if (o.render) o.render({
         player: p, joined: session.joined, battle: b, row: row, now: now, realtime: session.realtime,
+        serverState: session.serverState,
         charges: [charges[0] <= t, charges[1] <= t], findMs: Math.max(0, findAt - t)
       });
       if (session.pausedAt != null) return;
@@ -189,7 +226,7 @@
       if (!session || session.game !== state.gameId) {
         stop();
         session = { game: state.gameId, id: Math.random().toString(36).slice(2, 14),
-          q: 0, recent: [], mode: 'classic', serial: 0, covered: 0, repairedAt: -Infinity };
+          q: 0, recent: [], mode: 'classic', serial: 0, remote: false, covered: 0, repairedAt: -Infinity };
       }
       if (requestStart < session.polledAt) return;
       session.polledAt = requestStart;
@@ -197,6 +234,12 @@
       session.joined = state.joined;
       session.realtime = !!(state.rt && (state.rt.active || state.rt.prime));
       acceptBattle(state.rt && state.rt.battle, false);
+      if (session.remote) {
+        if (server) server.sync(session.game, session.battle);
+        session.realtime = !!(server && server.isReady());
+        refresh();
+        return;
+      }
       refresh();
       session.room = state.rt && state.rt.active && state.rt.local || null;
       link.sync(session.game, !!(state.rt && state.rt.active), !!(state.rt && state.rt.prime));
@@ -226,7 +269,7 @@
     }
     function fallback(s) {
       cancelThrough(s, s.q);
-      if (s !== session) return;
+      if (s !== session || s.remote) return;
       var now = performance.now();
       var events = packet(s, now);
       if (!events.length) return;
@@ -255,6 +298,7 @@
     }
     function send(kind, time, phrase) {
       var s = session;
+      if (s.remote && (!server || !server.isReady())) return;
       var item = { time: time, seq: ++s.q, kind: kind, ts: clock.time(time) };
       if (s.mode !== 'classic') {
         item.mode = s.mode; item.serial = s.serial;
@@ -283,8 +327,14 @@
         cancelThrough(s, s.recent[0].seq);
         s.recent.shift();
       }
-      if (!link.ready) { fallback(s); return; }
+      if (!s.remote && !link.ready) { fallback(s); return; }
       var data = { v: 2, g: s.game, events: packet(s, performance.now()) };
+      if (s.remote) {
+        // Never repair a server input through the TV route or replay it on
+        // reconnect. GNServerLink owns the socket and its retry lifecycle.
+        server.publish(data).catch(function () {});
+        return;
+      }
       // Race the same event IDs on both paths. A blocked or unreliable LAN
       // must never delay Ably, and other TV viewers still get every action.
       if (local && local.ready) local.send(data);
@@ -309,7 +359,7 @@
       if (!canPlay(clock.time(now) || Date.now())) return;
       var same = x === lastX && y === lastY;
       if (same && !x && !y) return;
-      var wait = (same ? 300 : link.ready ? 100 : 200) - (now - movedAt);
+      var wait = (same ? 300 : session.remote || link.ready ? 100 : 200) - (now - movedAt);
       // Edges matter at a cliff. Keep the rate limit for analogue drift and
       // refreshes, but publish the first deliberate push or reversal now.
       var edge = session.mode === 'adventure' && !same &&
@@ -532,6 +582,9 @@
       wide = landscape;
       refresh();
     });
-    return { act: act, update: update, stop: stop, get transport() { return local && local.ready ? 'rtc' : link.ready ? 'rt' : 'http'; } };
+    return { act: act, update: update, stop: stop, get transport() {
+      if (session && session.remote) return server && server.isReady() ? 'server' : session.serverState;
+      return local && local.ready ? 'rtc' : link.ready ? 'rt' : 'http';
+    } };
   };
 })();

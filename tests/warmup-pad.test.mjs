@@ -43,7 +43,7 @@ function phone(needsTurn, controls = {}) {
   }
   const ctx = createContext({
     document, navigator: {}, performance: { now: () => time },
-    GNLocalRTC: controls.local,
+    GNLocalRTC: controls.local, GNServerLink: controls.server,
     addEventListener(type, fn) { events[type] = fn; },
     setTimeout(fn, ms) { timers.set(++id, { at: time + ms, fn }); return id; },
     clearTimeout(key) { timers.delete(key); },
@@ -98,6 +98,89 @@ function commands(result) {
     return [entry.time, k, x, y, m, v];
   });
 }
+
+test('server warm-ups exclusively publish v2 inputs while connected, preserving prediction and live scores', async () => {
+  const sent = [], predicted = [], scenes = [], syncs = [];
+  let server, ready = false;
+  const { update, pad, links, posts, advance, renders, actionA } = phone(null, {
+    server(callbacks) {
+      assert.equal(callbacks.tv, false);
+      server = callbacks;
+      return {
+        isReady: () => ready, close() { ready = false; },
+        sync(id, state) { syncs.push([id, state.serial]); },
+        publish(data) { sent.push({ data: structuredClone(data) }); return Promise.reject(new Error('offline')); },
+      };
+    },
+    predict: (...args) => predicted.push(args), onScene: data => scenes.push(data),
+  });
+  const remote = (mode, serial) => party(mode, serial, { settings: { mode, server: true }, leader: '' });
+  const connection = state => { ready = state === 'ready'; server.onState(state); };
+  const adventure = remote('adventure', 3);
+  update(adventure);
+  assert.equal(pad.act('a'), false);
+  assert.equal(actionA.disabled, true);
+  assert.deepEqual(syncs, [['game1', 3]]);
+  connection('ready');
+  assert.equal(pad.transport, 'server');
+  const live = { ...adventure.rt.battle, at: 10080, leader: 'node', control: true, rows: [{ id: 'me', score: 11 }] };
+  server.onBattle(live);
+  update(adventure);
+  assert.equal(renders.at(-1).row.score, 11);
+  assert.equal(renders.at(-1).battle.leader, 'node');
+  const scene = { adventure: 1, leader: 'node', q: 1 };
+  server.onBattle(scene);
+  assert.deepEqual(scenes, [scene]);
+  assert.ok(pad.act('a'));
+  assert.ok(pad.act('upA'));
+  assert.deepEqual(predicted.map(a => a[0]), ['a', 'upA']);
+  assert.deepEqual(commands(sent).map(c => c.slice(1)), [['a', 0, 0, 'adventure', 3], ['upA', 0, 0, 'adventure', 3]]);
+  server.onBattle({ ...live, mode: 'paused', version: 4 });
+  update(adventure);
+  assert.equal(pad.act('b'), false, 'poll cannot undo a live pause');
+  server.onBattle({ ...live, version: 5 });
+  assert.equal(actionA.disabled, false);
+  connection('down');
+  assert.equal(pad.act('b'), false);
+  assert.equal(actionA.disabled, true);
+  assert.equal(renders.at(-1).serverState, 'down');
+  connection('ready');
+  assert.ok(pad.act('b'));
+  assert.equal(sent.at(-1).data.events.length, 1, 'no stale tail after reconnect');
+  let serial = 5;
+  for (const mode of ['classic', 'crown', 'soccer', 'paint', 'tiles', 'giant', 'infection']) {
+    update(remote(mode, ++serial));
+    assert.ok(pad.act(mode === 'classic' ? 'push' : 'a'), mode);
+    assert.equal(sent.at(-1).data.v, 2);
+    assert.equal(sent.at(-1).data.g, 'game1');
+    assert.equal(sent.at(-1).data.events.length, 1);
+  }
+  await settle();
+  advance(5000);
+  assert.deepEqual(posts, []);
+  assert.deepEqual(links, []);
+  update(party('adventure', ++serial));
+  links[0].state('ready');
+  server.onBattle(scene);
+  assert.deepEqual(scenes, [scene]);
+  assert.equal(pad.transport, 'rt');
+  assert.equal(ready, false);
+});
+
+test('switching from Ably cancels HTTP repairs even on late publish failure', async () => {
+  const { update, pad, links, posts, sends, advance } = phone(null, {
+    server: () => ({ isReady: () => false, sync() {}, close() {} }),
+  });
+  update(party('crown'));
+  links[0].state('ready');
+  assert.ok(pad.act('a'));
+  update(party('crown', 2, { settings: { mode: 'crown', server: true } }));
+  assert.equal(links[0].closed, true);
+  sends[0].reject();
+  await settle();
+  advance(1000);
+  assert.deepEqual(posts, []);
+});
 
 test('adventure keeps jump and push owned by different fingers and releases once, with live aim', () => {
   const held = [], preview = [];
