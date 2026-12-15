@@ -8,19 +8,26 @@
     return u.origin === system.origin &&
       (u.pathname === system.pathname.slice(0, -1) || u.pathname.startsWith(system.pathname));
   }
-  var params = new URLSearchParams(location.search);
-  var code = systemPage(location) || !params.has('g') ? 'default' : params.get('g').toLowerCase();
-  var scoped = code !== 'default', closed = false;
   var el = document.documentElement;
+  var role = el.dataset.gnRole;
+  var params = new URLSearchParams(location.search);
+  var code = systemPage(location) || !params.has('g') ? null : params.get('g').toLowerCase();
+  if (code === 'default') code = null;
+  var scoped = code !== null, redirect;
+  // Old bookmarks need a new group choice. Close the client before any
+  // game scripts can fetch a night or consult an old unscoped login.
+  if (!scoped && !['home', 'system', 'app'].includes(role)) {
+    redirect = ['admin', 'tv', 'tv-shell'].includes(role) ? system.href : root.href;
+  }
+  var closed = !!redirect;
 
-  // The public landing page is the bare site root. Explicit links, including
-  // the original group, always bypass it. Never put session data in a URL.
+  // Every shared link names a group explicitly, with no session data.
   var roles = { phone: '', tv: 'tv/', admin: 'admin/' };
   function validCode(value) { return typeof value === 'string' && /^[a-z0-9]{8}$/.test(value); }
   function link(group, role) {
-    if (!Object.hasOwn(roles, role) || (group !== 'default' && !validCode(group))) throw new Error('無效的群組連結');
+    if (!Object.hasOwn(roles, role) || !validCode(group)) throw new Error('無效的群組連結');
     var u = new URL(roles[role], root);
-    if (group !== 'default' || role === 'phone') u.searchParams.set('g', group);
+    u.searchParams.set('g', group);
     return u.href;
   }
   var recentKey = 'tl.recent';
@@ -49,13 +56,14 @@
   }
 
   function url(path) {
+    if (redirect) return redirect;
     var target = new URL(path, document.baseURI);
     if (scoped && target.origin === location.origin && !systemPage(target)) target.searchParams.set('g', code);
     return target.href;
   }
   function key(name, group) {
     if (group === undefined) group = code;
-    return group === 'default' ? name : 'tl.' + group + '.' + name;
+    return 'tl.' + (group || 'public') + '.' + name;
   }
   function apiRoot(base) {
     base = (base || '/api').replace(/\/+$/, '');
@@ -63,10 +71,12 @@
   }
 
   function adminToken() {
+    if (!scoped || closed) return '';
     try { return sessionStorage.getItem('tl.system') || localStorage.getItem(key('wwyf.admin')) || ''; }
     catch (e) { return ''; }
   }
   function setAdminToken(token) {
+    if (!scoped || closed) return;
     try {
       if (token) localStorage.setItem(key('wwyf.admin'), token);
       else {
@@ -78,6 +88,7 @@
   // A system session can expire while the group's own session is still valid.
   // Only retry with the existing local session, never a subsequent login.
   function adminFallback(token) {
+    if (!scoped || closed) return '';
     try {
       if (token && token === sessionStorage.getItem('tl.system')) return localStorage.getItem(key('wwyf.admin'));
     } catch (e) {}
@@ -85,6 +96,7 @@
   }
   // A late 401 must not clear a replacement token issued in the meantime.
   function rejectAdminToken(token) {
+    if (!scoped || closed) return '';
     try {
       if (token === sessionStorage.getItem('tl.system')) sessionStorage.removeItem('tl.system');
       if (token === localStorage.getItem(key('wwyf.admin'))) localStorage.removeItem(key('wwyf.admin'));
@@ -173,6 +185,11 @@
     qr: qr, joinQR: joinQR, show: show, close: close, loading: loading, restart: restart,
     get closed() { return closed; }
   };
+  if (redirect) {
+    el.hidden = true;
+    location.replace(redirect);
+    return;
+  }
   if (scoped) {
     var css = document.createElement('link');
     css.rel = 'stylesheet';
@@ -180,7 +197,7 @@
     css.href = new URL('platform/css/group.css?v=2', root).href;
     document.head.appendChild(css);
     status('正在連接群組…');
-    if (!/^[a-z0-9]{8}$/.test(code)) close('unknown_group');
+    if (!validCode(code)) close('unknown_group');
   }
 
   document.addEventListener('DOMContentLoaded', function () {

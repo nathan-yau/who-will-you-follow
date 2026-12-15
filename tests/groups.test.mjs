@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import catalog from '../shared/characters/icons/catalog.json' with { type: 'json' };
 import { test } from 'node:test';
 import { installMemoryStore, getStore } from './memory-store.mjs';
 
@@ -22,8 +21,46 @@ async function create(name, groupPassword = password) {
     request('groups/' + code + '/' + path, body, { 'X-Group-Generation': String(generation), ...headers }, status);
   return { ...result, code, call, host: admin(result.token) };
 }
+// Older named groups have no preset stamp, even if the host never edited the roster.
+async function existingGroup(name) {
+  const g = await create(name);
+  const store = getStore({ name: 'tl-directory' }), key = 'groups/' + g.code;
+  const record = await store.get(key);
+  delete record.rosterPreset;
+  await store.setJSON(key, record);
+  return g;
+}
 const master = admin((await request('system/login', { password: process.env.SYSTEM_ADMIN_PASSWORD })).token);
-const original = admin((await request('platform/admin/login', { password: process.env.ADMIN_PASSWORD })).token);
+// Simulate an unexpired session signed before retirement, without logging into the old group.
+const { issueAdminToken } = await import('../netlify/lib/core.mjs');
+const retired = admin(issueAdminToken({ id: 'default', authVersion: 0 }).token);
+
+test('retired paths never dispatch or expose the former group, even with an active system session', async () => {
+  const store = getStore({ name: 'wwyf-platform' });
+  const old = { renamed: { character_02: 'Old fixture' } };
+  await store.setJSON('roster', old);
+  for (const prefix of ['', 'groups/default/']) {
+    for (const path of ['platform/night', 'platform/roster?all=1', 'wwyf/mini/state', 'undercover/state',
+      'bigtv/admin/state', 'platform/char-img/custom_abc/stale1.webp', 'platform/admin/players']) {
+      const response = await request(prefix + path, undefined, master, 410);
+      assert.equal(response.error, 'group_retired');
+      assert.equal(response.characters, undefined);
+    }
+    await request(prefix + 'platform/admin/login', { password }, {}, 410);
+    await request(prefix + 'platform/admin/character-rename', { id: 'character_02', name: 'Bad' }, master, 410);
+    await request(prefix + 'platform/admin/clear', {}, retired, 410);
+  }
+  await request('admin/login', { password }, {}, 410);
+  await request('join', { characterId: 'character_02' }, {}, 410);
+  for (const method of ['GET', 'HEAD']) {
+    const res = await api(new Request('https://local.test/shared/characters/custom_abc/stale1.webp', { method }));
+    assert.equal(res.status, 410);
+  }
+  assert.deepEqual(await store.get('roster'), old);
+  await request('system/update', { code: 'default', disabled: false }, master, 404);
+  assert.deepEqual(await request('system/groups', undefined, master), { groups: [] });
+  assert.deepEqual(await request('system/joinable'), { groups: [] });
+});
 
 test('public creation validates inputs, assigns unique codes, and keeps credential material private', async () => {
   for (const data of [{ name: '', password }, { name: 'a'.repeat(33), password }, { name: 'Test', password: ' pass    ' }])
@@ -32,17 +69,22 @@ test('public creation validates inputs, assigns unique codes, and keeps credenti
   assert.match(a.code, /^[a-z0-9]{8}$/);
   assert.notEqual(a.code, b.code);
   const { characters, host } = await a.call('platform/roster');
-  for (const c of characters) {
-    const expected = c.id === host ? '主持人' : catalog.icons.find(icon => icon.id === c.iconId).label;
-    assert.equal(c.name, expected, c.id);
-  }
+  assert.equal(host, 'character_01');
+  assert.deepEqual(characters.map(c => [c.id, c.iconId, c.name]), [[host, '01', '主持人']]);
+  assert.deepEqual((await a.call('platform/admin/roster', undefined, a.host)).characters.map(c => c.id), [host]);
+  await a.call('platform/join', { characterId: host }, {}, 400);
+  await a.call('platform/join', { characterId: 'character_02' }, {}, 400);
+  await a.call('platform/admin/character-remove', { id: host }, a.host, 400);
+  await a.call('platform/admin/character-add', { name: '未授權' }, b.host, 401);
+  assert.equal((await a.call('platform/lobby')).joined, 0);
+  assert.equal((await a.call('wwyf/admin/warmup', undefined, a.host)).battle.capacity, 0);
   assert.equal(a.group.name, '台灣');
   const store = getStore({ name: 'tl-directory' });
   const records = await Promise.all([a, b].map(g => store.get('groups/' + g.code)));
   assert.notEqual(records[0].credential.digest, records[1].credential.digest);
   assert.ok(!JSON.stringify(records).includes(password));
   const { groups } = await request('system/groups', undefined, master);
-  assert.ok(groups.some(group => group.legacy));
+  assert.ok(groups.every(group => !group.legacy && group.code !== 'default'));
   assert.ok(groups.some(group => group.code === a.code));
   const published = JSON.stringify([a.group, groups, await a.call('platform/night')]);
   assert.doesNotMatch(published, /password|credential|authVersion|digest|salt/i);
@@ -50,26 +92,71 @@ test('public creation validates inputs, assigns unique codes, and keeps credenti
   await request('system/groups', undefined, {}, 401);
   await request('system/groups', undefined, a.host, 401);
   await request('system/update', { code: b.code, disabled: true }, a.host, 401);
-  await request('system/groups', undefined, original, 401);
+  await request('system/groups', undefined, retired, 401);
   await a.call('system/groups', undefined, master, 404);
   await request('groups/nope/platform/night', undefined, {}, 404);
   await request('groups/zzzzzzzz/platform/night', undefined, {}, 404);
   await request('groups//' + 'platform/night', undefined, {}, 404);
 });
 
-test('only a system session manages all groups, including the original deployment', async () => {
+test('the public picker lists only enabled named groups, including duplicate names', async () => {
+  const make = async () => (await request('system/groups', { name: '同名組', password }, {}, 200, 'picker')).group.code;
+  const [a, b] = await Promise.all([make(), make()]);
+  const list = async () => {
+    const { groups } = await request('system/groups', undefined, master);
+    const expected = groups.filter(g => !g.disabled).map(({ code, name }) => ({ code, name }));
+    const result = await request('system/joinable');
+    const byCode = (x, y) => x.code.localeCompare(y.code);
+    result.groups.sort(byCode);
+    assert.deepEqual(result, { groups: expected.sort(byCode) });
+    return new Map(result.groups.map(g => [g.code, g.name]));
+  };
+  const all = await list();
+  assert.equal(all.has('default'), false);
+  assert.equal(all.get(a), '同名組');
+  assert.equal(all.get(b), '同名組');
+  await request('system/update', { code: a, name: '新名稱' }, master);
+  assert.equal((await list()).get(a), '新名稱');
+  await request('system/update', { code: a, disabled: true }, master);
+  assert.equal((await list()).has(a), false);
+  await request('system/update', { code: a, disabled: false }, master);
+  assert.equal((await list()).get(a), '新名稱');
+  await request('system/joinable', {}, {}, 401);
+  await request('system/groups', undefined, {}, 401);
+});
+
+test('existing groups keep their 19 original characters, reserved host and custom characters', async () => {
+  const g = await existingGroup('舊組');
+  const { characters, host } = await g.call('platform/roster');
+  assert.equal(host, 'character_01');
+  assert.equal(characters.length, 19);
+  assert.equal((await g.call('wwyf/admin/warmup', undefined, g.host)).battle.capacity, 18);
+  assert.ok(!characters.some(c => c.id === 'character_14'));
+  await g.call('platform/join', { characterId: host }, {}, 400);
+  const { id } = await g.call('platform/admin/character-add', { name: '老朋友' }, g.host);
+  await g.call('platform/admin/character-rename', { id: 'character_02', name: '白白' }, g.host);
+  await g.call('platform/admin/character-remove', { id: 'character_03' }, g.host);
+  const before = await g.call('platform/roster');
+  assert.equal(before.characters.find(c => c.id === id).name, '老朋友');
+  assert.equal(before.characters[1].name, '白白');
+  assert.ok(!before.characters.some(c => c.id === 'character_03'));
+  await g.call('platform/admin/clear', {}, g.host);
+  assert.deepEqual(await g.call('platform/roster'), before);
+});
+
+test('only a system session manages all named groups and retired tokens cannot access them', async () => {
   const a = await create('甲組'), b = await create('乙組');
   await b.call('platform/admin/clear', {}, a.host, 401);
-  await b.call('platform/admin/players', undefined, original, 401);
-  await request('platform/admin/players', undefined, b.host, 401);
-  await request('platform/admin/players', undefined, master);
+  await b.call('platform/admin/players', undefined, retired, 401);
+  await request('platform/admin/players', undefined, b.host, 410);
+  await request('platform/admin/players', undefined, master, 410);
   await a.call('platform/admin/night', { theme: 'seaside@v1' }, master);
   await b.call('platform/admin/night', { theme: 'pixel@v1' }, master);
   for (const g of [a, b]) for (const game of ['wwyf', 'undercover', 'bigtv'])
     await g.call(game + '/admin/state', undefined, master);
   assert.equal((await a.call('platform/night')).night.theme, 'seaside@v1');
   assert.equal((await b.call('platform/night')).night.theme, 'pixel@v1');
-  assert.equal((await request('platform/night')).night.theme, 'meadow@v1');
+  assert.equal((await request('platform/night', undefined, {}, 410)).night, undefined);
   await request('system/update', { code: a.code, name: '已更名' }, master);
   assert.equal((await a.call('platform/night')).night.group.name, '已更名');
   await a.call('platform/admin/players', undefined, a.host);
@@ -97,7 +184,7 @@ test('password changes require the current password, revoke sessions and allow s
   await a.call('platform/admin/players', undefined, admin(second.token), 401);
   await a.call('platform/admin/login', { password: 'recovered-password' });
   await a.call('platform/admin/players', undefined, master);
-  await request('system/login', { password: process.env.ADMIN_PASSWORD }, {}, 401);
+  await request('system/login', { password: 'recovered-password' }, {}, 401);
   await a.call('platform/admin/login', { password: process.env.SYSTEM_ADMIN_PASSWORD }, {}, 401);
 });
 
@@ -137,7 +224,8 @@ test('simultaneous team registration and activity rollover keep claims, roles, t
   const [a, b] = await Promise.all([create('藍'), create('紅')]);
   const join = async (g, theme) => {
     const { night } = await g.call('platform/admin/night', { game: 'big-tv', joinMode: 'team', theme }, g.host);
-    const characterId = 'character_02';
+    const { id: characterId, iconRevision } = await g.call('platform/admin/character-add', { name: '隊員' }, g.host);
+    await g.call('platform/admin/character-icon', { id: characterId, iconId: '02', expectedRevision: iconRevision }, g.host);
     const identity = { characterId, game: 'big-tv', joinMode: 'team', teamEpoch: night.teamEpoch };
     await g.call('platform/admin/character-rename', { id: characterId, name: g.group.name }, g.host);
     const p = await g.call('platform/join', identity);
@@ -164,15 +252,18 @@ test('simultaneous team registration and activity rollover keep claims, roles, t
   assert.equal((await b.call('platform/night')).night.active, 'big-tv');
   for (const group of [a, b]) {
     const roster = (await group.call('platform/roster')).characters;
+    assert.equal(roster.length, 2);
     assert.equal(roster[1].name, group.group.name);
     assert.equal(roster[1].iconId, '02');
   }
-  assert.equal((await request('platform/roster')).characters[1].name, 'Amy');
+  assert.equal((await request('platform/roster', undefined, {}, 410)).characters, undefined);
 });
 
-test('creation quota is per IP and a missing system password cannot elevate the legacy host', async () => {
+test('creation quota is per IP and a missing system password cannot elevate a host or a retired session', async () => {
   const store = getStore({ name: 'tl-directory' });
   const { sha } = await import('../netlify/lib/core.mjs');
+  const named = await request('system/groups', { name: '限額測試', password }, {}, 200, 'allowed');
+  const host = admin(named.token);
   await store.setJSON('create/' + sha('limited'), { start: Date.now(), count: 20 });
   await request('system/groups', { name: 'max', password }, {}, 429, 'limited');
   const systemPassword = process.env.SYSTEM_ADMIN_PASSWORD;
@@ -180,16 +271,18 @@ test('creation quota is per IP and a missing system password cannot elevate the 
     process.env.SYSTEM_ADMIN_PASSWORD = 'changed';
     await request('system/groups', undefined, master, 401);
     delete process.env.SYSTEM_ADMIN_PASSWORD;
-    await request('system/login', { password: process.env.ADMIN_PASSWORD }, {}, 503);
+    await request('system/login', { password }, {}, 503);
     await request('system/groups', undefined, master, 401);
-    await request('system/groups', undefined, original, 401);
-    await request('platform/admin/players', undefined, original);
+    await request('system/groups', undefined, host, 401);
+    await request('system/groups', undefined, retired, 401);
+    await request('platform/admin/players', undefined, retired, 410);
+    await request('groups/' + named.group.code + '/platform/admin/players', undefined, host);
   } finally { process.env.SYSTEM_ADMIN_PASSWORD = systemPassword; }
 });
 
-test('ten concurrent groups can claim the same twelve characters and start new activities independently', async () => {
+test('ten existing groups can claim the same twelve characters and start new activities independently', async () => {
   const groups = [];
-  for (let i = 0; i < 10; i++) groups.push(await create('同樂場 ' + (i + 1)));
+  for (let i = 0; i < 10; i++) groups.push(await existingGroup('同樂場 ' + (i + 1)));
   const ids = Array.from({ length: 12 }, (_, i) => 'character_' + String(i + 2).padStart(2, '0'));
   await Promise.all(groups.flatMap((g, i) => ids.map(characterId =>
     g.call('platform/join', { characterId, nickname: '組' + i }))));

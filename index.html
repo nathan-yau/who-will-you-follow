@@ -10,9 +10,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,600&family=Chiron+GoRound+TC:wght@500;600;700&display=swap" rel="stylesheet" />
   <script>
-    if (new URLSearchParams(location.search).has('g')) document.documentElement.dataset.gnRole = 'hub';
+    const groupParam = new URLSearchParams(location.search).get('g');
+    if (groupParam?.toLowerCase() === 'default') history.replaceState(null, '', location.pathname);
+    else if (groupParam !== null) document.documentElement.dataset.gnRole = 'hub';
   </script>
-  <link rel="stylesheet" href="platform/css/home.css?v=1" media="not all" data-view="home" />
+  <link rel="stylesheet" href="platform/css/home.css?v=2" media="not all" data-view="home" />
   <link rel="stylesheet" href="shared/themes/layout.css?v=2" media="not all" data-view="hub" />
   <link rel="stylesheet" href="platform/css/hub.css?v=4" media="not all" data-view="hub" />
   <script>
@@ -20,7 +22,7 @@
       if (link.dataset.view === document.documentElement.dataset.gnRole) link.media = 'all';
     });
   </script>
-  <script src="platform/js/group.js?v=4"></script>
+  <script src="platform/js/group.js?v=5"></script>
   <script src="shared/themes/theme.js?v=4"></script>
   <link rel="stylesheet" href="shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
@@ -59,11 +61,11 @@
     document.getElementById(playerPage ? 'player' : 'home').hidden = false;
   </script>
   <script src="platform/js/api.js?v=17" data-api="platform"></script>
-  <script src="platform/js/avatars.js?v=1"></script>
+  <script src="platform/js/avatars.js?v=2"></script>
   <script src="platform/js/catalog.js?v=1"></script>
   <script src="platform/js/night.js?v=6"></script>
   <script src="platform/js/entry.js?v=1"></script>
   <script src="platform/js/hub.js?v=19"></script>
-  <script src="platform/js/home.js?v=1"></script>
+  <script src="platform/js/home.js?v=3"></script>
 </body>
 </html>

@@ -139,7 +139,7 @@ export function createWarmup({ game, getMeta, inLobby }) {
     requireLobby(meta);
     if (meta.rtOff) fail(409, 'rt_off', '即時連線已關閉');
     // Keep existing WWYF channels and wwyf:* credentials compatible.
-    const namespace = scope().legacy ? '' : sha(activity()).slice(0, 24) + ':';
+    const namespace = sha(activity()).slice(0, 24) + ':';
     const channel = 'wwyf:' + namespace + (game === 'who-will-you-follow' ? '' : game + ':') + meta.gameId + ':lobby';
     let player;
     const params = new URL(req.url).searchParams;

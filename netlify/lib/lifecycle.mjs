@@ -26,28 +26,20 @@ const lifecycle = {
 };
 
 async function resetGames(context) {
-  const { legacy, id, generation } = scope();
-  if (legacy) {
-    // Old stores have no live-generation prefix. Use each game's original reset.
-    for (const game of Object.values(GAMES)) await game.clearNight();
-    return;
-  }
+  const { id, generation } = scope();
   // The platform has already atomically advanced this group's generation.
   const cleanup = retireGeneration(id, generation).catch(() => console.warn('Old activity cleanup incomplete'));
   if (context?.waitUntil) context.waitUntil(cleanup);
   else await cleanup;
 }
 
-export function resolveRoute(full, legacy) {
+export function resolveRoute(full) {
   const i = full.indexOf('/');
   const ns = i < 0 ? full : full.slice(0, i);
   const path = i < 0 ? '' : full.slice(i + 1);
   if (ns === 'platform') return { path };
   const game = games.get(ns);
   if (game) return { game, path };
-  // The original pre-platform game also accepts /api/join, /api/admin/… etc.
-  // An explicit /groups/<code>/ address must always supply a valid namespace.
-  if (legacy && games.has('wwyf')) return { game: games.get('wwyf'), path: full };
   return null;
 }
 

@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../platform/css/admin.css?v=10" />
-  <script src="../platform/js/group.js?v=4"></script>
+  <script src="../platform/js/group.js?v=5"></script>
   <script src="../platform/js/qrcode.js?v=1"></script>
   <script src="../shared/themes/theme.js?v=4"></script>
   <link rel="stylesheet" href="../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
@@ -67,7 +67,7 @@
             <strong id="joined">0</strong><span class="unit">人</span>
             <small id="onlineSummary"></small>
           </button>
-          <button class="host-panel metric" type="button" data-host-go="characters">
+          <button class="host-panel metric" type="button" data-host-go="characters" id="roleMetric">
             <span><i data-host-icon="paw"></i>玩家角色<i data-host-icon="next"></i></span>
             <strong id="roleCapacity">0</strong><span class="unit">個</span>
             <small id="styleSummary"></small>
@@ -113,7 +113,7 @@
             </dl>
             <div class="battle-info">
               <span id="battleCapacityHint"></span>
-              <button type="button" id="battleAddCharacter" data-host-go="characters"><i data-host-icon="plus"></i>新增角色</button>
+              <button type="button" id="battleAddCharacter" data-host-go="characters"><i data-host-icon="paw"></i>管理角色</button>
             </div>
             <div class="battle-info" id="battleNoTV" hidden>
               <span>請在已登入此群組的瀏覽器開啟 TV，才可保存分數和播放成績。</span>
@@ -359,7 +359,7 @@
         <div class="host-title"><h2 class="host-heading">角色管理</h2><span id="iconRemaining"></span></div>
         <div class="host-segment" id="characterViews" role="group" aria-label="角色管理">
           <button type="button" data-char-view="list" aria-pressed="true">角色 <b id="cCount">0</b></button>
-          <button type="button" data-char-view="add" aria-pressed="false">新增角色</button>
+          <button type="button" data-char-view="add" aria-pressed="false" hidden>新增角色</button>
           <button type="button" data-char-view="style" aria-pressed="false">頭像風格</button>
         </div>
         <div class="char-feedback">
@@ -367,6 +367,7 @@
           <button type="button" class="chip" id="editAdded" aria-haspopup="dialog" hidden><img id="addedAvatar" alt="" />換頭像</button>
         </div>
         <div data-char-pane="list">
+          <p class="hint" id="charGuide" hidden></p>
           <label class="host-search"><i data-host-icon="search"></i><input class="input" id="charSearch" type="search" autocomplete="off" aria-label="搜尋角色名稱或動物" placeholder="搜尋角色名稱或動物" /></label>
           <div class="chars" id="chars"></div>
           <p class="hint" id="noChars" role="status" hidden>找不到符合的角色。</p>
@@ -461,17 +462,17 @@
     </div>
   </main>
   <script src="../platform/js/api.js?v=17" data-api="platform"></script>
-  <script src="../platform/js/avatars.js?v=1"></script>
+  <script src="../platform/js/avatars.js?v=2"></script>
   <script src="../platform/js/catalog.js?v=1"></script>
   <script src="../platform/js/night.js?v=6"></script>
   <script src="../platform/js/host.js?v=3"></script>
   <script src="../platform/js/entry.js?v=1"></script>
   <script src="../platform/js/host-join.js?v=3"></script>
   <script src="../platform/js/host-settings.js?v=1"></script>
-  <script src="../platform/js/host-group.js?v=3"></script>
+  <script src="../platform/js/host-group.js?v=4"></script>
   <script src="../platform/js/warmup-lan.js?v=1"></script>
   <script src="../shared/components/bubble-battle/catalog.js?v=2"></script>
-  <script src="../platform/js/warmup-admin.js?v=9"></script>
-  <script src="../platform/js/admin.js?v=26"></script>
+  <script src="../platform/js/warmup-admin.js?v=10"></script>
+  <script src="../platform/js/admin.js?v=29"></script>
 </body>
 </html>

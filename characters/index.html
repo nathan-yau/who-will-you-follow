@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../shared/themes/layout.css?v=2" />
-  <link rel="stylesheet" href="../platform/css/picker.css?v=13" />
+  <link rel="stylesheet" href="../platform/css/picker.css?v=14" />
   <link rel="stylesheet" href="../platform/css/team.css?v=4" />
-  <script src="../platform/js/group.js?v=4"></script>
+  <script src="../platform/js/group.js?v=5"></script>
   <script src="../shared/themes/theme.js?v=4"></script>
   <link rel="stylesheet" href="../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
@@ -37,6 +37,11 @@
 
       <div id="characterPage" hidden>
         <div class="card abs" aria-hidden="true"></div>
+        <section class="roster-wait abs" id="rosterWait" role="status" aria-live="polite">
+          <svg viewBox="0 0 32 32" aria-hidden="true" data-gn-art="mark"></svg>
+          <h2 id="rosterWaitTitle">正在載入角色…</h2>
+          <p id="rosterWaitHint" hidden>主持人新增或恢復玩家角色後，<br />這裡會自動顯示，無須重新整理。</p>
+        </section>
 
         <h2 class="cs-head abs">
           <svg viewBox="0 0 32 32" aria-hidden="true" data-gn-art="mark"></svg>
@@ -143,11 +148,11 @@
     })();
   </script>
   <script src="../platform/js/api.js?v=17" data-api="platform"></script>
-  <script src="../platform/js/avatars.js?v=1"></script>
+  <script src="../platform/js/avatars.js?v=2"></script>
   <script src="../platform/js/catalog.js?v=1"></script>
   <script src="../platform/js/night.js?v=6"></script>
   <script src="../platform/js/entry.js?v=2"></script>
   <script src="../platform/js/team.js?v=5"></script>
-  <script src="../platform/js/picker.js?v=21"></script>
+  <script src="../platform/js/picker.js?v=23"></script>
 </body>
 </html>

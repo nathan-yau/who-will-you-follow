@@ -103,9 +103,7 @@ export function verifyAdmin(req, systemOnly = false) {
   if (!data.exp || data.exp < now()) fail(401, 'expired', '登入已過期，請重新登入');
   if (data.role === 'system' && process.env.SYSTEM_ADMIN_PASSWORD && data.version === systemVersion()) return data;
   const group = scope();
-  // Tokens issued before groups existed only belong to the original group.
-  const legacy = group.legacy && data.groupId === undefined;
-  if (systemOnly || data.role !== 'admin' || (!legacy && (data.groupId !== group.id || data.authVersion !== group.authVersion)))
+  if (systemOnly || !group || data.role !== 'admin' || data.groupId !== group.id || data.authVersion !== group.authVersion)
     fail(401, 'unauthorized', '請使用此群組的管理密碼重新登入');
   return data;
 }
@@ -131,8 +129,8 @@ export function issueAdminToken(group = scope(), system = false) {
 export async function checkPassword(req, context, password, system = false, change = false) {
   const group = scope();
   const s = system ? directory() : platformStore();
-  const secret = system ? process.env.SYSTEM_ADMIN_PASSWORD : group.legacy ? process.env.ADMIN_PASSWORD : null;
-  if (!process.env.SESSION_SECRET || ((system || group.legacy) && !secret))
+  const secret = system ? process.env.SYSTEM_ADMIN_PASSWORD : null;
+  if (!process.env.SESSION_SECRET || (system && !secret))
     fail(503, 'not_configured', system ? '平台尚未設定總管理員密碼或登入金鑰' : '伺服器尚未設定管理密碼或登入金鑰');
   const ipKey = 'rl/ip-' + sha(clientIp(req, context)).slice(0, 32);
   const [ipRec, allRec] = await Promise.all([s.get(ipKey, { type: 'json' }), s.get('rl/all', { type: 'json' })]);
@@ -211,7 +209,7 @@ export function resolveNight(raw = {}) {
   }));
   const theme = validTheme(raw.theme) ? raw.theme : THEMES.default;
   return {
-    ...(!scope().legacy && {
+    ...(scope() && {
       group: { code: scope().code, name: scope().name },
       generation: Number.isSafeInteger(raw.generation) && raw.generation > 0 ? raw.generation : 1,
     }),
@@ -222,15 +220,12 @@ export function resolveNight(raw = {}) {
     revision: Number.isSafeInteger(raw.revision) ? raw.revision : 0, at: raw.at || 0,
   };
 }
-let nightCache = null;
-export async function getNight(fresh) {
-  if (!scope().legacy && scope().night) return scope().night;
-  if (scope().legacy && !fresh && nightCache && now() - nightCache.t < 2000) return nightCache.data;
+export async function getNight() {
+  if (scope().night) return scope().night;
   const data = resolveNight((await platformStore().get('night', { type: 'json' })) || {});
   setNightCache(data);
   return data;
 }
 export function setNightCache(data) {
-  if (!scope().legacy) { scope().night = data; return; }
-  if (!nightCache || data.revision >= nightCache.data.revision) nightCache = { t: now(), data };
+  scope().night = data;
 }

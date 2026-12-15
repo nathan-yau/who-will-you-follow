@@ -78,7 +78,7 @@
     renderGroups();
     try {
       const result = await request('GET', '/groups', null, true);
-      if (session === token && id === loadId) groups = result.groups;
+      if (session === token && id === loadId) groups = result.groups.filter(g => /^[a-z0-9]{8}$/.test(g.code));
     } catch (e) {
       if (session === token && id === loadId) report(e, $('pageError'));
     } finally {
@@ -98,17 +98,16 @@
       if (query && !(group.name + ' ' + group.code).toLowerCase().includes(query)) return;
       const item = $('groupRow').content.firstElementChild.cloneNode(true);
       const action = key => item.querySelector('[data-action="' + key + '"]');
-      const legacy = group.legacy || group.code === 'default';
       item.dataset.code = group.code;
       item.querySelector('h3').textContent = group.name;
-      item.querySelector('.code').textContent = legacy ? '預設群組' : group.code;
+      item.querySelector('.code').textContent = group.code;
       const badge = item.querySelector('.status');
       badge.textContent = !token ? '' : group.disabled ? '已停用' : '使用中';
       badge.classList.toggle('danger', !!group.disabled);
       action('enter').href = GameGroup.link(group.code, 'admin');
       action('enter').hidden = action('share').hidden = !!group.disabled;
       action('share').onclick = () => share(group, false);
-      action('edit').hidden = legacy || !token;
+      action('edit').hidden = !token;
       action('edit').onclick = event => {
         const options = item.querySelector('.actions');
         options.hidden = !options.hidden;
@@ -137,8 +136,8 @@
     editing = group;
     const create = kind === 'create', rename = kind === 'rename';
     $('editorTitle').textContent = create ? '建立群組' : rename ? '更改群組名稱' : '重設主持人密碼';
-    $('editorNote').textContent = create ? '請自訂主持人密碼。分享群組碼即可邀請玩家，請自行保管密碼。'
-      : rename ? '原有的群組碼和連結會繼續有效。'
+    $('editorNote').textContent = create ? '群組名稱和群組碼會在首頁公開，玩家可直接加入。請妥善保管主持人密碼。'
+      : rename ? '新名稱會在首頁顯示。原有的群組碼和連結會繼續有效。'
         : '「' + group.name + '」現有的主持人將被登出，之後須使用新密碼登入。';
     $('nameFields').hidden = $('groupName').disabled = kind === 'password';
     $('passwordFields').hidden = $('groupPassword').disabled = $('groupConfirm').disabled = rename;
@@ -172,8 +171,7 @@
   function share(group, created) {
     $('shareTitle').textContent = created ? '群組已建立' : '分享群組';
     $('shareName').textContent = group.name;
-    $('shareCode').textContent = group.code === 'default' ? '預設群組' : group.code;
-    $('copyCode').hidden = group.code === 'default';
+    $('shareCode').textContent = group.code;
     $('copyCode').onclick = () => copyText(group.code, '群組碼');
     $('shareTip').textContent = created ? '請保存群組碼和主持人連結。玩家可以掃碼加入，無須密碼。' : '玩家可掃碼加入，主持人請使用專用連結。';
     $('manualCopy').hidden = true;

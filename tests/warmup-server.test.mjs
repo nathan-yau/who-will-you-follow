@@ -22,14 +22,16 @@ async function group(name) {
   const call = (path, data, headers = {}, status) => request('groups/' + group.code + '/' + path, data,
     { 'X-Group-Generation': String(generation), ...headers }, status);
   const select = game => call('platform/admin/night', { game }, host);
-  async function join(ns, characterId = 'character_02') {
+  const first = (await call('platform/admin/character-add', { name: '兔兔' }, host)).id;
+  const second = (await call('platform/admin/character-add', { name: '小熊' }, host)).id;
+  async function join(ns, characterId = first) {
     const { player, token } = await call('platform/join', { characterId });
     const phone = { 'X-Player-Id': player.id, 'X-Player-Token': token };
     await call(ns + '/join', { characterId }, phone);
     return phone;
   }
   const reset = async () => { await call('platform/admin/clear', {}, host); generation++; };
-  return { call, select, join, host, reset };
+  return { call, select, join, host, reset, first, second };
 }
 
 const event = q => ({ s: 'phone1', q, k: q % 2 ? 'push' : 'dodge', w: 2, ts: Date.now() });
@@ -40,7 +42,7 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     const g = await group('battle-' + ns);
     await g.select(game);
     const phone = await g.join(ns);
-    const other = await g.join(ns, 'character_03');
+    const other = await g.join(ns, g.second);
     const id = phone['X-Player-Id'], second = other['X-Player-Id'];
     const api = (path, ...args) => g.call(ns + '/' + path, ...args);
     const { gameId, battle } = await api(state);
@@ -51,8 +53,8 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
       return result;
     };
     const rows = [
-      { id, characterId: 'character_02', name: '兔兔', score: 4, best: 3, active: 9, role: 'secret' },
-      { id: second, characterId: 'character_03', name: '小熊', score: 4, perfect: 2, active: 3 },
+      { id, characterId: g.first, name: '兔兔', score: 4, best: 3, active: 9, role: 'secret' },
+      { id: second, characterId: g.second, name: '小熊', score: 4, perfect: 2, active: 3 },
     ];
     let seq = 0;
     const sync = (device, overrides, status) => api('admin/battle-sync',
@@ -165,7 +167,7 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
       if (status === 200) current = response.battle;
     };
     const sync = async (score, version = current.version, status = 200) => {
-      const rows = [{ id: phone['X-Player-Id'], characterId: 'character_02', color: '#ffd533',
+      const rows = [{ id: phone['X-Player-Id'], characterId: g.first, color: '#ffd533',
         name: '白兔', score, status: '<安全>', active: 5 }];
       const reply = await api('admin/battle-sync', {
         gameId, epoch: current.epoch, version, rows, seq: ++seq, device: 'verified-host-device',
@@ -265,7 +267,7 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     const received = (await api('mini/inputs')).players[0].events;
     assert.deepEqual(received.map(({ at, ...e }) => e), events);
     const sync = seq => api('admin/battle-sync', { ...payload, seq, device: 'adventure-primary-tv',
-      rows: [{ id: phone['X-Player-Id'], name: '兔兔', characterId: 'character_02', score: 30, active: 6 }] }, g.host);
+      rows: [{ id: phone['X-Player-Id'], name: '兔兔', characterId: g.first, score: 30, active: 6 }] }, g.host);
     await sync(1);
     await sync(2);
     await control('mode', { mode: 'tiles' });
@@ -411,7 +413,7 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     process.env.ABLY_API_KEY = key;
     const g = await group('local-' + ns);
     await g.select(game);
-    const phone = await g.join(ns), other = await g.join(ns, 'character_03');
+    const phone = await g.join(ns), other = await g.join(ns, g.second);
     const api = (path, ...args) => g.call(ns + '/' + path, ...args);
     const toggle = on => api('admin/local', { on }, g.host);
     const status = () => api('admin/warmup', undefined, g.host);
@@ -554,33 +556,36 @@ test('warm-up channels, preferences and stale input stay isolated across games, 
 });
 
 test('a second 20-player TV snapshot reuses ETags and sparse polling never scans the roster', async () => {
-  const { createWarmup } = await import('../netlify/lib/warmup.mjs');
-  const { getStore } = await import('./memory-store.mjs');
-  const backing = getStore({ name: 'warmup-read-count' });
-  const reads = [], lists = [];
-  const store = {
-    list(opts) { lists.push(opts.prefix); return backing.list(opts); },
-    getWithMetadata(key) { reads.push(key); return backing.getWithMetadata(key); },
-  };
-  const service = createWarmup({ game: 'who-will-you-follow', inLobby: meta => meta.phase === 'lobby' });
-  await backing.setJSON('meta', { gameId: 'group1', phase: 'lobby' });
-  for (let i = 0; i < 20; i++) await backing.setJSON('players/' + i, { id: String(i) });
-  assert.equal((await service.snapshot(store)).players.length, 20);
-  assert.equal(reads.length, 21);
-  reads.length = 0;
-  assert.equal((await service.snapshot(store)).players.length, 20);
-  assert.equal(reads.length, 0);
-  lists.length = 0;
-  await backing.setJSON('mini/5', { gameId: 'group1', push: 3, t: Date.now() });
-  const result = await service.routes['GET mini/inputs'](null, store);
-  assert.deepEqual(lists, ['m']);
-  assert.deepEqual(reads, ['mini/5']);
-  assert.deepEqual(result.players, [{ id: '5', push: 3, dodge: 0, events: [] }]);
-  reads.length = 0;
-  await service.routes['GET mini/inputs'](null, store);
-  assert.deepEqual(reads, [], 'unchanged active HTTP players reuse their ETag');
-  await backing.delete('players/5');
-  const after = await service.snapshot(store);
-  assert.equal(after.players.length, 19);
-  assert.ok(!after.players.some(p => p.id === '5'));
+  const { withGroup } = await import('../netlify/lib/scope.mjs');
+  return withGroup({ id: 'warmup-fixture', code: 'test0001' }, async () => {
+    const { createWarmup } = await import('../netlify/lib/warmup.mjs');
+    const { getStore } = await import('./memory-store.mjs');
+    const backing = getStore({ name: 'warmup-read-count' });
+    const reads = [], lists = [];
+    const store = {
+      list(opts) { lists.push(opts.prefix); return backing.list(opts); },
+      getWithMetadata(key) { reads.push(key); return backing.getWithMetadata(key); },
+    };
+    const service = createWarmup({ game: 'who-will-you-follow', inLobby: meta => meta.phase === 'lobby' });
+    await backing.setJSON('meta', { gameId: 'group1', phase: 'lobby' });
+    for (let i = 0; i < 20; i++) await backing.setJSON('players/' + i, { id: String(i) });
+    assert.equal((await service.snapshot(store)).players.length, 20);
+    assert.equal(reads.length, 21);
+    reads.length = 0;
+    assert.equal((await service.snapshot(store)).players.length, 20);
+    assert.equal(reads.length, 0);
+    lists.length = 0;
+    await backing.setJSON('mini/5', { gameId: 'group1', push: 3, t: Date.now() });
+    const result = await service.routes['GET mini/inputs'](null, store);
+    assert.deepEqual(lists, ['m']);
+    assert.deepEqual(reads, ['mini/5']);
+    assert.deepEqual(result.players, [{ id: '5', push: 3, dodge: 0, events: [] }]);
+    reads.length = 0;
+    await service.routes['GET mini/inputs'](null, store);
+    assert.deepEqual(reads, [], 'unchanged active HTTP players reuse their ETag');
+    await backing.delete('players/5');
+    const after = await service.snapshot(store);
+    assert.equal(after.players.length, 19);
+    assert.ok(!after.players.some(p => p.id === '5'));
+  });
 });

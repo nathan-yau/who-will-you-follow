@@ -50,16 +50,18 @@ test('manifest defaults repair outdated warm-up selections and every registered 
   await request(g.base + 'admin/login', { password: '0357' }, {}, 404);
 });
 
-test('legacy stores keep the host’s warm-up selection when clearing or changing games', async () => {
-  const { result: { token } } = await request('admin/login', { password: process.env.ADMIN_PASSWORD });
-  const host = { 'X-Admin-Token': token };
-  const publish = async data => (await request('platform/admin/night', data, host)).result.night;
-  await publish({ game: 'who-will-you-follow', warmup: 'none' });
-  const { result: { night } } = await request('platform/admin/clear', {}, host);
+test('a named group keeps the host’s warm-up selection when clearing or changing games', async () => {
+  const g = await create('暖場設定');
+  await g.publish({ game: 'who-will-you-follow', warmup: 'none' });
+  const { night } = await g.call('platform/admin/clear', {}, g.host);
+  assert.equal(night.generation, 2);
   assert.equal(night.warmup, 'none');
+  const host = { ...g.host, 'X-Group-Generation': String(night.generation) };
+  const publish = async data => (await g.call('platform/admin/night', data, host)).night;
   assert.equal((await publish({ game: 'undercover' })).warmup, 'bubble-battle@v2');
   assert.equal((await publish({ game: 'who-will-you-follow' })).warmup, 'none');
-  await request('mini/act', {}, {}, 409);
+  const disabled = await g.call('wwyf/mini/act', {}, { 'X-Group-Generation': String(night.generation) }, 409);
+  assert.equal(disabled.error, 'warmup_disabled');
 });
 
 test('warm-ups belong to one game in one group, preserve team registrations and survive activity changes', async () => {
@@ -91,7 +93,8 @@ for (const [ns, game, tv] of [
   test(ns + ' disables live transports and input without clearing the lobby, changing the game or erasing LAN preferences', async () => {
     const { call, publish, host } = await create(ns);
     await publish({ game });
-    const { player, token } = await call('platform/join', { characterId: 'character_02' });
+    const { id } = await call('platform/admin/character-add', { name: '小兔' }, host);
+    const { player, token } = await call('platform/join', { characterId: id });
     const phone = { 'X-Player-Id': player.id, 'X-Player-Token': token };
     const action = (path, data, headers, status) => call(ns + '/' + path, data, headers, status);
     await action('join', {}, phone);

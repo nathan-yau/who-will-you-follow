@@ -2,13 +2,13 @@
 
 同一套「同樂場」支援多個群組同時遊玩。每組有固定的玩家、TV 及主持人連結，毋須建立房間。全部群組共用遊戲、主題及角色素材，各組自行保存角色、題庫、主題選擇和進度。詳見[多群組架構與操作](docs/groups.md)。
 
-- 在平台首頁 `/` 輸入 8 位群組碼、貼上本站邀請連結，或選擇最近使用的群組。記錄只存於這部裝置，最多 6 組，可逐項移除或全部清除。
-- 任何人可從首頁「建立群組」或 `/system/#create` 建立群組及設定 4 位數字 PIN 或 8 至 64 字密碼。原有群組可選首頁「原有群組」或直達 `/?g=default`。
-- 假設群組碼為 `ab12cd34`，玩家使用 `/?g=ab12cd34`，TV 使用 `/tv/?g=ab12cd34`，主持人使用 `/admin/?g=ab12cd34`。總覽可再次取得連結和 QR Code。邀請連結或 QR Code 會略過平台首頁。下文的控制台及遊戲網址如省略群組碼，會沿用原有群組。
+- 在平台首頁 `/` 按「選擇現有群組」，搜尋群組名稱或群組碼，點選即可加入。所有啟用群組的名稱及群組碼會公開顯示。亦可輸入 8 位群組碼、貼上本站邀請連結，或選擇最近使用的群組。最近紀錄只存於這部裝置，最多 6 組，可逐項移除或全部清除。
+- 任何人可從首頁「建立群組」或 `/system/#create` 建立群組及設定 4 位數字 PIN 或 8 至 64 字密碼。
+- 假設群組碼為 `ab12cd34`，玩家使用 `/?g=ab12cd34`，TV 使用 `/tv/?g=ab12cd34`，主持人使用 `/admin/?g=ab12cd34`。總覽可再次取得連結和 QR Code。邀請連結或 QR Code 會略過平台首頁。下文的控制台及遊戲網址須附上 `?g=群組碼`，獨立抽相工具除外。舊玩家連結會返回首頁，舊主持人及 TV 連結會前往 `/system/` 選擇群組。
 - 平台總管理員從 `/system/#login` 登入，可進入所有群組的控制台，亦可為新群組改名、重設主持人密碼、停用或重新啟用。
-- 在 Netlify Functions 保留 `SESSION_SECRET` 和原組的 `ADMIN_PASSWORD`，另設獨立的 `SYSTEM_ADMIN_PASSWORD`。未設定後者時，總管理員登入維持關閉。
+- 在 Netlify Functions 設定 `SESSION_SECRET` 及獨立的 `SYSTEM_ADMIN_PASSWORD`。未設定後者時，總管理員登入維持關閉。
 
-在 `/admin/` 的「遊戲設定」選擇主遊戲、活動主題、玩家加入方式及支援的熱身小遊戲，按「套用設定」一次發佈。玩家首頁只顯示目前遊戲及加入方式，亦可由 `/characters/` 進入。登入總控制台後可從「主持人工具」開啟 TV 畫面及隨機抽相。獨立投影裝置仍可直接開啟 `/tv/` 或 `/games/photo-pick/`。各遊戲控制台沿用同一個主持人登入，切換主遊戲時不會強制跳走。
+在群組控制台的「遊戲設定」選擇主遊戲、活動主題、玩家加入方式及支援的熱身小遊戲，按「套用設定」一次發佈。玩家首頁只顯示目前遊戲及加入方式，亦可由 `/characters/?g=群組碼` 進入。登入總控制台後可從「主持人工具」開啟 TV 畫面及隨機抽相。獨立投影裝置可開啟 `/tv/?g=群組碼` 或 `/games/photo-pick/`。各遊戲控制台沿用同一個主持人登入，切換主遊戲時不會強制跳走。
 
 ## 主持人導覽
 
@@ -35,9 +35,9 @@
 - **換遊戲** 手機及 TV 會跟隨切換。兩款個人遊戲沿用同一個人角色，各自保存身份、詞語和投票。大電視沿用主持人控制計分的玩法，開放隊伍登記時只在等候畫面顯示 QR Code。
 - **熱身小遊戲** 在「遊戲設定」為兩款個人遊戲分別選擇「泡泡大戰」或「靜態等候」。切換時保留玩家及連線偏好。靜態等候會隱藏手機操作，TV 繼續顯示角色、人數和 QR Code。泡泡大戰 v2 沿用本地 WebRTC、Ably 及 HTTP 備援，連線診斷在總覽。
 - **可選手機登記** 在總控制台「遊戲設定」選擇大電視，或在大電視「現場」按「玩家加入方式」。預設「略過加入」讓主持人直接開局，TV 不顯示 QR Code，玩家毋須登入。「開放加入」可選每人入隊或隊長代表，未有人登記仍可開局。切換前可取消，確認關閉或更換登記方式會清空原有隊伍登記並保留個人角色。這個選項只適用於登記表 `games/registry.json` 中同時支援 `none` 及其他加入方式的遊戲。
-- **每人入隊** 玩家先選個人角色，已有角色可直接選隊。系統用角色名稱登記，毋須另填名字。多人可以加入同一隊。每個角色同時只供一人使用，預設有 18 個玩家角色，主持人可在「角色管理」新增。舊版只填名字的隊員須重新選角入隊。
+- **每人入隊** 玩家先選個人角色，已有角色可直接選隊。系統用角色名稱登記，毋須另填名字。多人可以加入同一隊。每個角色同時只供一人使用。新群組只設主持人，請先在「角色管理」新增玩家角色。舊群組沿用原有名單。舊版只填名字的隊員須重新選角入隊。
 - **角色管理** 在「角色 → 頭像風格」選擇「跟隨活動主題」，或為全體角色固定使用草原手繪、海邊水彩或復古像素。更換風格會保留每個角色的動物、玩家身份和隊伍。詳見[角色圖庫](shared/characters/icons/ARTWORK.md)。
-- **新增和交換頭像** 輸入名稱即可新增角色。系統從未使用的圖示隨機分配一個，不接受上載照片。點角色頭像可打開圖庫，選空閒圖示直接更換，或確認與另一個角色交換。每套 60 個圖示共用同一份配對，初始有 18 位玩家角色和 1 位主持人，尚餘 41 個。已移除的角色保留圖示以便恢復，名額用完時仍可交換。升級時舊有自訂角色自動配對，超出容量的舊角色仍可顯示原圖。
+- **新增和交換頭像** 新群組只有 1 個主持人專用角色，初始可加入人數為 0。主持人新增玩家角色後，每人分配一個頭像。圖庫有 60 款頭像，當中 1 款由主持人使用。可按名稱改名、按頭像交換圖示，或暫時隱藏及恢復角色。三套畫風共用同一份配對。舊群組沿用原有名單。隱藏的角色仍保留圖示，已加入的玩家不受影響。
 - **管理名單** 「個人角色」統計本次活動已選角的玩家，「隊伍登記」只統計已入隊的人，兩個數字不能相加。轉隊、退出或在「隊伍登記」移除隊員都會保留角色。在「個人角色」移除玩家會釋放角色，並取消該角色的入隊登記。
 - **換登記方式** 隊長模式每隊只接受一部手機，毋須選角。隊名和隊數來自大電視控制台。只換遊戲會保留原有登記。由隊伍模式改用另一方式，確認後會清除舊隊伍登記。移除隊伍亦會清除該隊的登記。
 - **開始新活動** 清除本次活動的玩家及隊伍登記並重設各遊戲。保留主題、各款遊戲的加入方式、熱身偏好和角色庫。獨立工具「隨機抽相」不參與遊戲切換。
@@ -49,11 +49,11 @@
 | 模組 | 責任及擴充位置 |
 |---|---|
 | 平台 | `netlify/lib/core.mjs` 正規化活動設定，舊資料自動採用預設值。`platform.mjs` 管理主遊戲、主持人及共用身份。`characters.mjs` 管理角色、圖示配對及風格。`teams.mjs` 獨立保存各隊登記。 |
-| 設定同步 | `GET /api/platform/night` 提供生效設定。主持人用 `POST /api/platform/admin/night` 提交 `game`、`theme`、`joinMode`、`warmup`、`expectedRevision`。遊戲回應附帶 `X-Night` 及 `X-Night-Revision`。`platform/js/night.js` 發現版本改變就更新設定，其他頁面約每四秒檢查一次。 |
+| 設定同步 | `GET /api/groups/<code>/platform/night` 提供生效設定。主持人用 `POST /api/groups/<code>/platform/admin/night` 提交 `game`、`theme`、`joinMode`、`warmup`、`expectedRevision`。遊戲回應附帶 `X-Night` 及 `X-Night-Revision`。`platform/js/night.js` 發現版本改變就更新設定，其他頁面約每四秒檢查一次。 |
 | 主題 | 每個主題版本有獨立的 `pack.json`、`theme.css`、`img/`、`audio/` 和 `fonts/`。參閱[主題製作與切換](shared/themes/README.md)。 |
-| 登入 | `platform/js/entry.js` 提供共用加入流程，`picker.js` 負責選角介面，`avatars.js` 負責角色名單及圖示更新。個人選角和每人入隊共用 `/api/platform/join` 和 `/api/platform/me` 的玩家身份。個人遊戲由 `enterIndividual` 建立局內資料。隊伍登記由 `platform/js/team.js` 處理，使用 `/api/platform/teams`、`team/join`、`team/leave`。每人入隊沿用玩家憑證，隊長代表使用獨立憑證。 |
+| 登入 | `platform/js/entry.js` 提供共用加入流程，`picker.js` 負責選角介面，`avatars.js` 負責角色名單及圖示更新。個人選角和每人入隊共用 `/api/groups/<code>/platform/join` 和 `/api/groups/<code>/platform/me` 的玩家身份。個人遊戲由 `enterIndividual` 建立局內資料。隊伍登記由 `platform/js/team.js` 處理，使用 `/api/groups/<code>/platform/teams`、`team/join`、`team/leave`。每人入隊沿用玩家憑證，隊長代表使用獨立憑證。 |
 | 遊戲 | `games/<id>/manifest.json` 宣告遊戲資訊、API、儲存區、加入方式、熱身和各畫面入口。`tools/register-games.mjs` 產生 `games/registry.json` 及 `netlify/lib/game-modules.mjs`。 |
-| 伺服器 | `netlify/lib/lifecycle.mjs` 分派請求和重設活動，`game-handler.mjs` 共用權限及熱身檢查。每款遊戲實作 `handle` 和 `clearNight`，個人遊戲提供 `refreshParticipant`、`removeParticipant`，隊伍遊戲提供 `teamNames`。舊的 `/api/<path>` 仍接到 `/api/wwyf/<path>`。 |
+| 伺服器 | `netlify/lib/lifecycle.mjs` 分派請求和重設活動，`game-handler.mjs` 共用權限及熱身檢查。每款遊戲實作 `handle` 和 `clearNight`，個人遊戲提供 `refreshParticipant`、`removeParticipant`，隊伍遊戲提供 `teamNames`。已停用的舊入口及未指定群組的遊戲 API 回傳 410。 |
 
 ## 本機驗證
 
@@ -61,10 +61,12 @@ Node.js 24 可直接執行 `npm test`。測試會對本機 API 使用記憶體�
 
 ---
 
-## Who Will You Follow? (game docs — paths below are relative to `games/who-will-you-follow/` unless they start with `shared/` or `platform/`; its API is `/api/wwyf/…`, the `/api/…` paths still work)
+## Who Will You Follow?
+
+Game paths are relative to `games/who-will-you-follow/` unless they start with `shared/` or `platform/`. In this section `/api/` in a game endpoint is shorthand for `/api/groups/<code>/wwyf/`. Use the actual group code and pass the current `X-Group-Generation` with each POST except login.
 
 
-The public home at `/` accepts a group code. The original player welcome screen now opens at `/?g=default`. Named groups use their invitation links. The root `index.html` mounts the appropriate screen. The player view loads `shared/themes/layout.css` and the group's theme pack.
+The public home at `/` lists enabled groups on demand and accepts a group code or an invitation URL. A valid invitation opens the selected group directly. The root `index.html` mounts the appropriate screen. The player view loads `shared/themes/layout.css` and the group's theme pack.
 
 Netlify publishes the repository root and serves the game APIs. A static web server can preview the public page. Joining a group requires the API.
 
@@ -100,8 +102,8 @@ The real app runs on **https://game-inventory.netlify.app/** (GitHub Pages stays
 | Identity reveal (phone) | `/identity/` |
 | Round vote (phone) | `/vote/` |
 
-* `netlify/functions/api.mjs` – one Functions v2 handler mounted at `/api/*`, state in Netlify Blobs (original store `wwyf-game`, grouped store `tl-wwyf-game`, strong consistency). One active game per group; characters are claimed with `onlyIfNew` so a character can never be taken twice.
-* Environment variables (set in Netlify, never in this repo): `ADMIN_PASSWORD` (original group only), `SYSTEM_ADMIN_PASSWORD` (platform administrator), `SESSION_SECRET` (HMAC key for 12 h admin sessions), optional `ABLY_API_KEY` (即時連線, see below).
+* `netlify/functions/api.mjs` – one Functions v2 handler mounted at `/api/*`, state in Netlify Blobs (`tl-wwyf-game`, strong consistency). Each group has one active game. Characters are claimed with `onlyIfNew` so a character can never be taken twice.
+* Environment variables (set in Netlify, never in this repo): `SYSTEM_ADMIN_PASSWORD` (platform administrator), `SESSION_SECRET` (HMAC key for 12 h admin sessions), optional `ABLY_API_KEY` (即時連線, see below).
 * Failed admin logins are rate-limited: 5 per IP / 10 min → 10 min lockout; 30 overall / 10 min → 5 min lockout.
 
 ### API

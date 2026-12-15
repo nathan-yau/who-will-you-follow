@@ -111,7 +111,7 @@ async function updateNight(s, b, reset = false) {
   let oldEpoch;
   const night = await update(s, 'night', raw => {
     const n = resolveNight(raw || {});
-    if (!scope().legacy && n.generation !== scope().generation) fail(409, 'generation_changed', '已開始新活動');
+    if (n.generation !== scope().generation) fail(409, 'generation_changed', '已開始新活動');
     if (b.expectedRevision !== undefined && b.expectedRevision !== n.revision)
       fail(409, 'stale_night', '其他主持人已更新設定，請重新選擇');
     const game = gameById(b.game === undefined ? n.active : b.game);
@@ -127,13 +127,13 @@ async function updateNight(s, b, reset = false) {
     oldEpoch = n.teamEpoch;
     if (reset || mode !== n.modes[game.id]) n.teamEpoch = rid();
     n.modes[game.id] = mode;
-    if (reset && !scope().legacy) n.generation++;
+    if (reset) n.generation++;
     const { group, ...state } = resolveNight({ ...n, active: game.id, theme: b.theme || n.theme, at: now(), revision: n.revision + 1 });
     return state;
   }, true);
   const result = resolveNight(night);
   setNightCache(result);
-  if ((!reset || scope().legacy) && oldEpoch && oldEpoch !== night.teamEpoch) await clearTeams(oldEpoch);
+  if (!reset && oldEpoch && oldEpoch !== night.teamEpoch) await clearTeams(oldEpoch);
   return result;
 }
 async function setNight(req, s) {
@@ -167,10 +167,7 @@ async function kick(req, s, context, lifecycle) {
 }
 /** 開始新活動: the router also resets every game after the platform clears its players */
 async function clearNight(s) {
-  if (!scope().legacy) return { ok: true, night: await updateNight(s, {}, true) };
-  const keys = [...await listKeys(s, 'players/'), ...await listKeys(s, 'claims/'), ...await listKeys(s, 'seen/')];
-  await Promise.all(keys.map((k) => s.delete(k)));
-  return { ok: true, night: await updateNight(s, {}, true), removed: keys.filter((k) => k.startsWith('players/')).length };
+  return { ok: true, night: await updateNight(s, {}, true) };
 }
 
 /** Read-only fallback for character photos saved before the built-in catalog. */

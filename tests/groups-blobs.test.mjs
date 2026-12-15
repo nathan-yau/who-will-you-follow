@@ -29,7 +29,7 @@ test('local Blobs persists group settings, scopes list prefixes, and retires onl
   };
   process.env.SYSTEM_ADMIN_PASSWORD = randomUUID();
   process.env.SESSION_SECRET = randomUUID();
-  process.env.ADMIN_PASSWORD = randomUUID();
+  delete process.env.ADMIN_PASSWORD;
   delete process.env.ABLY_API_KEY;
   const { default: handler } = await import('../netlify/functions/api.mjs');
   async function call(path, data, session, generation = 1) {
@@ -51,10 +51,25 @@ test('local Blobs persists group settings, scopes list prefixes, and retires onl
   }
   const a = await create('測試甲'), b = await create('測試乙');
   const master = (await call('system/login', { password: process.env.SYSTEM_ADMIN_PASSWORD })).token;
-  assert.equal((await call('system/groups', undefined, master)).groups.length, 3);
-  await Promise.all([a, b].map(g => g('platform/join', { characterId: 'character_02' })));
+  const directory = (await call('system/groups', undefined, master)).groups;
+  assert.equal(directory.length, 2);
+  assert.ok(directory.every(g => !g.legacy && g.code !== 'default'));
   const store = getStore({ name: 'tl-wwyf-platform', consistency: 'strong' });
   const live = async () => (await store.list({ prefix: 'groups/' })).blobs.filter(b => b.key.includes('/live/'));
+  const before = await live();
+  const { groups } = await call('system/joinable');
+  assert.deepEqual(groups.map(g => g.name).sort(), ['測試甲', '測試乙'].sort());
+  assert.deepEqual(groups.map(g => g.code).sort(), directory.map(g => g.code).sort());
+  assert.deepEqual(await live(), before);
+  const [first, second] = await Promise.all([a, b].map(async g => {
+    const { characters, host } = await g('platform/roster');
+    assert.equal(host, 'character_01');
+    assert.deepEqual(characters.map(c => [c.id, c.name, c.iconId]), [[host, '主持人', '01']]);
+    const { id } = await g('platform/admin/character-add', { name: '玩家' });
+    await g('platform/join', { characterId: id });
+    return id;
+  }));
+  assert.notEqual(first, second);
   assert.equal((await live()).length, 6);
   assert.equal((await a('platform/lobby')).joined, 1);
   const lobby = await a('wwyf/admin/warmup');
@@ -67,7 +82,7 @@ test('local Blobs persists group settings, scopes list prefixes, and retires onl
   assert.equal((await a('wwyf/admin/warmup')).battle.settings.items, 2);
   assert.equal((await b('wwyf/admin/warmup')).battle.settings.items, 5);
   await a('platform/admin/night', { game: 'big-tv', theme: 'seaside@v1' });
-  await a('platform/admin/character-add', { name: '小魚' });
+  await a('platform/admin/character-rename', { id: first, name: '小魚' });
   await a('bigtv/admin/adjust', { team: 0, delta: 3 });
   assert.equal((await a('bigtv/admin/state')).totals[0], 3);
   assert.equal((await b('bigtv/admin/state')).totals[0], 0);
@@ -75,9 +90,15 @@ test('local Blobs persists group settings, scopes list prefixes, and retires onl
   assert.equal((await live()).length, 3);
   assert.equal((await a('platform/lobby')).joined, 0);
   assert.equal((await a('platform/night')).night.theme, 'seaside@v1');
-  assert.equal((await a('platform/roster')).characters.at(-1).name, '小魚');
+  const roster = await a('platform/roster');
+  assert.equal(roster.host, 'character_01');
+  assert.equal(roster.characters.length, 2);
+  assert.equal(roster.characters.find(c => c.id === first).name, '小魚');
+  const otherRoster = (await b('platform/roster')).characters;
+  assert.equal(otherRoster.find(c => c.id === second).name, '玩家');
+  assert.ok(!otherRoster.some(c => c.id === first));
   assert.equal((await b('platform/lobby')).joined, 1);
   await a('platform/admin/night', { game: 'undercover' }, 2);
-  await a('platform/join', { characterId: 'character_02' }, 2);
+  await a('platform/join', { characterId: first }, 2);
   assert.equal((await a('platform/lobby')).joined, 1);
 });

@@ -159,7 +159,7 @@ export async function run({ tv, admin, phone, phone2, user, remote, pausedMotion
     await Promise.all(pages.map(page=>page.waitForFunction(style=>{
       const d=window.adventureDisplay;
       return document.documentElement.dataset.theme===style&&d?.count===20&&d.world==='forest'&&
-        d.src?.includes(style==='meadow'?'/character_':'/icons/'+style+'/');
+        (d.src?.includes('/icons/'+style+'/') || (style==='meadow' && d.src?.includes('/character_')));
     },theme)));
     if(process.env.WARMUP_SCREEN_DIR){
       await Promise.all(pages.slice(0,2).map((page,i)=>page.screenshot({path:resolve(

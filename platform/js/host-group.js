@@ -3,12 +3,12 @@ window.HostGroup = {
   mount: function (request) {
     'use strict';
     const $ = id => document.getElementById(id);
-    const code = GameGroup.scoped ? GameGroup.code : '';
-    $('loginUser').value = $('passwordUser').value = code || 'admin';
+    const code = GameGroup.code;
+    $('loginUser').value = $('passwordUser').value = code;
     $('shortCode').textContent = code;
     if (code) $('adminPrompt').textContent = '群組碼 ' + code + ' · 請輸入群組管理密碼';
     function update(night) {
-      const name = night?.group?.name || (code ? '同樂場' : '原有群組');
+      const name = night?.group?.name || '同樂場';
       let master = false;
       try { master = !!sessionStorage.getItem('tl.system'); } catch (_) {}
       $('adminTitle').textContent = code || master ? name : '同樂場';

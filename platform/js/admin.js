@@ -70,6 +70,7 @@
     if (button) playerView(button.dataset.people === 'teams');
   };
   $('peopleMetric').addEventListener('click', function () { playerView(hasTeams); });
+  var emptyRosterView;
   function updateStats() {
     var online = players.filter(function (p) { return p.online; }).length;
     var available = roster.filter(function (c) { return !c.removed && c.id !== hostCharacter; }).length;
@@ -80,7 +81,10 @@
     $('joined').textContent = hasTeams ? teamCount : players.length;
     $('onlineSummary').textContent = hasTeams ? '個人角色 ' + players.length + ' 人' : online + ' 人在線';
     $('roleCapacity').textContent = available;
-    $('styleSummary').textContent = iconStyle === 'auto' ? '跟隨活動主題' : (catalog ? catalog.styles[iconStyle].label : '');
+    emptyRosterView = available || !catalog ? '' : roster.length > 1 ? 'list' : 'add';
+    $('styleSummary').textContent = emptyRosterView
+      ? (emptyRosterView === 'list' ? '恢復玩家角色' : '＋ 新增玩家角色')
+      : iconStyle === 'auto' ? '跟隨活動主題' : (catalog ? catalog.styles[iconStyle].label : '');
   }
   function showActiveGame(game, state, warmupLabel) {
     night = state;
@@ -156,7 +160,7 @@
   });
   $('clearNight').addEventListener('click', async function () {
     $('hostMenu').close();
-    var name = GameNight.current?.group?.name || '原有群組';
+    var name = GameNight.current?.group?.name || '同樂場';
     if (!await ask('為「' + name + '」開始新活動？', '只會清空本組的玩家、隊伍登記和三款遊戲的進度。保留主題、加入方式、角色和題庫。', '確認清空')) return;
     $('clearNight').disabled = true;
     try {
@@ -283,28 +287,43 @@
     return refresh;
   }
   var filterChars = pager('char'), filterPlayers = pager('player');
-  $('characterViews').onclick = function (e) {
-    var b = e.target.closest('[data-char-view]');
-    if (!b || pendingEdit) return;
+  var addTab = $('characterViews').querySelector('[data-char-view="add"]');
+  function characterView(view) {
     $('characterViews').querySelectorAll('button').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', String(btn === b));
+      btn.setAttribute('aria-pressed', String(btn.dataset.charView === view));
     });
     $('secChars').querySelectorAll('[data-char-pane]').forEach(function (p) {
-      p.hidden = p.dataset.charPane !== b.dataset.charView;
+      p.hidden = p.dataset.charPane !== view;
     });
     $('editAdded').hidden = true;
     msg('charMsg', '');
+  }
+  $('characterViews').onclick = function (e) {
+    var b = e.target.closest('[data-char-view]');
+    if (b && !b.hidden && !pendingEdit) characterView(b.dataset.charView);
+  };
+  $('battleAddCharacter').onclick = function () {
+    if (!pendingEdit) characterView(addTab.hidden ? 'list' : 'add');
+  };
+  $('roleMetric').onclick = function () {
+    if (!pendingEdit && emptyRosterView) characterView(emptyRosterView);
   };
   function renderChars() {
     updateStats();
     $('cCount').textContent = roster.filter(function (c) { return !c.removed; }).length;
     if (catalog) {
       var free = catalog.icons.length - owners.size;
-      $('iconRemaining').textContent = '未使用 ' + free + ' / ' + catalog.icons.length;
+      addTab.hidden = free <= 0;
+      if (addTab.hidden && addTab.getAttribute('aria-pressed') === 'true') characterView('list');
+      $('battleAddCharacter').innerHTML = addTab.hidden ? icon('paw') + '管理角色' : icon('plus') + '新增角色';
+      $('iconRemaining').textContent = free > 0 ? '未使用 ' + free + ' / ' + catalog.icons.length : '已分配全部 ' + catalog.icons.length + ' 款頭像';
+      $('charGuide').hidden = !addTab.hidden && !emptyRosterView;
+      $('charGuide').textContent = emptyRosterView === 'add'
+        ? '目前只有主持人。請按「新增角色」讓玩家選角加入，手機畫面會自動更新。'
+        : emptyRosterView === 'list' ? '目前沒有可選的玩家角色。按「恢復」即可讓玩家選角加入。'
+        : '按名稱可改名，按頭像可交換。已移除的角色可按「恢復」重新開放。';
       $('addBtn').disabled = pendingEdit || free <= 0;
-      $('iconHint').textContent = free > 0
-        ? '新角色會隨機獲派未使用的頭像。按頭像可自行更換，或與其他角色交換。'
-        : '頭像已全部分配。已移除的角色會保留頭像，可以恢復角色或交換頭像。';
+      $('iconHint').textContent = '新角色會隨機獲派未使用的頭像。按頭像可自行更換，或與其他角色交換。';
       $('iconStyles').querySelectorAll('[data-style]').forEach(function (b) {
         b.setAttribute('aria-pressed', String(b.dataset.style === iconStyle));
       });

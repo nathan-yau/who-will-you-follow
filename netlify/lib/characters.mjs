@@ -10,11 +10,12 @@ const HOST = 'character_01';
 const STYLES = new Set(['auto', ...Object.keys(CATALOG.styles)]);
 const iconNames = new Map(CATALOG.icons.map(c => [c.id, c.label]));
 const ICONS = new Set(iconNames.keys());
-// The legacy character IDs have a gap. Match the artwork by ID, never by array position.
-const PRESETS = BASE.characters.map(c => ({
-  ...c, name: c.id === HOST ? '主持人' : CATALOG.icons.find(icon => 'character_' + icon.id === c.id).label,
-}));
-const BASE_IDS = BASE.characters.map(c => c.id);
+// New groups reserve only the host. Unstamped groups keep their original
+// character IDs, including their historical gap, names and custom entries.
+const HOST_ONLY = BASE.characters.filter(c => c.id === HOST);
+function preset() {
+  return scope().rosterPreset === 'hostOnly' ? HOST_ONLY : BASE.characters;
+}
 const full = () => fail(409, 'icons_full', '所有圖示已分配，請改用現有角色或恢復已移除的角色。');
 
 // Handle old rosters on read and persist their mapping with the next edit.
@@ -22,21 +23,23 @@ const full = () => fail(409, 'icons_full', '所有圖示已分配，請改用現
 // If an old roster exceeds capacity, retain its excess custom art read-only.
 function normalize(raw) {
   const added = Array.isArray(raw?.added) ? raw.added : [];
-  const ids = BASE_IDS.concat(added.map(c => c.id));
+  const baseIds = preset().map(c => c.id);
+  const ids = baseIds.concat(added.map(c => c.id));
   const free = new Set(ICONS);
   const icons = Object.create(null);
   for (const id of ids) {
     const saved = raw?.icons?.[id];
     if (free.delete(saved)) icons[id] = saved;
   }
-  for (const id of BASE_IDS) {
+  for (const id of baseIds) {
     const original = id.slice('character_'.length);
     if (!icons[id] && free.delete(original)) icons[id] = original;
   }
   const remaining = free.values();
   for (const id of ids) icons[id] ??= remaining.next().value ?? null;
   return {
-    added, renamed: raw?.renamed || {}, removed: Array.isArray(raw?.removed) ? raw.removed : [],
+    added, renamed: raw?.renamed || {}, taglines: raw?.taglines || {},
+    removed: Array.isArray(raw?.removed) ? raw.removed : [],
     icons, iconStyle: STYLES.has(raw?.iconStyle) ? raw.iconStyle : 'auto',
     iconRevision: Number.isSafeInteger(raw?.iconRevision) ? raw.iconRevision : 0,
   };
@@ -45,9 +48,10 @@ function normalize(raw) {
 function list(d, all) {
   const hidden = new Set(d.removed);
   const added = d.added.map(({ id, name, tagline, v }) => ({ id, name, tagline: tagline || '', custom: true, v: v || 1 }));
-  const chars = (scope().legacy ? BASE.characters : PRESETS).map(c => ({ ...c, custom: false })).concat(added);
+  const chars = preset().map(c => ({ ...c, custom: false })).concat(added);
   return chars.filter(c => all || !hidden.has(c.id)).map(c => ({
-    ...c, name: d.renamed[c.id] || c.name, iconId: d.icons[c.id], iconName: iconNames.get(d.icons[c.id]),
+    ...c, name: d.renamed[c.id] || c.name, tagline: d.taglines[c.id] ?? c.tagline,
+    iconId: d.icons[c.id], iconName: iconNames.get(d.icons[c.id]),
     ...(all && { removed: hidden.has(c.id) }),
   }));
 }
@@ -128,7 +132,8 @@ function edit(action) {
       return doc;
     }, true);
     // Return the same revision and assignments even if another edit has since completed.
-    return { ok: true, ...(created && { id: created }), roster: list(d, true), iconStyle: d.iconStyle, iconRevision: d.iconRevision };
+    return { ok: true, ...(created && { id: created }), roster: list(d, true), host: HOST,
+      iconStyle: d.iconStyle, iconRevision: d.iconRevision };
   };
 }
 

@@ -5,19 +5,39 @@ import { getStore, installMemoryStore } from './memory-store.mjs';
 
 installMemoryStore();
 const { default: handler } = await import('../netlify/functions/api.mjs');
-const request = (path, data, headers) => handler(new Request('https://local.test/api/' + path, {
-  method: data === undefined ? 'GET' : 'POST', body: JSON.stringify(data), headers,
+// Existing named groups may still have the smaller preset and a custom roster.
+const created = await handler(new Request('https://local.test/api/system/groups', {
+  method: 'POST', body: JSON.stringify({ name: 'Night tests', password: '0968' }),
+}), { ip: '127.0.0.1' });
+const { group, token } = await created.json();
+const directory = getStore({ name: 'tl-directory' });
+const key = 'groups/' + group.code;
+const record = await directory.get(key);
+delete record.rosterPreset;
+await directory.setJSON(key, record);
+const { withGroup, scope } = await import('../netlify/lib/scope.mjs');
+const { platformStore } = await import('../netlify/lib/core.mjs');
+let generation = 1;
+const store = () => withGroup(record, () => { scope().generation = generation; return platformStore(); });
+const seed = () => store().setJSON('roster', {
+  renamed: { character_02: '成員甲', character_03: '成員乙' },
+  taglines: { character_02: '測試簡介', character_03: '另一個簡介' },
+});
+await seed();
+const request = (path, data, headers) => handler(new Request('https://local.test/api/groups/' + group.code + '/' + path, {
+  method: data === undefined ? 'GET' : 'POST', body: JSON.stringify(data),
+  headers: { 'X-Group-Generation': String(generation), ...headers },
 }), { ip: '127.0.0.1' });
 
 async function call(path, data, headers, status = 200) {
   const res = await request(path, data, headers);
   const result = await res.json();
   assert.equal(res.status, status, path + ' returned ' + res.status + ' ' + (result.error || ''));
+  if (res.ok && path === 'platform/admin/clear') generation = result.night.generation;
   return result;
 }
 
-const login = await call('platform/admin/login', { password: process.env.ADMIN_PASSWORD });
-const host = { 'X-Admin-Token': login.token };
+const host = { 'X-Admin-Token': token };
 const auth = session => ({ 'X-Player-Id': (session.member || session.player).id, 'X-Player-Token': session.token });
 const select = async options => (await call('platform/admin/night', options, host)).night;
 const teams = session => call('platform/teams', undefined, session && auth(session));
@@ -25,10 +45,28 @@ const teamCharacter = (teamEpoch, characterId) => ({ game: 'big-tv', joinMode: '
 const config = names => call('bigtv/admin/config', { teams: names }, host);
 
 afterEach(async () => {
-  await getStore({ name: 'wwyf-platform' }).delete('roster');
+  await seed();
   await call('platform/admin/clear', {}, host);
   await select({ game: 'big-tv', joinMode: 'none', theme: 'meadow@v1' });
   await select({ game: 'who-will-you-follow' });
+});
+
+test('migrated character names and taglines survive edits, resets and other groups', async () => {
+  const read = async () => (await call('platform/roster')).characters.find(c => c.id === 'character_02');
+  const first = await read();
+  assert.equal(first.name, '成員甲');
+  assert.equal(first.tagline, '測試簡介');
+  await call('platform/admin/character-rename', { id: first.id, name: '新名字' }, host);
+  await call('platform/admin/clear', {}, host);
+  const after = await read();
+  assert.equal(after.name, '新名字');
+  assert.equal(after.tagline, first.tagline);
+  assert.equal(after.iconId, first.iconId);
+  const { group: second } = await (await handler(new Request('https://local.test/api/system/groups', {
+    method: 'POST', body: JSON.stringify({ name: 'Other', password: '0968' }),
+  }), { ip: '127.0.0.1' })).json();
+  const fallback = await (await handler(new Request('https://local.test/api/groups/' + second.code + '/platform/roster'))).json();
+  assert.ok(fallback.characters.every(c => !c.tagline && c.name !== first.name));
 });
 
 test('fresh and legacy nights use the shared meadow theme and compatible entry modes', async () => {
@@ -36,7 +74,7 @@ test('fresh and legacy nights use the shared meadow theme and compatible entry m
   assert.equal(night.theme, 'meadow@v1');
   assert.equal(night.joinMode, 'individual');
   assert.equal(night.modes['big-tv'], 'none');
-  await getStore({ name: 'wwyf-platform' }).setJSON('night', { active: 'undercover', theme: 'neon@v1', at: 123 });
+  await store().setJSON('night', { generation, active: 'undercover', theme: 'neon@v1', at: 123 });
   const legacy = (await call('platform/night')).night;
   assert.equal(legacy.active, 'undercover');
   assert.equal(legacy.theme, 'meadow@v1');
@@ -104,17 +142,17 @@ test('each team member must choose an available shared character before joining'
     { ...pick, joinMode: 'individual' }, { ...pick, teamEpoch: 'old' },
   ]) assert.equal((await call('platform/join', invalid, undefined, 409)).error, 'night_changed');
   await call('platform/join', { ...pick, characterId: 'character_01' }, undefined, 400);
-  assert.equal((await call('platform/team/join', { ...join, name: 'Amy' }, undefined, 401)).error, 'not_joined');
-  const amy = await call('platform/join', pick);
+  assert.equal((await call('platform/team/join', { ...join, name: '成員甲' }, undefined, 401)).error, 'not_joined');
+  const firstPlayer = await call('platform/join', pick);
   assert.equal((await call('platform/join', pick, undefined, 409)).error, 'taken');
-  const before = await teams(amy);
+  const before = await teams(firstPlayer);
   assert.equal(before.character.id, pick.characterId);
-  assert.equal(before.character.name, 'Amy');
+  assert.equal(before.character.name, '成員甲');
   assert.equal(before.me, null);
   assert.equal(before.teams[0].count, 0);
-  await call('platform/team/join', { ...join, teamIndex: 2 }, auth(amy), 400);
-  await call('platform/team/join', join, auth({ ...amy, token: 'invalid' }), 401);
-  assert.equal((await teams({ ...amy, token: 'invalid' })).character, null);
+  await call('platform/team/join', { ...join, teamIndex: 2 }, auth(firstPlayer), 400);
+  await call('platform/team/join', join, auth({ ...firstPlayer, token: 'invalid' }), 401);
+  assert.equal((await teams({ ...firstPlayer, token: 'invalid' })).character, null);
   for (const joinMode of ['none', 'captain']) {
     const next = await select({ joinMode });
     await call('platform/join', teamCharacter(next.teamEpoch, 'character_03'), undefined, 409);
@@ -124,14 +162,14 @@ test('each team member must choose an available shared character before joining'
 test('team membership uses the shared identity, counts each player once and keeps names private', async () => {
   const { teamEpoch } = await select({ game: 'big-tv', joinMode: 'team' });
   await config(['Red', 'Blue']);
-  const amy = await call('platform/join', teamCharacter(teamEpoch, 'character_02'));
-  const chelsea = await call('platform/join', teamCharacter(teamEpoch, 'character_03'));
+  const firstPlayer = await call('platform/join', teamCharacter(teamEpoch, 'character_02'));
+  const secondPlayer = await call('platform/join', teamCharacter(teamEpoch, 'character_03'));
   const join = { teamEpoch, teamIndex: 0 };
-  const first = await call('platform/team/join', { ...join, characterId: 'character_03', name: 'Wrong' }, auth(amy));
-  assert.deepEqual(first.member, { id: amy.player.id, teamIndex: 0, name: 'Amy', characterId: 'character_02' });
+  const first = await call('platform/team/join', { ...join, characterId: 'character_03', name: 'Wrong' }, auth(firstPlayer));
+  assert.deepEqual(first.member, { id: firstPlayer.player.id, teamIndex: 0, name: '成員甲', characterId: 'character_02' });
   assert.ok(!('token' in first));
-  assert.deepEqual((await call('platform/team/join', join, auth(amy))).member, first.member);
-  const second = await call('platform/team/join', join, auth(chelsea));
+  assert.deepEqual((await call('platform/team/join', join, auth(firstPlayer))).member, first.member);
+  const second = await call('platform/team/join', join, auth(secondPlayer));
   const publicView = await teams();
   assert.equal(publicView.teams[0].count, 2);
   assert.equal(publicView.me, null);
@@ -139,19 +177,19 @@ test('team membership uses the shared identity, counts each player once and keep
   assert.ok(!('members' in publicView));
   assert.equal((await call('platform/lobby')).joined, 2);
   await call('platform/admin/teams', undefined, undefined, 401);
-  await call('platform/admin/team-kick', { teamEpoch, id: chelsea.player.id }, auth(amy), 401);
+  await call('platform/admin/team-kick', { teamEpoch, id: secondPlayer.player.id }, auth(firstPlayer), 401);
   const roster = await call('platform/admin/teams', undefined, host);
   assert.deepEqual(roster.members, [first.member, second.member]);
-  const moved = await call('platform/team/join', { ...join, teamIndex: 1 }, auth(amy));
+  const moved = await call('platform/team/join', { ...join, teamIndex: 1 }, auth(firstPlayer));
   assert.deepEqual(moved.member, { ...first.member, teamIndex: 1 });
-  assert.deepEqual((await teams(amy)).me, moved.member);
+  assert.deepEqual((await teams(firstPlayer)).me, moved.member);
   assert.deepEqual((await teams()).teams.map(t => t.count), [1, 1]);
-  await call('platform/team/leave', { teamEpoch }, auth(amy));
-  assert.equal((await teams(amy)).me, null);
-  await call('platform/admin/team-kick', { teamEpoch, id: chelsea.player.id }, host);
-  assert.equal((await teams(chelsea)).me, null);
+  await call('platform/team/leave', { teamEpoch }, auth(firstPlayer));
+  assert.equal((await teams(firstPlayer)).me, null);
+  await call('platform/admin/team-kick', { teamEpoch, id: secondPlayer.player.id }, host);
+  assert.equal((await teams(secondPlayer)).me, null);
   assert.deepEqual((await teams()).teams.map(t => t.count), [0, 0]);
-  for (const player of [amy, chelsea]) {
+  for (const player of [firstPlayer, secondPlayer]) {
     assert.equal((await teams(player)).character.id, player.player.characterId);
     assert.equal((await call('platform/team/join', join, auth(player))).member.id, player.player.id);
   }
@@ -178,13 +216,13 @@ test('returning players keep a team through character changes until removed from
   const { teamEpoch } = await select({ game: 'big-tv', joinMode: 'team' });
   const join = { teamEpoch, teamIndex: 0 };
   const { member } = await call('platform/team/join', join, headers);
-  assert.equal(member.name, 'Amy');
+  assert.equal(member.name, '成員甲');
   await call('platform/join', teamCharacter(teamEpoch, 'character_03'), headers);
-  assert.deepEqual((await teams(session)).me, { ...member, name: 'Chelsea', characterId: 'character_03' });
+  assert.deepEqual((await teams(session)).me, { ...member, name: '成員乙', characterId: 'character_03' });
   await select({ game: 'undercover' });
   await call('platform/join', { characterId: 'character_04' }, headers);
   await select({ game: 'big-tv' });
-  assert.deepEqual((await teams(session)).me, { ...member, name: 'Tommy', characterId: 'character_04' });
+  assert.deepEqual((await teams(session)).me, { ...member, name: '企鵝', characterId: 'character_04' });
   await select({ game: 'undercover' });
   await call('platform/admin/kick', { playerId: session.player.id }, host);
   await select({ game: 'big-tv' });
@@ -199,13 +237,13 @@ test('legacy nickname-only registrations never claim the character with that nam
   const { teamEpoch } = await select({ game: 'big-tv', joinMode: 'team' });
   await config(['Red', 'Blue']);
   const key = 'teams/' + teamEpoch + '/big-tv';
-  await getStore({ name: 'wwyf-platform' }).setJSON(key, {
-    members: [{ id: 'old-id', tokenHash: 'legacy', name: 'Amy', teamIndex: 0 }],
+  await store().setJSON(key, {
+    members: [{ id: 'old-id', tokenHash: 'legacy', name: '成員甲', teamIndex: 0 }],
   });
   assert.equal((await teams()).teams[0].count, 0);
-  const amy = await call('platform/join', teamCharacter(teamEpoch, 'character_02'));
-  assert.equal((await teams(amy)).me, null);
-  const { member } = await call('platform/team/join', { teamEpoch, teamIndex: 1 }, auth(amy));
+  const firstPlayer = await call('platform/join', teamCharacter(teamEpoch, 'character_02'));
+  assert.equal((await teams(firstPlayer)).me, null);
+  const { member } = await call('platform/team/join', { teamEpoch, teamIndex: 1 }, auth(firstPlayer));
   const admin = await call('platform/admin/teams', undefined, host);
   assert.deepEqual(admin.members, [member]);
   assert.deepEqual(admin.teams.map(t => t.count), [0, 1]);
@@ -265,30 +303,30 @@ test('switching entry mode retires the team but preserves the character until th
   const { teamEpoch } = await select({ game: 'big-tv', joinMode: 'team' });
   const input = { teamEpoch, teamIndex: 0 };
   const pick = teamCharacter(teamEpoch, 'character_02');
-  const amy = await call('platform/join', pick);
-  const { member } = await call('platform/team/join', input, auth(amy));
+  const firstPlayer = await call('platform/join', pick);
+  const { member } = await call('platform/team/join', input, auth(firstPlayer));
   assert.equal((await select({ theme: 'seaside@v1' })).teamEpoch, teamEpoch);
-  assert.deepEqual((await teams(amy)).me, member);
+  assert.deepEqual((await teams(firstPlayer)).me, member);
   await select({ game: 'undercover' });
-  await call('platform/team/join', input, auth(amy), 409);
-  await call('undercover/join', { characterId: pick.characterId }, auth(amy));
+  await call('platform/team/join', input, auth(firstPlayer), 409);
+  await call('undercover/join', { characterId: pick.characterId }, auth(firstPlayer));
   assert.equal((await select({ game: 'big-tv' })).joinMode, 'team');
-  assert.deepEqual((await teams(amy)).me, member);
+  assert.deepEqual((await teams(firstPlayer)).me, member);
   const next = await select({ joinMode: 'captain' });
   assert.notEqual(next.teamEpoch, teamEpoch);
-  assert.equal((await teams(amy)).me, null);
+  assert.equal((await teams(firstPlayer)).me, null);
   assert.equal((await call('platform/team/join', input, undefined, 409)).error, 'stale_team');
   const captain = await call('platform/team/join', { ...input, teamEpoch: next.teamEpoch });
   const again = await select({ joinMode: 'team' });
-  assert.equal((await teams(amy)).character.id, pick.characterId);
-  assert.equal((await teams(amy)).me, null);
-  await call('platform/join', pick, auth(amy), 409);
-  await call('platform/team/join', input, auth(amy), 409);
+  assert.equal((await teams(firstPlayer)).character.id, pick.characterId);
+  assert.equal((await teams(firstPlayer)).me, null);
+  await call('platform/join', pick, auth(firstPlayer), 409);
+  await call('platform/team/join', input, auth(firstPlayer), 409);
   await call('platform/team/join', { ...input, teamEpoch: again.teamEpoch }, auth(captain), 401);
-  await call('platform/team/join', { ...input, teamEpoch: again.teamEpoch }, auth(amy));
+  await call('platform/team/join', { ...input, teamEpoch: again.teamEpoch }, auth(firstPlayer));
   const reset = await call('platform/admin/clear', {}, host);
   assert.notEqual(reset.night.teamEpoch, again.teamEpoch);
-  assert.equal((await teams(amy)).character, null);
+  assert.equal((await teams(firstPlayer)).character, null);
   assert.equal((await teams()).teams[0].count, 0);
 });
 
@@ -316,9 +354,9 @@ test('a shared character survives re-entry and game switches, then a kick frees 
   await call('undercover/join', input, auth(replacement));
 });
 
-test('legacy joins use the shared account and keep private game progress through a theme change', async () => {
+test('direct WWYF joins use the shared account and keep private game progress through a theme change', async () => {
   const input = { characterId: 'character_03' };
-  const session = await call('join', input);
+  const session = await call('wwyf/join', input);
   const headers = auth(session);
   assert.equal((await call('platform/me', undefined, headers)).player.id, session.player.id);
   await call('wwyf/admin/role', { playerId: session.player.id, role: '真正領袖' }, host);
@@ -382,7 +420,7 @@ test('waiting-game actions follow the active game and a theme change keeps an un
   assert.ok(!publicState.players.some(p => 'word' in p || 'role' in p));
 });
 
-const rosterStore = getStore({ name: 'wwyf-platform' });
+const rosterStore = store();
 const readRoster = () => call('platform/admin/roster', undefined, host);
 const editCharacter = (action, data, status = 200) => call('platform/admin/character-' + action, data, host, status);
 const iconMap = chars => Object.fromEntries(chars.map(c => [c.id, c.iconId]));

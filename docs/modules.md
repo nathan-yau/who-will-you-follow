@@ -59,7 +59,7 @@
 `netlify/lib/lifecycle.mjs` 依登錄表分派請求，並在載入時檢查各模組的必要匯出。
 `games/<id>/server/api.mjs` 需要實作以下介面。
 
-- 所有遊戲匯出 `handle(req, path, context)` 和 `clearNight()`。後者用於舊版無群組資料，需自行清除活動資料並保留設定。
+- 所有遊戲匯出 `handle(req, path, context)` 和 `clearNight()`。控制台開新活動時會切換該群組的活動版本，並清理上一個版本的活動資料，保留群組設定。
 - 可用 `netlify/lib/game-handler.mjs` 的 `createGameHandler({ id, routes, store, getMeta })` 建立 `handle`。路由以 `'GET admin/state'` 等字串為鍵，函式接收 `(req, s, context)`，回傳可序列化的資料。
 - 共用層會驗證主持人身份並拒絕已切換遊戲的玩家寫入。各遊戲要驗證玩家身份、各階段可做的動作和輸入內容，分開回傳 TV 公開資料、個人資訊及主持人資料。
 - 個人遊戲用 `enterIndividual(req, s, id, initial)` 處理 `POST join`，匯出 `refreshParticipant(player)` 和 `removeParticipant(id)`，讓平台同步改名、換角及移除玩家。

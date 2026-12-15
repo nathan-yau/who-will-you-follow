@@ -123,10 +123,6 @@
     [['battleNext', 'next'], ['battleReplay', 'replay'], ['battleSkip', 'skip'], ['battleReturn', 'resume']].forEach(function (pair) {
       $(pair[0]).onclick = function () { if (!this.disabled) return command(pair[1]); };
     });
-    $('battleAddCharacter').onclick = function () {
-      // The existing data-host-go handler opens the characters tab.
-      $('characterViews').querySelector('[data-char-view="add"]').click();
-    };
 
     function levels() {
       ['Music', 'Sound'].forEach(function (name) {

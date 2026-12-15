@@ -21,7 +21,7 @@
   var page = 0;         // thumbnail page shown
   var taken = {};       // characterId -> true (taken by someone else)
   var joining = false;
-  var HOST_ID = 'character_01';   // host: shown first, never joinable (easter egg)
+  var HOST_ID = null;   // A reserved host never counts as a playable character.
   var Q = new URLSearchParams(location.search);
   var teamNight = null;  // entry mode + team epoch captured when the picker opened
   var active = null;            // active game manifest
@@ -29,7 +29,6 @@
   var nicknameEdited = false;
   function showNickname(player) {
     document.querySelector('section.ready').hidden = true;
-    $('nicknameField').hidden = false;
     var input = $('nickname');
     input.addEventListener('input', function () { nicknameEdited = true; });
     input.addEventListener('keydown', function (e) {
@@ -72,7 +71,7 @@
     hint.lang = 'zh-Hant';
     hint.textContent = full ? '角色已滿' : changing ? '更換角色' : '每人入隊';
     document.querySelector('.ready').setAttribute('aria-label', hint.textContent);
-    document.querySelector('.ready__text').innerHTML = full ? '請主持人新增角色後，<br>再重新載入。' :
+    document.querySelector('.ready__text').innerHTML = full ? '等候有角色可選後，<br>再重新載入。' :
       changing ? '更換角色後，<br>你仍會留在原來的隊伍。' : '下一步選擇隊伍，<br>用角色名稱加入。';
     document.querySelector('.cs-sub').textContent = full ? '目前所有角色都已被選走' :
       changing ? '為你的隊伍選擇新角色' : '第 1 步 / 共 2 步　選擇你的角色';
@@ -94,7 +93,9 @@
       els.sprite.classList.remove('pop'); void els.sprite.offsetWidth; els.sprite.classList.add('pop');
       [els.name, els.tagline].forEach(function (e) { e.classList.add('out'); });
       setTimeout(function () {
-        els.nameText.textContent = c.name; els.tagline.textContent = c.tagline || '';
+        if (list[sel] === c) {
+          els.nameText.textContent = c.name; els.tagline.textContent = c.tagline || '';
+        }
         [els.name, els.tagline].forEach(function (e) { e.classList.remove('out'); });
       }, 140);
     } else {
@@ -322,10 +323,25 @@
       if ($('characterPage').hidden) return;
       HOST_ID = data.host;
       var next = data.characters.filter(function (c) { return c.id && !c.removed; });
-      var key = JSON.stringify(next.map(function (c) { return [c.id, c.name, c.tagline]; }));
+      var key = JSON.stringify([HOST_ID, next.map(function (c) { return [c.id, c.name, c.tagline]; })]);
       // Image-only updates already applied in place. Preserve the browsed page and focus.
-      if (key === rosterKey || !next.length) return;
+      if (key === rosterKey) return;
       rosterKey = key;
+      // Keep watching the roster even when the host is the only visible entry.
+      var playable = next.some(function (c) { return c.id !== HOST_ID; });
+      $('rosterWait').hidden = playable;
+      $('nicknameField').hidden = $('nickname').disabled = !playable || !!teamNight;
+      els.prev.disabled = els.next.disabled = els.join.disabled = !playable;
+      if (!playable) {
+        list = [];
+        sel = page = 0;
+        if (eggEl) eggEl.classList.remove('show');
+        $('rosterWaitTitle').textContent = '等候主持人開放角色';
+        $('rosterWaitHint').hidden = false;
+        els.nameText.textContent = els.tagline.textContent = '';
+        els.row.innerHTML = els.dots.innerHTML = '';
+        return;
+      }
       var me = GameAPI.getPlayer(), current = list[sel] && list[sel].id;
       var saved = current || (me && me.characterId) || load();
       list = next.sort(function (a, b) {

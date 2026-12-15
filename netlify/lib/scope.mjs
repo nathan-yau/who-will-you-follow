@@ -1,6 +1,6 @@
 // A request always owns one immutable routing identity. No process-wide "active group".
-// The original deployment retains its stores. New groups share a prefixed
-// platform store and one prefixed store per registered game.
+// Only named groups have platform and game storage. Directory requests
+// intentionally have no group and cannot fall back to unprefixed stores.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { getStore } from '@netlify/blobs';
 import registry from '../../games/registry.json' with { type: 'json' };
@@ -8,12 +8,10 @@ import registry from '../../games/registry.json' with { type: 'json' };
 const activityStores = ['wwyf-platform', ...registry.games.map(game => game.store)];
 
 const requests = new AsyncLocalStorage();
-export const DEFAULT_GROUP = Object.freeze({
-  id: 'default', code: 'default', name: '原有群組', legacy: true, generation: 0, authVersion: 0,
-});
-export const scope = () => requests.getStore() || DEFAULT_GROUP;
+export const scope = () => requests.getStore();
 export function withGroup(group, fn) {
-  return requests.run({ ...group, generation: group.legacy ? 0 : 1 }, fn);
+  if (!group?.id || group.legacy || group.code === 'default') throw new Error('A named group is required');
+  return requests.run({ ...group, generation: 1 }, fn);
 }
 
 const raw = name => getStore({ name, consistency: 'strong' });
@@ -21,8 +19,7 @@ export const directory = () => raw('tl-directory');
 const livePrefix = (id, generation) => 'groups/' + id + '/live/' + generation + '/';
 
 export function scopedStore(name, persistentKeys = []) {
-  const { legacy, id, generation } = scope();
-  if (legacy) return raw(name);
+  const { id, generation } = scope();
   const store = raw('tl-' + name);
   const settings = 'groups/' + id + '/settings/';
   const live = livePrefix(id, generation);

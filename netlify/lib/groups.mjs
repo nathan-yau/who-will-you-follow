@@ -1,15 +1,15 @@
 // Directory records are never returned verbatim. The short code is a public
 // address; private storage and admin tokens use an independent immutable id.
 import { randomBytes } from 'node:crypto';
-import { DEFAULT_GROUP, scope, directory } from './scope.mjs';
+import { scope, directory } from './scope.mjs';
 import {
   adminLogin, verifyAdmin, issueAdminToken, checkPassword, clientIp, sha,
   body, rid, now, update, fail, listKeys,
 } from './core.mjs';
 import { hashPassword } from './passwords.mjs';
 
-const describe = ({ code, name, legacy, disabled, createdAt }) => ({
-  code, name, legacy: !!legacy, disabled: !!disabled, createdAt: createdAt || 0,
+const describe = ({ code, name, disabled, createdAt }) => ({
+  code, name, disabled: !!disabled, createdAt: createdAt || 0,
 });
 const missing = () => fail(404, 'unknown_group', '找不到這個群組，請核對群組碼');
 function groupKey(code) {
@@ -17,9 +17,8 @@ function groupKey(code) {
   return 'groups/' + code;
 }
 export async function groupByCode(code) {
-  if (code === DEFAULT_GROUP.code) return DEFAULT_GROUP;
   const group = await directory().get(groupKey(code), { type: 'json' });
-  if (!group) missing();
+  if (!group || group.legacy || group.code !== code) missing();
   if (group.disabled) fail(403, 'group_disabled', '這個群組已停用，請聯絡平台總管理員');
   return group;
 }
@@ -51,7 +50,10 @@ async function createGroup(req, context) {
   const credential = await hashPassword(password);
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomBytes(4).toString('hex');
-    const group = { code, id: rid(16), name, credential, disabled: false, createdAt: now(), authVersion: 1 };
+    // Record this on the group itself. An older group may still have no
+    // roster document, even after hosts have run several activities.
+    const group = { code, id: rid(16), name, credential, disabled: false, createdAt: now(), authVersion: 1,
+      rosterPreset: 'hostOnly' };
     const result = await store.setJSON(groupKey(code), group, { onlyIfNew: true });
     if (result.modified) return { group: describe(group), ...issueAdminToken(group) };
   }
@@ -79,28 +81,45 @@ async function editGroup(b, caller) {
 export async function changeGroupPassword(req, context) {
   const caller = scope();
   const user = verifyAdmin(req);
-  if (caller.legacy || user.role !== 'admin') fail(403, 'forbidden', '請從平台管理設定密碼');
+  if (user.role !== 'admin') fail(403, 'forbidden', '請從平台管理設定密碼');
   const b = await body(req);
   const password = validatePassword(b.password);
   await checkPassword(req, context, b.currentPassword, false, true);
   return issueAdminToken(await editGroup({ code: caller.code, password }, caller));
 }
 
+async function listGroups() {
+  const s = directory();
+  const keys = (await listKeys(s, 'groups/')).filter(key => /^groups\/[a-z0-9]{8}$/.test(key));
+  const groups = [];
+  for (let i = 0; i < keys.length; i += 20) {
+    const batch = await Promise.all(keys.slice(i, i + 20).map(k => s.get(k, { type: 'json' })));
+    groups.push(...batch.filter((g, j) => g && !g.legacy && 'groups/' + g.code === keys[i + j]).map(describe));
+  }
+  return groups;
+}
+
+// Phones opening the picker together can share a read. Never cache a completed
+// directory or expose admin metadata, including for a system administrator.
+let pendingPicker;
+function joinableGroups() {
+  if (!pendingPicker) {
+    pendingPicker = listGroups().then(groups => ({
+      groups: groups.filter(g => !g.disabled)
+        .sort((a, b) => b.createdAt - a.createdAt || a.code.localeCompare(b.code))
+        .map(({ code, name }) => ({ code, name })),
+    })).finally(() => { pendingPicker = undefined; });
+  }
+  return pendingPicker;
+}
+
 export async function systemRoute(req, path, context) {
   const key = req.method + ' ' + path;
   if (key === 'POST login') return adminLogin(req, context, true);
   if (key === 'POST groups') return createGroup(req, context);
+  if (key === 'GET joinable') return joinableGroups();
   verifyAdmin(req, true);
   if (key === 'POST update') return { group: describe(await editGroup(await body(req))) };
-  if (key === 'GET groups') {
-    const s = directory();
-    const keys = (await listKeys(s, 'groups/')).filter(key => /^groups\/[a-z0-9]{8}$/.test(key));
-    const groups = [describe(DEFAULT_GROUP)];
-    for (let i = 0; i < keys.length; i += 20) {
-      const batch = await Promise.all(keys.slice(i, i + 20).map(k => s.get(k, { type: 'json' })));
-      groups.push(...batch.filter(Boolean).map(describe));
-    }
-    return { groups };
-  }
+  if (key === 'GET groups') return { groups: await listGroups() };
   fail(404, 'not_found', '找不到此 API');
 }

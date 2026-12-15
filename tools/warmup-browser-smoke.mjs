@@ -242,11 +242,16 @@ async function gameSmoke(browser, ns, adventure) {
   const gen = { 'X-Group-Generation': '1' };
   const host = { ...gen, 'X-Admin-Token': token };
   await api(scope + 'platform/admin/night', { game }, host);
-  const account = await api(scope + 'platform/join', { characterId: 'character_02', ...(classic && { nickname: '阿晴' }) }, gen);
+  const fresh = await api(scope + 'platform/roster', null, gen);
+  assert.deepEqual(fresh.characters.map(c => c.id), [fresh.host]);
+  const add = name => api(scope + 'platform/admin/character-add', { name }, host);
+  const firstAnimal = await add('白兔');
+  const secondAnimal = await add('捲毛小狗');
+  const account = await api(scope + 'platform/join', { characterId: firstAnimal.id, ...(classic && { nickname: '阿晴' }) }, gen);
   const user = { ...account.player, token: account.token, generation: 1 };
   await api(scope + ns + '/join', { characterId: user.characterId },
     { ...gen, 'X-Player-Id': user.id, 'X-Player-Token': user.token });
-  const second = await api(scope + 'platform/join', { characterId: 'character_03', ...(classic && { nickname: '阿晴' }) }, gen);
+  const second = await api(scope + 'platform/join', { characterId: secondAnimal.id, ...(classic && { nickname: '阿晴' }) }, gen);
   const remote = { ...second.player, token: second.token, generation: 1 };
   await api(scope + ns + '/join', { characterId: remote.characterId },
     { ...gen, 'X-Player-Id': remote.id, 'X-Player-Token': remote.token });

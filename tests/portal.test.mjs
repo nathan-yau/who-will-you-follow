@@ -19,25 +19,35 @@ function storage() {
 
 // Run the production route selection, platform scripts and submit handler in
 // page order. Only the DOM, clock, QR encoder, storage and network are stubs.
-function portal(query = '') {
+function portal(query = '', entry) {
   const elements = new Map(), requests = [], destinations = [], timers = [];
   const location = new URL(query, base);
   location.assign = url => destinations.push(url);
+  location.replace = url => destinations.push(url);
+  const history = { replaceState(_state, _title, path) { location.href = new URL(path, location).href; } };
+  function node() {
+    const parts = new Map();
+    return {
+      children: [], hidden: true, setAttribute() {}, removeAttribute() {}, focus() {},
+      replaceChildren() { this.children = []; },
+      append(child) { this.children.push(child); },
+      querySelector(key) { if (!parts.has(key)) parts.set(key, node()); return parts.get(key); },
+      showModal() { this.open = true; },
+      close() { this.open = false; this.onclose?.(); },
+    };
+  }
   function element(id) {
-    if (!elements.has(id)) elements.set(id, {
-      hidden: true, setAttribute() {}, removeAttribute() {}, replaceChildren() {}, focus() {},
-      remove() { elements.set(id, null); },
-    });
+    if (!elements.has(id)) elements.set(id, { ...node(), remove() { elements.set(id, null); } });
     return elements.get(id);
   }
   const document = {
-    baseURI: location.href, documentElement: { dataset: { gnRole: html.match(/data-gn-role="([^"]+)"/)[1] } },
+    baseURI: location.href, documentElement: { dataset: { gnRole: entry || html.match(/data-gn-role="([^"]+)"/)[1] } },
     head: { appendChild() {} }, body: {}, addEventListener() {}, querySelectorAll: () => [],
-    querySelector: element, getElementById: element, createElement: () => ({ setAttribute() {} }),
+    querySelector: element, getElementById: element, createElement: node,
   };
   const ctx = createContext({
-    URL, URLSearchParams, AbortController, location, document, localStorage: storage(), sessionStorage: storage(),
-    GameTheme: { onChange() {} }, addEventListener() {}, setTimeout() {}, clearTimeout() {},
+    URL, URLSearchParams, AbortController, location, history, document, localStorage: storage(), sessionStorage: storage(),
+    GameTheme: { onChange() {}, iconStyle: () => 'meadow' }, addEventListener() {}, setTimeout() {}, clearTimeout() {},
     setInterval(callback) { timers.push(callback); },
     fetch(url, options) {
       const { promise, resolve } = Promise.withResolvers();
@@ -52,6 +62,7 @@ function portal(query = '') {
   ctx.window = ctx;
   for (const [, attributes, inline] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
     const src = attributes.match(/src="([^"?]+)/)?.[1];
+    if (entry && !['platform/js/group.js', 'platform/js/api.js'].includes(src)) continue;
     if (src && !src.startsWith('platform/js/')) continue;
     document.currentScript = { src: new URL(src || '', base).href, dataset: {}, getAttribute: () => 'platform' };
     runInContext(src ? read(src) : inline, ctx, { filename: src || 'index.html' });
@@ -59,11 +70,11 @@ function portal(query = '') {
   return { ctx, group: ctx.GameGroup, element, requests, destinations, timers };
 }
 
-test('public home waits for a code without polling the original game or listing groups', () => {
+test('public home waits for user input without polling a game or preloading the picker', () => {
   const { element, requests, timers } = portal();
   assert.equal(element('home').hidden, false);
   assert.equal(element('player'), null);
-  assert.equal(element('legacyGroup').href, base + '?g=default');
+  assert.doesNotMatch(element('home').innerHTML, /legacyGroup|原有群組/);
   assert.equal(element('createGroup').href, base + 'system/#create');
   assert.equal(element('systemLogin').href, base + 'system/#login');
   assert.equal(element('hostAccess').href, base + 'system/');
@@ -72,13 +83,111 @@ test('public home waits for a code without polling the original game or listing 
   assert.equal(requests.length, 0);
 });
 
-test('an explicit link bypasses the public home and loads only its own game', () => {
-  for (const [code, path] of [['default', '/api/platform/night'], ['AB12CD34', '/api/groups/ab12cd34/platform/night']]) {
-    const { element, requests } = portal('?g=' + code);
-    assert.equal(element('home'), null);
-    assert.equal(element('player').hidden, false);
-    assert.deepEqual(requests.map(r => r.url), [path]);
+test('group picker filters names and codes locally, then verifies the selected group before entering', async () => {
+  const { element, requests, destinations } = portal();
+  const rows = () => element('joinableGroups').children.map(li => li.children[0]);
+  const find = value => { element('groupSearch').value = value; element('groupSearch').oninput(); };
+  element('browseGroups').onclick();
+  const request = requests.shift();
+  assert.equal(request.url, '/api/system/joinable');
+  assert.equal(request.options.credentials, 'omit');
+  assert.equal(request.options.headers, undefined);
+  request.resolve({ ok: true, json: async () => ({ groups: [
+    { name: '原有群組', code: 'default' }, { name: '週末', code: 'weekend1' },
+    { name: '週末', code: 'weekend2' }, { name: '無效', code: 'bad&code' },
+  ] }) });
+  await setImmediate();
+  assert.equal(rows().length, 2);
+  find('週末');
+  assert.deepEqual(rows().map(row => row.querySelector('small').textContent), ['weekend1', 'weekend2']);
+  find('不存在');
+  assert.equal(rows().length, 0);
+  find(' END2 ');
+  assert.equal(rows().length, 1);
+  assert.equal(requests.length, 0);
+  rows()[0].onclick();
+  const verify = requests.shift();
+  assert.equal(verify.url, '/api/groups/weekend2/platform/night');
+  verify.resolve({ status: 403 });
+  await setImmediate();
+  assert.equal(rows().length, 0);
+  assert.match(element('pickerStatus').textContent, /停用/);
+  assert.deepEqual(destinations, []);
+  find('週末');
+  rows()[0].onclick();
+  requests.shift().resolve({ ok: true, json: async () => ({ night: { group: { code: 'weekend1' } } }) });
+  await setImmediate();
+  assert.deepEqual(destinations, [base + '?g=weekend1']);
+});
+
+test('picker closes safely during a fetch, retries errors and ignores a retired group', async () => {
+  const { element, requests, destinations } = portal();
+  element('browseGroups').onclick();
+  const stale = requests.shift();
+  element('closePicker').onclick();
+  assert.ok(stale.options.signal.aborted);
+  element('browseGroups').onclick();
+  requests.shift().resolve({ ok: false, status: 503 });
+  await setImmediate();
+  assert.equal(element('reloadGroups').disabled, false);
+  assert.match(element('pickerStatus').textContent, /未能載入/);
+  element('reloadGroups').onclick();
+  requests.shift().resolve({ ok: true, json: async () => ({ groups: [{ code: 'default', name: '原有群組' }] }) });
+  await setImmediate();
+  stale.resolve({ ok: true, json: async () => ({ groups: [{ code: 'old12345', name: 'Old' }] }) });
+  await setImmediate();
+  assert.equal(element('joinableGroups').children.length, 0);
+  assert.deepEqual(destinations, []);
+});
+
+test('retired root invitations open a clean home without loading a game', () => {
+  for (const query of ['?g=default', '?g=DEFAULT&token=private#old']) {
+    const { element, ctx, group, requests } = portal(query);
+    assert.equal(ctx.location.href, base);
+    assert.equal(element('home').hidden, false);
+    assert.equal(group.scoped, false);
+    assert.equal(requests.length, 0);
   }
+});
+
+test('old bookmarks require a group choice and cannot send stale player or host credentials', async () => {
+  for (const [role, path, target] of [
+    ['picker', 'characters/', ''], ['phone', 'games/undercover/phone/', ''],
+    ['admin', 'admin/', 'system/'], ['admin', 'games/big-tv/admin/', 'system/'],
+    ['tv-shell', 'tv/', 'system/'], ['tv', 'games/who-will-you-follow/tv/', 'system/'],
+  ]) {
+    for (const suffix of ['', '?g=default&token=private#old']) {
+      const { ctx, group, destinations, requests } = portal(path + suffix, role);
+      assert.equal(group.closed, true);
+      assert.deepEqual(destinations, [base + target]);
+      ctx.localStorage.setItem('wwyf.admin', 'old');
+      ctx.localStorage.setItem('wwyf.player', JSON.stringify({ id: 'old', token: 'old' }));
+      ctx.sessionStorage.setItem('tl.system', 'system');
+      assert.equal(group.adminToken(), '');
+      assert.equal(ctx.GameAPI.getPlayer(), null);
+      await assert.rejects(ctx.GameAPI.platform('GET', '/night'));
+      assert.equal(requests.length, 0);
+    }
+    const { group, destinations } = portal(path + '?g=AB12CD34', role);
+    assert.equal(group.closed, false);
+    assert.equal(group.apiRoot(), '/api/groups/ab12cd34');
+    assert.equal(group.key('wwyf.admin'), 'tl.ab12cd34.wwyf.admin');
+    assert.deepEqual(destinations, []);
+    assert.equal(portal(path + '?g=', role).group.closed, true);
+  }
+  for (const [role, path] of [['system', 'system/'], ['system', 'system/?g=ab12cd34'], ['app', 'games/photo-pick/']]) {
+    const { group, destinations } = portal(path, role);
+    assert.equal(group.closed, false);
+    assert.equal(group.scoped, false);
+    assert.deepEqual(destinations, []);
+  }
+});
+
+test('an explicit link bypasses the public home and loads only its own game', () => {
+  const { element, requests } = portal('?g=AB12CD34');
+  assert.equal(element('home'), null);
+  assert.equal(element('player').hidden, false);
+  assert.deepEqual(requests.map(r => r.url), ['/api/groups/ab12cd34/platform/night']);
   for (const code of ['', 'invalid', 'ab12cd34%2F']) {
     const { group, requests } = portal('?g=' + code);
     assert.equal(group.closed, true);
@@ -92,9 +201,9 @@ test('links and QR codes preserve the deployment path without carrying credentia
   assert.equal(group.joinQR(), base + '?g=abcd1234');
   for (const [role, path] of [['phone', ''], ['admin', 'admin/'], ['tv', 'tv/']]) {
     assert.equal(group.link('ab12cd34', role), base + path + '?g=ab12cd34');
-    assert.equal(group.link('default', role), base + (path || '?g=default'));
+    assert.throws(() => group.link('default', role));
   }
-  assert.equal(portal('?g=default').group.joinQR(), base + '?g=default');
+  assert.throws(() => portal('?g=default').group.joinQR());
   assert.equal(group.url('system/#login'), base + 'system/#login');
   assert.equal(group.url('https://other.test/'), 'https://other.test/');
   assert.throws(() => group.link('bad&code', 'phone'));

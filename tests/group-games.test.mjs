@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import catalog from '../shared/characters/icons/catalog.json' with { type: 'json' };
 import { installMemoryStore } from './memory-store.mjs';
 
 installMemoryStore();
@@ -35,14 +36,56 @@ async function createGroup(name) {
     generation++;
   };
   const select = game => call('platform/admin/night', { game });
+  const add = async name => (await call('platform/admin/character-add', { name })).id;
   const join = async (game, characterId) => {
     const { player, token } = await call('platform/join', { characterId });
     const headers = { 'X-Player-Id': player.id, 'X-Player-Token': token };
     await call(game + '/join', { characterId }, { headers });
     return { headers, id: player.id };
   };
-  return { call, reset, select, join, host: { 'X-Admin-Token': token } };
+  return { call, reset, select, add, join, host: { 'X-Admin-Token': token } };
 }
+
+test('a host-only group can add 59 players, fill the lobby and retain roster changes across activities', async () => {
+  const g = await createGroup('Full roster');
+  const warmup = async () => (await g.call('wwyf/admin/warmup')).battle;
+  const initial = await warmup();
+  assert.equal(initial.capacity, 0);
+  assert.equal(initial.joined, 0);
+  const ids = [];
+  for (let i = 1; i <= 59; i++) ids.push(await g.add('玩家 ' + i));
+  const { characters, host, iconRevision } = await g.call('platform/roster');
+  assert.equal(host, 'character_01');
+  assert.deepEqual(characters.map(c => c.id), [host, ...ids]);
+  assert.deepEqual(characters.map(c => c.iconId).sort(), catalog.icons.map(c => c.id).sort());
+  assert.equal(characters[0].iconId, '01');
+  await g.call('platform/join', { characterId: host }, { status: 400 });
+  await Promise.all(ids.map(id => g.join('wwyf', id)));
+  const full = await warmup();
+  assert.equal(full.joined, 59);
+  assert.equal(full.capacity, 59);
+  assert.deepEqual((await g.call('wwyf/mini/state')).players.map(p => p.characterId).sort(), [...ids].sort());
+  const id = ids[0];
+  const [firstIcon, lastIcon] = [characters[1].iconId, characters.at(-1).iconId];
+  await g.call('platform/admin/character-icon', { id, iconId: lastIcon, expectedRevision: iconRevision });
+  await g.call('platform/admin/character-rename', { id, name: '第一位' });
+  await g.call('platform/admin/character-remove', { id });
+  const rejected = await g.call('platform/admin/character-add', { name: '額外名額' }, { status: 409 });
+  assert.equal(rejected.error, 'icons_full');
+  await g.reset();
+  const empty = await warmup();
+  assert.equal(empty.joined, 0);
+  assert.equal(empty.capacity, 58);
+  await g.call('platform/join', { characterId: id }, { status: 400 });
+  await g.call('platform/admin/character-restore', { id });
+  const restored = (await g.call('platform/roster')).characters;
+  assert.equal(restored[0].name, '主持人');
+  assert.equal(restored[1].name, '第一位');
+  assert.equal(restored[1].iconId, lastIcon);
+  assert.equal(restored.at(-1).iconId, firstIcon);
+  assert.equal((await warmup()).capacity, 59);
+  await g.join('wwyf', id);
+});
 
 test('WWYF simultaneous TVs, phones, role counts, clues and realtime capabilities stay with the group', async () => {
   const groups = await Promise.all([createGroup('WW-one'), createGroup('WW-two')]);
@@ -51,7 +94,7 @@ test('WWYF simultaneous TVs, phones, role counts, clues and realtime capabilitie
     await g.select('who-will-you-follow');
     await g.call('wwyf/admin/config', { roles: { '真正領袖': 1, '假領袖': i } });
     await g.call('wwyf/admin/content', { r2: { mystery: 'clue-' + i } });
-    const phone = await g.join('wwyf', 'character_02');
+    const phone = await g.join('wwyf', await g.add('玩家'));
     await g.call('wwyf/mini/act', { push: i + 1, seq: 1 }, phone);
     return phone;
   }));
@@ -96,7 +139,7 @@ test('Undercover keeps word pairs per group and only clears the selected group�
   const games = await Promise.all(groups.map(async (g, i) => {
     await g.select('undercover');
     await g.call('undercover/admin/config', { civWord: 'civ-' + i, ucWord: 'spy-' + i });
-    for (const id of ['character_02', 'character_03', 'character_04']) await g.join('undercover', id);
+    for (const name of ['小兔', '小狗', '小貓']) await g.join('undercover', await g.add(name));
     await g.call('undercover/admin/deal', {});
     const state = await g.call('undercover/admin/state');
     assert.deepEqual(state.players.map(p => p.word).sort(), ['civ-' + i, 'civ-' + i, 'spy-' + i]);
