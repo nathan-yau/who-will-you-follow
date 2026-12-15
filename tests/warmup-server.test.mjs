@@ -381,7 +381,38 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     for (const p of result.players) assert.deepEqual(p.events.map(e => e.q), [1, 2, 3]);
   });
 
-  test(ns + ' refreshes only the current authenticated warm-up room and invalidates old signaling', async () => {
+  async function checkHandover(t, g, api, phone) {
+    const { gameId, battle } = await api(state);
+    const me = async () => (await api('me', undefined, phone)).rt;
+    const claim = device => api('admin/battle-sync',
+      { gameId, epoch: battle.epoch, version: battle.version, device, seq: 1 }, g.host);
+    const report = (device, data, headers = g.host) => api('rt-status', { gameId, device, ...data }, headers);
+    const a = 'first-tv-host-device', b = 'other-tv-host-device';
+    const owner = await claim(a);
+    assert.ok(owner.primary);
+    assert.ok(!(await claim(b)).primary);
+    assert.ok((await report(a, { state: 'ably' })).ok);
+    for (const [device, headers] of [[null, {}], [a, {}], [b, g.host], [owner.battle.leader, g.host]]) {
+      assert.equal((await report(device, { state: 'poll' }, headers)).ok, false);
+    }
+    assert.ok((await me()).active);
+    assert.ok((await api('rt-ready')).active);
+    const local = (await api('admin/local', { on: true }, g.host)).rt.localRoom;
+    assert.ok((await report(a, { state: 'ably', local })).ok);
+    assert.equal((await me()).local, local);
+    assert.ok(!JSON.stringify(await me()).includes(a));
+    const afterLease = Date.now() + 7000;
+    t.mock.method(Date, 'now', () => afterLease);
+    assert.equal((await me()).local, undefined);
+    assert.ok((await claim(b)).primary);
+    assert.ok(!(await api('rt-ready')).active);
+    assert.equal((await api('admin/warmup', undefined, g.host)).report, null);
+    assert.ok(!(await report(a, { state: 'ably', local })).ok);
+    assert.ok((await report(b, { state: 'ably', local })).ok);
+    assert.equal((await me()).local, local);
+  }
+
+  test(ns + ' refreshes only the current authenticated warm-up room and invalidates old signaling', async t => {
     process.env.ABLY_API_KEY = key;
     const g = await group('refresh-' + ns);
     await g.select(game);
@@ -407,6 +438,8 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     assert.equal((await api('me', undefined, phone)).rt.local, next.rt.localRoom);
     await api('admin/local', { on: false }, g.host);
     await refresh({ ...current, room: next.rt.localRoom }, g.host, 409);
+    await t.test('only the elected TV can advertise a transport while its lease is active',
+      sub => checkHandover(sub, g, api, phone));
   });
 
   test(ns + ' private LAN signaling is opt-in, player-bound and separate from a public TV', async () => {

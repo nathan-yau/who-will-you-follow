@@ -13,7 +13,7 @@
   <script src="../platform/js/qrcode.js?v=1"></script>
   <script src="../shared/themes/theme.js?v=4"></script>
   <link rel="stylesheet" href="../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <header>
@@ -30,12 +30,18 @@
     </section>
     <p class="error" id="pageError" role="alert"></p>
 
-    <form class="card" id="entry">
-      <h2>進入群組</h2>
-      <label for="groupCode">輸入主持人提供的群組碼</label>
-      <input id="groupCode" type="text" placeholder="8 位英文字母或數字" autocapitalize="none" autocomplete="off" spellcheck="false" required />
+    <form class="card" id="entry" aria-labelledby="entryTitle" novalidate>
+      <h2 id="entryTitle">進入群組</h2>
+      <button class="primary" type="button" id="browseGroups" aria-haspopup="dialog" aria-controls="groupPicker">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M13 7.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM17 5a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2"/></svg>
+        <span id="groupChoice" dir="auto">選擇現有群組</span>
+        <small id="changeGroup" hidden>更換</small>
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <label for="groupCode" id="codeLabel">或輸入群組碼</label>
+      <input id="groupCode" type="text" placeholder="8 位群組碼或邀請連結" autocapitalize="none" autocorrect="off" autocomplete="off" spellcheck="false" aria-describedby="entryError" required />
       <p class="error" id="entryError" role="alert"></p>
-      <div class="row">
+      <div class="row" role="group" aria-label="選擇進入方式">
         <button class="primary" value="phone">玩家加入</button>
         <button value="tv">TV 投影</button>
         <button value="admin">主持人</button>
@@ -53,6 +59,25 @@
       <p id="empty" role="status"></p>
     </section>
   </main>
+
+  <dialog id="groupPicker" aria-labelledby="pickerTitle">
+    <div class="heading">
+      <h2 id="pickerTitle"><i data-gn-art="mark" aria-hidden="true"></i>選擇群組</h2>
+      <button class="close" id="closePicker" type="button" aria-label="關閉" autofocus>×</button>
+    </div>
+    <label class="group-search">
+      <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6"/></svg>
+      <input type="search" id="groupSearch" placeholder="搜尋群組名稱或群組碼" aria-label="搜尋群組名稱或群組碼" aria-controls="joinableGroups" autocomplete="off" autocapitalize="none" spellcheck="false" />
+    </label>
+    <div class="heading">
+      <p id="pickerStatus" role="status"></p>
+      <button class="quiet" type="button" id="reloadGroups">
+        <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></svg>
+        重新整理
+      </button>
+    </div>
+    <ul id="joinableGroups" aria-label="可加入的群組"></ul>
+  </dialog>
 
   <template id="groupRow">
     <article>
@@ -80,7 +105,7 @@
         <h2 id="loginTitle">總管理員登入</h2>
         <button class="close" type="button" aria-label="關閉">×</button>
       </div>
-      <p>總管理員可以管理所有群組。群組主持人請用群組碼進入自己的控制台。</p>
+      <p>總管理員可以管理所有群組。群組主持人請先選擇群組，再按「主持人」進入控制台。</p>
       <label for="systemPassword">總管理員密碼</label>
       <input type="password" id="systemPassword" autocomplete="current-password" required autofocus />
       <p class="error" role="alert"></p>
@@ -141,6 +166,6 @@
   </dialog>
   <script src="../platform/js/api.js?v=17" data-api="platform"></script>
   <script src="../platform/js/avatars.js?v=2"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

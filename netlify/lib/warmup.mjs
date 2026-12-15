@@ -174,17 +174,23 @@ export function createWarmup({ game, getMeta, inLobby }) {
     const [b, meta] = await Promise.all([body(req), getMeta(s)]);
     if (!inLobby(meta) || b.gameId !== meta.gameId) return { ok: false };
     const state = b.state === 'ably' && wanted(meta) ? 'ably' : 'poll';
-    const trusted = !!(meta.rtLocal && req.headers.has('x-admin-token') && verifyAdmin(req));
+    // Only the elected, signed-in TV can advertise its input route. The
+    // public leader tag is insufficient proof, so match the original device
+    // used in battle-sync and never persist or return the device itself.
+    const { leader } = await battle.read(s, meta);
+    const trusted = !!((leader || meta.rtLocal) && req.headers.has('x-admin-token') && verifyAdmin(req));
+    const sender = trusted && typeof b.device === 'string' ? sha(b.device).slice(0, 20) : '';
+    if (sender !== leader || (b.device && !trusted)) return { ok: false };
     if (!trusted && meta.rtLocal && wanted(meta)) {
       // A second public display still gets normal input. Its heartbeat must
       // not displace a fresh, authenticated local receiver.
       const current = await tvReport(s, meta, true);
-      if (current?.local === meta.rtLocal && now() - current.at < 12000) return { ok: true };
+      if (!current?.leader && current?.local === meta.rtLocal && now() - current.at < 12000) return { ok: true };
     }
     const data = {
       local: trusted && state === 'ably' && b.local === meta.rtLocal ? meta.rtLocal : null,
       state, reason: state === 'poll' && REASONS.has(b.reason) ? b.reason : '',
-      gameId: meta.gameId, at: now(), metrics: diagnostics(b.metrics),
+      gameId: meta.gameId, leader, at: now(), metrics: diagnostics(b.metrics),
     };
     if (!data.local && data.metrics.localPeers) data.metrics.localPeers = 0;
     await s.setJSON('rt/tv', data);
@@ -202,10 +208,16 @@ export function createWarmup({ game, getMeta, inLobby }) {
     const tv = c.tv.data;
     return tv && tv.gameId === meta.gameId && now() - tv.at < REPORT_TTL ? tv : null;
   }
+  // A heartbeat can outlive a lease. Do not put phones back on the old
+  // receiver while a new owner is attaching its realtime channels.
+  function forLeader(tv, state) {
+    return (tv?.leader || '') === (state?.leader || '') ? tv : null;
+  }
   async function phone(s, meta) {
     if (!inLobby(meta)) return undefined;
-    const [state, tv] = await Promise.all([battle.read(s, meta), wanted(meta) ? tvReport(s, meta) : null]);
+    const [state, reported] = await Promise.all([battle.read(s, meta), wanted(meta) ? tvReport(s, meta) : null]);
     if (!wanted(meta)) return { active: false, battle: state };
+    const tv = forLeader(reported, state);
     const active = tv?.state === 'ably';
     const view = { active, battle: state };
     if (!tv) view.prime = true;
@@ -214,7 +226,9 @@ export function createWarmup({ game, getMeta, inLobby }) {
   }
   async function admin(s, meta) {
     const selected = (await getNight(false)).active === game;
-    const tv = selected ? await tvReport(s, meta, true) : null;
+    const controls = selected && inLobby(meta) && (await getNight(false)).warmup !== 'none'
+      ? await battle.admin(s, meta, (await snapshot(s)).players) : undefined;
+    const tv = selected ? forLeader(await tvReport(s, meta, true), controls) : null;
     const on = !meta.rtOff, hasKey = !!apiKey();
     const active = on && hasKey && tv?.state === 'ably';
     const reason = !hasKey ? 'no_key' : !on ? 'off' : !selected || !inLobby(meta) ? 'started'
@@ -222,8 +236,6 @@ export function createWarmup({ game, getMeta, inLobby }) {
     const report = tv ? { at: tv.at, gameId: tv.gameId, metrics: tv.metrics || null } : null;
     const phase = inLobby(meta) ? 'lobby' : meta.screen === 'howto' ? 'howto' : meta.phase;
     const local = !!meta.rtLocal, localReady = !!(active && local && tv?.local === meta.rtLocal);
-    const controls = selected && inLobby(meta) && (await getNight(false)).warmup !== 'none'
-      ? await battle.admin(s, meta, (await snapshot(s)).players) : undefined;
     return { battle: controls, rt: { on, hasKey, active, reason, local, localReady, localRoom: local ? meta.rtLocal : null }, report, phase, gameId: meta.gameId };
   }
   // Rotate signaling only. The host's optional LAN address stays out of the
@@ -344,7 +356,9 @@ export function createWarmup({ game, getMeta, inLobby }) {
       'GET rt-ready': async (req, s) => {
         await activeGame();
         const meta = await getMeta(s);
-        return { gameId: meta.gameId, active: wanted(meta) && (await tvReport(s, meta, true))?.state === 'ably' };
+        if (!wanted(meta)) return { gameId: meta.gameId, active: false };
+        const [state, tv] = await Promise.all([battle.read(s, meta), tvReport(s, meta, true)]);
+        return { gameId: meta.gameId, active: forLeader(tv, state)?.state === 'ably' };
       },
       'POST admin/battle-sync': battle.sync,
       'POST admin/battle': async (req, s) => admin(s, await battle.control(req, s)),

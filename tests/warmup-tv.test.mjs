@@ -9,9 +9,9 @@ const scripts = ['platform/js/rt.js', 'shared/components/bubble-battle/engine.js
 const event = (q, s = 'phone1') => ({ s, q, k: q % 2 ? 'push' : 'dodge', at: Date.now(), ts: Date.now() - 12, w: 2 });
 const row = (events = [], id = 'p1') => ({ id, characterId: 'character_01', events, push: 0, dodge: 0 });
 
-function setup(t) {
+function setup(t, battle) {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 10000 });
-  const links = [], polls = [], handlers = {};
+  const links = [], polls = [], reports = [], handlers = {};
   let frame;
   function listen(type, fn) { handlers[type] = fn; }
   function element() {
@@ -24,8 +24,8 @@ function setup(t) {
   const ctx = createContext({
     document, addEventListener: listen, setTimeout, clearTimeout, setInterval, clearInterval,
     performance: { now: Date.now }, requestAnimationFrame(callback) { frame = callback; },
-    WWYF: { request(method, path) {
-      if (path === '/rt-status') return Promise.resolve();
+    WWYF: { request(method, path, body, headers) {
+      if (path === '/rt-status') { reports.push({ body, headers }); return Promise.resolve(); }
       assert.deepEqual([method, path], ['GET', '/mini/inputs']);
       const poll = Promise.withResolvers();
       polls.push(poll);
@@ -47,6 +47,7 @@ function setup(t) {
   };
   let direct;
   ctx.GameGroup = { adminToken: () => 'host' };
+  if (battle) ctx.GNBattleHost = () => battle;
   ctx.GNLocalRTC = o => {
     direct = { ready: false, count: 0,
       close() { this.ready = false; this.count = 0; },
@@ -61,8 +62,36 @@ function setup(t) {
   }, Date.now());
   function hidden(value) { document.hidden = value; handlers.visibilitychange(); }
   const queue = (id = 'p1') => Array.from(tv.engine.bubbles[id].actions, a => a.kind);
-  return { ctx, tv, update, links, polls, queue, hidden, direct, draw: () => frame(), tick: ms => t.mock.timers.tick(ms) };
+  return { ctx, tv, update, links, polls, reports, queue, hidden, direct, draw: () => frame(), tick: ms => t.mock.timers.tick(ms) };
 }
+
+test('signed mirrors keep cloud input, only the visible lease holder accepts direct input and reports readiness', async t => {
+  const battle = { primaryDevice: '', accepts: () => true, update() {}, stop() {}, sound() {}, event() {} };
+  const { update, links, reports, direct, draw, queue, hidden, tick } = setup(t, battle);
+  const state = { local: 'room', battle: { leader: 'active', settings: { mode: 'classic' }, serial: 0 } };
+  update([row()], state);
+  links[0].connect();
+  links[0].send([event(1)]);
+  assert.deepEqual(queue(), ['push']);
+  assert.equal(direct.ready, false);
+  assert.equal(reports.length, 0);
+  battle.primaryDevice = 'new-primary-device';
+  draw();
+  assert.equal(direct.ready, true);
+  assert.equal(reports[0].body.device, battle.primaryDevice);
+  assert.equal(reports[0].headers['X-Admin-Token'], 'host');
+  assert.equal(reports[0].body.local, 'room');
+  await settled();
+  hidden(true);
+  assert.equal(direct.ready, false);
+  hidden(false);
+  assert.equal(direct.ready, true);
+  battle.primaryDevice = '';
+  draw();
+  assert.equal(direct.ready, false);
+  tick(5100);
+  assert.equal(reports.length, 1);
+});
 
 test('directional inputs deduplicate across RTC, RT and HTTP and cannot cross a ruleset or a score reset', t => {
   const { ctx, update, links, direct, tv, queue } = setup(t);
@@ -262,4 +291,124 @@ test('skips have reasons rather than being counted as rendered actions', t => {
   assert.equal(tv.metrics().skips.popped, 1);
   assert.equal(tv.metrics().skips.stale, 1);
   assert.equal(tv.metrics().players[0].skipped, 3);
+});
+
+// Exercise the real input merger, fixed-step adapter and platform physics.
+function adventureTV(t) {
+  const { ctx, tv, links, update, draw, tick, hidden } = setup(t);
+  const noop = () => {};
+  const canvas = { scale: noop, clearRect: noop, translate: noop, save: noop, restore: noop };
+  const element = () => ({ append: noop, remove: noop, dataset: {}, classList: { add: noop, remove: noop }, getContext: () => canvas });
+  Object.assign(ctx.document, { currentScript: { src: 'https://example.org/party-tv.js' }, createElement: element });
+  Object.assign(ctx, { URL, Image: class {}, matchMedia: () => ({ matches: false }), cancelAnimationFrame: noop,
+    GNAdventureArt: noop, GNPartyCatalog: { adventure: { title: 'Adventure' } } });
+  for (const name of ['adventure', 'party-tv']) {
+    runInContext(readFileSync(new URL('../shared/components/bubble-battle/' + name + '.js', import.meta.url), 'utf8'), ctx);
+  }
+  const adapter = ctx.GNPartyTV;
+  ctx.GNPartyTV = (opts, ...args) => {
+    opts.bubLayer.parentElement = element();
+    return adapter(opts, ...args);
+  };
+  const battle = { gameId: 'g1', epoch: 1, serial: 1, settings: { mode: 'adventure', world: 'forest' } };
+  const poll = events => update([row(events)], { battle });
+  const move = (q, x, ago = 0) => ({ ...event(q), k: 'move', m: 'adventure', v: 1, x, y: 0, ts: Date.now() - ago });
+  function step(n = 1) { for (let i = 0; i < n; i++) { tick(17); draw(); } }
+  poll([]); links[0].connect(); draw(); step();
+  return { tv, p: tv.engine.bubbles.p1, poll, send: events => links[0].send(events), move, step, hidden };
+}
+
+test('a complete stick tap in one poll moves the adventurer once and keeps the release acknowledged', t => {
+  const { tv, p, move, step, poll, send } = adventureTV(t);
+  const start = p.x, input = [move(1, 100, 83), move(2, 0)];
+  poll(input); step();
+  assert.ok(p.x > start);
+  assert.equal(p.dx, 0);
+  assert.equal(tv.engine.scene(true).ack[0][1], 2);
+  step(4);
+  const speed = p.vx;
+  send(input); step();
+  assert.ok(p.vx < speed, 'a duplicate RT delivery must not restart the tap');
+  step(18);
+  assert.ok(p.x > start + 10 && p.x < start + 20);
+  assert.equal(p.vx, 0);
+});
+
+test('live movement brakes on release and even a delayed repair consumes at most six steps', t => {
+  const { p, move, step, send } = adventureTV(t);
+  send([move(1, 100)]); step();
+  const speed = p.vx;
+  send([move(2, 0)]); step();
+  assert.ok(p.vx < speed);
+  step(15);
+  send([move(3, 100, 700), move(4, 0)]);
+  step(6);
+  const peak = p.vx;
+  assert.ok(peak > speed);
+  step();
+  assert.ok(p.vx < peak);
+});
+
+test('new steering, a different phone session, pause and visibility loss cancel unsimulated taps', t => {
+  const { tv, p, move, step, send, hidden } = adventureTV(t);
+  const start = p.x;
+  send([move(1, 100, 83), { ...move(2, 0), s: 'new' }]); step();
+  send([move(3, 100, 83), move(4, 0)]);
+  tv.engine.pause(true); tv.engine.pause(false); step(2);
+  send([move(5, 100, 83), move(6, 0)]);
+  hidden(true); hidden(false); step(2);
+  assert.equal(p.x, start);
+  send([move(7, 100, 83), move(8, 0), move(9, -100)]); step();
+  assert.ok(p.x < start);
+});
+
+test('a TV lease keeps scene order across an adventure restart and stops both streams on expiry', async t => {
+  const { ctx } = setup(t);
+  const battle = { gameId: 'g1', epoch: 1, serial: 1, version: 1, mode: 'play', at: 10000,
+    settings: { mode: 'adventure', world: 'forest' }, rows: [], ready: true, leader: 'tv' };
+  const players = [row()], requests = [], ticks = [], cloud = [], direct = [];
+  let time = 10000;
+  const noop = () => {};
+  ctx.crypto = crypto;
+  ctx.performance.now = () => time;
+  ctx.GNBattleStage = () => ({ settings: noop, scene: noop, top: noop, audible: noop, stop: noop });
+  ctx.WWYF.onRoster = noop;
+  ctx.WWYF.request = async (method, path, data) => {
+    assert.deepEqual([method, path], ['POST', '/admin/battle-sync']);
+    requests.push(data.device);
+    return { primary: true, battle };
+  };
+  for (const name of ['adventure', 'host']) {
+    runInContext(readFileSync(new URL('../shared/components/bubble-battle/' + name + '.js', import.meta.url), 'utf8'), ctx);
+  }
+  function engine() {
+    const p = { id: 'p1', dx: 0, dy: 0, facing: 1, score: 0 };
+    const mode = ctx.GNPartyModes.adventure({ time: 0, settings: battle.settings, players: [p], seed: 9, score: noop });
+    mode.join(p);
+    return { bubbles: { p1: p }, now: () => 0, configure: mode.configure, resetScores: noop,
+      scene(full) { const packet = mode.snapshot(full); ticks.push(packet.q); return packet; } };
+  }
+  const link = { ready: true, feedback(packet) { if (packet.adventure) cloud.push(packet.q); } };
+  const local = { broadcast(packet) { direct.push(packet.q); return 0; } };
+  const host = ctx.GNBattleHost({}, engine(), link, { time: () => time });
+  host.update({ battle, players });
+  assert.equal(host.primaryDevice, '');
+  await settled();
+  assert.ok(requests[0]);
+  assert.equal(host.primaryDevice, requests[0]);
+  host.stream(local); time += 80; host.stream(local);
+  host.stop();
+  assert.equal(host.primaryDevice, '');
+  host.bindEngine(engine());
+  host.update({ battle, players });
+  await settled();
+  assert.equal(host.primaryDevice, requests[0]);
+  host.stream(local);
+  time += 5701; // Simulate a suspended tab before its renewal timer runs.
+  assert.equal(host.primaryDevice, '');
+  host.stream(local);
+  assert.deepEqual(ticks, [1, 2, 1]);
+  assert.deepEqual(cloud, [1, 2, 3]);
+  assert.deepEqual(direct, cloud);
+  host.stop();
 });

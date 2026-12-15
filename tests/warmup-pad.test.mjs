@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
+import { setImmediate as settle } from 'node:timers/promises';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const rtSource = read('platform/js/rt.js');
@@ -378,12 +379,29 @@ test('only the elected TV updates play, including after a change of leader or ep
   poll(battle({ leader: 'other', version: 0, at: 10400 }));
   poll(battle({ leader: 'other', epoch: 1, at: 10500 }));
   assert.equal(renders.at(-1).row.score, 7);
+  assert.equal(renders.at(-1).battle.leader, 'other');
+  links[0].battle(battle({ at: 12000 }, { score: 55 }));
+  assert.equal(renders.at(-1).row.score, 7);
+  links[0].battle(battle({ leader: 'other', at: 10300 }, { score: 9 }));
+  assert.equal(renders.at(-1).row.score, 9);
   poll(battle({ epoch: 3, version: 0, leader: 'new', at: 0 }));
   links[0].battle(battle({ at: 20000 }));
   assert.equal(renders.at(-1).row.score, 5);
   poll(battle({ epoch: 3, version: 1, mode: 'paused', leader: 'new' }));
   links[0].battle(battle({ epoch: 3, version: 1, leader: 'new', at: 11000 }));
   assert.equal(pad.act('dash'), false);
+});
+
+test('finding yourself never consumes a queued analogue change', () => {
+  const { update, pad, sends, advance, links } = phone();
+  update(party('adventure'));
+  links[0].state('ready');
+  pad.act('move', { x: 100, y: 0 });
+  advance(20);
+  pad.act('move', { x: 47, y: 0 });
+  pad.act('find');
+  advance(81);
+  assert.deepEqual(commands(sends).map(e => e.slice(1, 3)), [['move', 100], ['find', 47], ['move', 47]]);
 });
 
 test('only confirmed cues from the elected TV can advance a ceremony between polls', () => {
@@ -645,6 +663,141 @@ test('server work is removed from the clock estimate before estimating network t
   assert.equal(clock.time(100), 5100);
   clock.sample(8010, 10, 10);
   assert.equal(clock.time(100), 5100, 'the lowest network RTT wins');
+});
+
+// Ably registers a listener before its asynchronous attachment completes.
+// Exercise that boundary rather than replacing WWYF_RT.connect with a stub.
+async function resultTransport(t, { initialFailure, tv = false, signed = true } = {}) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const channels = [], battles = [], states = [], requests = [], modes = [], listeners = new Set();
+  const events = {}, doc = {
+    hidden: false, addEventListener(k, fn) { events[k] = fn; }, removeEventListener(k) { delete events[k]; },
+  };
+  let client, failure = initialFailure, transient = false, changed = false;
+  const ctx = createContext({
+    document: doc, performance: { now: () => 100 }, setTimeout, clearTimeout,
+    GameGroup: { adminToken: () => signed ? 'host-token' : '' },
+    WWYF: {
+      playerHeaders: () => ({ player: 'phone' }),
+      async request(method, path, body, headers) {
+        requests.push([method, path, structuredClone(headers)]);
+        if (transient) { transient = false; throw { status: 503 }; }
+        const channel = changed ? 'other' : 'input';
+        return { channel, results: tv && !signed ? undefined : channel + ':battle',
+          tokenRequest: { clientId: tv ? undefined : 'phone', nonce: requests.length } };
+      },
+    },
+    Ably: { Realtime: class {
+      constructor(options) {
+        client = this;
+        const handlers = {};
+        this.connection = { state: 'connected', on(fn) { this.notify = fn; } };
+        this.input = { async attach() {}, async subscribe() {}, async publish() {} };
+        this.results = {
+          state: 'initialized', on(k, fn) { handlers[k] = fn; },
+          fail(reason) { this.state = 'failed'; handlers.failed({ reason }); },
+          async attach() { this.state = 'attached'; },
+          async subscribe(event, fn) {
+            listeners.add(fn);
+            if (failure) { const e = failure; failure = null; throw e; }
+            await this.attach();
+          },
+          unsubscribe(event, fn) { listeners.delete(fn); },
+          async publish(event, data) {
+            if (failure) { const e = failure; failure = null; throw e; }
+            battles.push(data);
+          },
+        };
+        this.channels = { get: (name, opts) => {
+          channels.push(name);
+          modes.push([name, ...opts.modes]);
+          return name === 'input' ? this.input : this.results;
+        } };
+        this.auth = { authorize: () => new Promise((resolve, reject) =>
+          options.authCallback({}, (error, grant) => error ? reject(error) : resolve(grant))) };
+        this.auth.authorize().then(() => this.connection.notify({ current: 'connected' }));
+      }
+      close() { this.connection.state = 'closed'; }
+    } },
+  });
+  ctx.window = ctx;
+  runInContext(rtSource, ctx);
+  const connection = ctx.WWYF_RT.connect({ tv, onBattle: data => battles.push(data), onState: state => states.push(state) });
+  await settle();
+  return { client, connection, doc, events, requests, listeners, channels, modes, battles, states,
+    transient() { transient = true; }, change() { changed = true; },
+    async tick(ms) { t.mock.timers.tick(ms); await settle(); } };
+}
+
+test('failed result subscribe leaves input live and resumes with one listener on return', async t => {
+  const r = await resultTransport(t, { initialFailure: { statusCode: 500 } });
+  assert.ok(r.connection.isReady());
+  assert.equal(r.listeners.size, 0);
+  r.doc.hidden = true;
+  await r.tick(500);
+  assert.equal(r.listeners.size, 0);
+  r.doc.hidden = false;
+  await r.events.visibilitychange();
+  assert.equal(r.listeners.size, 1);
+  assert.deepEqual(r.modes.sort(), [['input', 'PUBLISH'], ['input:battle', 'SUBSCRIBE']]);
+  r.client.connection.notify({ current: 'connected' });
+  const stale = [...r.listeners][0];
+  stale({ data: 'scene' });
+  assert.deepEqual(r.battles, ['scene']);
+  r.connection.close();
+  stale({ data: 'old' });
+  assert.equal(r.listeners.size, 0);
+  assert.deepEqual(r.battles, ['scene']);
+});
+
+test('failed result capability renews through the phone endpoint, retries transient auth and rejects a changed game', async t => {
+  const r = await resultTransport(t);
+  r.transient();
+  r.client.results.fail({ code: 40160 });
+  await r.tick(500);
+  assert.ok(r.connection.isReady());
+  await r.tick(1000);
+  assert.equal(r.client.results.state, 'attached');
+  assert.equal(r.listeners.size, 1);
+  assert.equal(r.requests.length, 3);
+  for (const request of r.requests) assert.deepEqual(request, ['GET', '/rt-token?battle=1', { player: 'phone' }]);
+  r.change();
+  r.client.results.fail({ code: 40160 });
+  await r.tick(500);
+  assert.equal(r.connection.isReady(), false);
+  assert.equal(r.states.at(-1), 'down');
+  await r.tick(20000);
+  assert.equal(r.requests.length, 4);
+});
+
+test('a signed TV refreshes its publish grant without replaying old frames', async t => {
+  const signed = await resultTransport(t, { tv: true, initialFailure: { statusCode: 403 } });
+  await assert.rejects(signed.connection.feedback('old'));
+  await signed.connection.feedback('dropped');
+  await signed.tick(500);
+  await signed.connection.feedback('fresh');
+  assert.deepEqual(signed.battles, ['fresh']);
+  assert.deepEqual(signed.modes.sort(), [['input', 'SUBSCRIBE'], ['input:battle', 'PUBLISH']]);
+  assert.equal(signed.requests.length, 2);
+  for (const request of signed.requests) assert.deepEqual(request, ['GET', '/rt-token?as=tv&battle=1', { 'X-Admin-Token': 'host-token' }]);
+  signed.connection.close();
+});
+
+test('a public TV stays input-only and cannot send result frames', async t => {
+  const guest = await resultTransport(t, { tv: true, signed: false });
+  await guest.connection.feedback('unauthorized');
+  assert.deepEqual(guest.channels, ['input']);
+  assert.deepEqual(guest.battles, []);
+  guest.connection.close();
+});
+
+test('closing a lobby cancels any pending result retry', async t => {
+  const r = await resultTransport(t, { initialFailure: { code: 40160 } });
+  r.connection.close();
+  await r.tick(20000);
+  assert.equal(r.requests.length, 1);
+  assert.equal(r.events.visibilitychange, undefined);
+  assert.equal(r.listeners.size, 0);
 });
 
 test('a phone joining alongside the TV makes one early readiness check, cancelled when switching games', async t => {

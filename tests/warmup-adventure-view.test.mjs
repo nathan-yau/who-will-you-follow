@@ -33,13 +33,50 @@ function stage() {
   ai.sync(battle,who.id,true);
   ai.receive(packet());
   const start=draw();
-  function input(k,q=1,h){
+  function input(k,q=1,h,x=0){
     const stamp={s:'local',q,h,at:clock};
-    ai.input(k,0,0,stamp);
-    return {...stamp,x:0,y:0};
+    ai.input(k,x,0,stamp);
+    return {...stamp,x,y:0};
   }
   return {ai,battle,actor,g,engine,run,packet,draw,input,start,timeout:()=>timer(),state:()=>state};
 }
+
+for(const delay of [3,15,18,21,30])
+test('delayed joystick echoes preserve motion and stop at '+Math.round(delay*1000/30)+'ms RTT',()=>{
+  const {ai,actor,run,draw,g,packet,input,start}=stage();
+  const sent=new Map(),returning=new Map();
+  let last=start,back=0,ack=null;
+  for(let i=0;i<104;i++){
+    // Same delay on each leg with 15 Hz TV snapshots. Hold for 450ms
+    // with a 300ms stick refresh and then release.
+    if(i===0||i===18||i===27)sent.set(i+delay,input('move',sent.size+1,undefined,i===27?0:100));
+    const e=sent.get(i);
+    if(e){
+      actor.dx=e.x/100;
+      ack=[e.s,e.q,Math.round(g.time*1000),1];
+    }
+    run(1);
+    if(i%4===0)returning.set(i+delay,packet({ack:[ack]}));
+    if(returning.has(i))ai.receive(returning.get(i));
+    const pos=draw(1000/60);
+    back=Math.max(back,last.x-pos.x);
+    last=pos;
+  }
+  assert.ok(last.x>start.x+45);
+  assert.ok(back<6,'largest single-frame rollback '+back);
+  assert.ok(Math.abs(last.x-actor.x)<2,'must settle at the TV position');
+});
+
+test('a changed TV clears the previous view and accepts the new first frame only',()=>{
+  const {ai,packet,draw,battle,state}=stage();
+  ai.receive(packet({q:9000}));draw();
+  ai.sync({...battle,leader:'next'},'me',true);
+  assert.equal(state().ready,false);
+  ai.receive(packet({q:9001}));
+  assert.equal(state().ready,false);
+  ai.receive(packet({q:1,leader:'next'}));
+  draw();assert.equal(state().ready,true);
+});
 
 test('delayed grounded packets cannot cancel an unacknowledged long jump',()=>{
   const {ai,start,input,packet,draw,g,engine,actor,run}=stage();

@@ -101,9 +101,14 @@
       if (sameEpoch && b.version < old.version) return;
       if (sameEpoch && b.version === old.version) {
         if (changed) return;
-        if (b.at < old.at || (old.show && b.show && b.show.step < old.show.step)) return;
+        // Score samples use the TV clock. A new server-elected display may
+        // start from a slightly older checkpoint than our last live score.
+        if ((sameTV && b.at < old.at) || (old.show && b.show && b.show.step < old.show.step)) return;
         if (b.sealing && !old.sealing) return;
+        // Take the new lease immediately but do not roll back the scoreboard.
+        if (!sameTV && b.at < old.at) b = Object.assign({}, b, { rows: old.rows, at: old.at });
       }
+      if (old && !sameTV && local) local.close();
       if (changed || (old && (!sameTV || old.version !== b.version || b.mode !== 'play'))) clearTail();
       if (changed || (old && !sameEpoch)) {
         release(false);
@@ -160,7 +165,7 @@
       if (dodgeAt > t) o.dodge.classList.add('is-cooling');
       else o.dodge.classList.remove('is-cooling');
       if (o.render) o.render({
-        player: p, joined: session.joined, battle: b, row: row, now: now,
+        player: p, joined: session.joined, battle: b, row: row, now: now, realtime: session.realtime,
         charges: [charges[0] <= t, charges[1] <= t], findMs: Math.max(0, findAt - t)
       });
       if (session.pausedAt != null) return;
@@ -190,6 +195,7 @@
       session.polledAt = requestStart;
       session.player = state.player && state.player.id ? state.player : (WWYF.getPlayer && WWYF.getPlayer());
       session.joined = state.joined;
+      session.realtime = !!(state.rt && (state.rt.active || state.rt.prime));
       acceptBattle(state.rt && state.rt.battle, false);
       refresh();
       session.room = state.rt && state.rt.active && state.rt.local || null;
@@ -255,6 +261,10 @@
         if (kind === 'chat') {
           // Phrase numbers must not move the stick or replace a pending direction.
           item.x = phrase; item.y = 0;
+        } else if (kind === 'find') {
+          // Locating a player does not steer them on the TV, so keep any
+          // unsent analogue change scheduled for its original send slot.
+          item.x = x; item.y = y;
         } else {
           item.x = lastX = x; item.y = lastY = y;
         }

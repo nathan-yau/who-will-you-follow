@@ -29,6 +29,8 @@ function portal(query = '', entry) {
     const parts = new Map();
     return {
       children: [], hidden: true, setAttribute() {}, removeAttribute() {}, focus() {},
+      value: '', classList: { toggle() {} }, querySelectorAll: () => [],
+      closest: () => node(),
       replaceChildren() { this.children = []; },
       append(child) { this.children.push(child); },
       querySelector(key) { if (!parts.has(key)) parts.set(key, node()); return parts.get(key); },
@@ -43,7 +45,7 @@ function portal(query = '', entry) {
   const document = {
     baseURI: location.href, documentElement: { dataset: { gnRole: entry || html.match(/data-gn-role="([^"]+)"/)[1] } },
     head: { appendChild() {} }, body: {}, addEventListener() {}, querySelectorAll: () => [],
-    querySelector: element, getElementById: element, createElement: node,
+    querySelector: key => key === 'dialog[open]' ? null : element(key), getElementById: element, createElement: node,
   };
   const ctx = createContext({
     URL, URLSearchParams, AbortController, location, history, document, localStorage: storage(), sessionStorage: storage(),
@@ -69,6 +71,91 @@ function portal(query = '', entry) {
   }
   return { ctx, group: ctx.GameGroup, element, requests, destinations, timers };
 }
+
+function systemPage(session = '') {
+  const page = portal('system/', 'system');
+  if (session) page.ctx.sessionStorage.setItem('tl.system', session);
+  for (const source of ['platform/js/avatars.js', 'system/app.js']) {
+    runInContext(read(source), page.ctx, { filename: source });
+  }
+  page.submit = role => page.element('entry').onsubmit({ preventDefault() {}, submitter: { value: role } });
+  return page;
+}
+
+test('system picker searches independently of admin data and waits for a role before navigating', async () => {
+  const { element, requests, destinations, submit } = systemPage();
+  assert.equal(requests.length, 0);
+  element('browseGroups').onclick();
+  const list = requests.shift();
+  assert.equal(list.url, '/api/system/joinable');
+  assert.equal(list.options.credentials, 'omit');
+  assert.equal(list.options.headers, undefined);
+  list.resolve({ ok: true, json: async () => ({ groups: [
+    { code: 'same0001', name: '同名組' }, { code: 'same0002', name: '同名組' },
+    { code: 'retired1', name: '停用', disabled: true }, { code: 'default', name: '舊組' },
+  ] }) });
+  await setImmediate();
+  const rows = () => element('joinableGroups').children.map(li => li.children[0]);
+  assert.equal(rows().length, 2);
+  const search = element('groupSearch');
+  search.value = '同名'; search.oninput();
+  assert.deepEqual(rows().map(row => row.querySelector('small').textContent), ['same0001', 'same0002']);
+  search.value = 'SAME0002'; search.oninput();
+  assert.equal(rows().length, 1);
+  rows()[0].onclick();
+  assert.equal(element('groupCode').value, 'same0002');
+  assert.equal(element('groupChoice').textContent, '同名組');
+  assert.deepEqual(destinations, []);
+  assert.equal(requests.length, 0);
+  for (const [role, path] of [['phone', ''], ['tv', 'tv/'], ['admin', 'admin/']]) {
+    const pending = submit(role);
+    const check = requests.shift();
+    assert.equal(check.url, '/api/groups/same0002/platform/night');
+    assert.equal(check.options.credentials, 'omit');
+    assert.equal(check.options.headers, undefined);
+    check.resolve({ ok: true, json: async () => ({ night: { group: { code: 'same0002' } } }) });
+    await pending;
+    assert.equal(destinations.shift(), base + path + '?g=same0002');
+  }
+});
+
+test('system picker retries safely, checks pasted links and does not follow a disabled group', async () => {
+  const { element, requests, destinations, submit } = systemPage();
+  element('browseGroups').onclick();
+  requests.shift().resolve({ ok: false, status: 503 });
+  await setImmediate();
+  assert.match(element('pickerStatus').textContent, /未能載入/);
+  const reload = element('reloadGroups').onclick();
+  requests.shift().resolve({ ok: true, json: async () => ({ groups: [] }) });
+  await reload;
+  assert.match(element('pickerStatus').textContent, /暫時沒有/);
+  element('groupPicker').close();
+  element('groupCode').value = 'https://other.test/?g=abc12345';
+  await submit('phone');
+  assert.equal(requests.length, 0);
+  element('groupCode').value = base + '?g=ABC12345&token=secret';
+  const first = submit('admin');
+  const check = requests.shift();
+  assert.equal(check.url, '/api/groups/abc12345/platform/night');
+  check.resolve({ ok: false, status: 403 });
+  await first;
+  assert.match(element('entryError').textContent, /停用/);
+  assert.deepEqual(destinations, []);
+  element('groupCode').value = '  ABC12345  ';
+  const second = submit('tv');
+  requests.shift().resolve({ ok: true, json: async () => ({ night: { group: { code: 'abc12345' } } }) });
+  await second;
+  assert.deepEqual(destinations, [base + 'tv/?g=abc12345']);
+});
+
+test('signed-in system admins retain their protected directory and cannot trigger the public picker', () => {
+  const { element, requests } = systemPage('master');
+  assert.equal(element('entry').hidden, true);
+  element('browseGroups').onclick();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, '/api/system/groups');
+  assert.equal(requests[0].options.headers['X-Admin-Token'], 'master');
+});
 
 test('public home waits for user input without polling a game or preloading the picker', () => {
   const { element, requests, timers } = portal();

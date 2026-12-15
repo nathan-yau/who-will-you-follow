@@ -256,17 +256,133 @@
     $('confirm').close();
   });
 
-  $('entry').onsubmit = event => {
+  // The public chooser never reads the admin directory or the saved host list.
+  const picker = $('groupPicker'), browse = $('browseGroups'), codeField = $('groupCode');
+  const search = $('groupSearch'), refresh = $('reloadGroups'), status = $('pickerStatus');
+  const results = $('joinableGroups');
+  let choices = [], directoryRequest, checking = false;
+
+  async function publicRead(path, controller) {
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(WWYF.root + path, {
+        cache: 'no-store', credentials: 'omit', signal: controller.signal
+      });
+      if (!response.ok) throw Object.assign(new Error(), { status: response.status });
+      return await response.json();
+    } finally { clearTimeout(timeout); }
+  }
+  function selection(name) {
+    $('entryError').textContent = '';
+    codeField.removeAttribute('aria-invalid');
+    $('groupChoice').textContent = name || '選擇現有群組';
+    $('changeGroup').hidden = !name;
+    browse.classList.toggle('chosen', !!name);
+    $('codeLabel').textContent = name ? '已選群組碼' : '或輸入群組碼';
+  }
+  function renderChoices() {
+    const query = search.value.trim().toLowerCase();
+    const matches = choices.filter(g => g.name.toLowerCase().includes(query) || g.code.includes(query));
+    status.textContent = matches.length ? '可加入的群組（' + matches.length + '）'
+      : query ? '找不到相符的群組' : '暫時沒有可加入的群組';
+    results.replaceChildren();
+    results.scrollTop = 0;
+    for (const { code, name } of matches) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      if (code === codeField.value.trim().toLowerCase()) button.setAttribute('aria-current', 'true');
+      button.innerHTML = '<img alt="" loading="lazy" width="44" height="44"><span><strong dir="auto"></strong><small></small></span>' +
+        '<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>';
+      const animal = String(2 + parseInt(code, 36) % 59).padStart(2, '0');
+      button.querySelector('img').src = GameAPI.iconUrl('auto', animal);
+      button.querySelector('strong').textContent = name;
+      button.querySelector('small').textContent = code;
+      button.onclick = () => {
+        codeField.value = code;
+        selection(name);
+        picker.close();
+      };
+      row.append(button);
+      results.append(row);
+    }
+  }
+  async function loadChoices() {
+    if (token || directoryRequest || !picker.open) return;
+    const controller = directoryRequest = new AbortController();
+    refresh.disabled = search.readOnly = true;
+    results.replaceChildren();
+    status.textContent = '正在載入群組…';
+    try {
+      const data = await publicRead('/system/joinable', controller);
+      if (controller !== directoryRequest || !picker.open) return;
+      choices = data.groups.filter(g => g && !g.disabled && typeof g.name === 'string' && g.name.trim() &&
+        typeof g.code === 'string' && /^[a-z0-9]{8}$/.test(g.code));
+      renderChoices();
+      search.readOnly = false;
+    } catch (_) {
+      if (controller === directoryRequest) status.textContent = '未能載入，請再試。';
+    } finally {
+      if (controller === directoryRequest) {
+        directoryRequest = null;
+        refresh.disabled = false;
+      }
+    }
+  }
+  browse.onclick = () => {
+    if (token || checking) return;
+    search.value = '';
+    picker.showModal();
+    loadChoices();
+  };
+  picker.onclose = () => {
+    if (picker.open) return;
+    directoryRequest?.abort();
+    directoryRequest = null;
+  };
+  refresh.onclick = loadChoices;
+  search.oninput = renderChoices;
+  codeField.oninput = () => selection('');
+  $('entry').onsubmit = async event => {
     event.preventDefault();
-    const code = $('groupCode').value.trim().toLowerCase();
+    if (token || checking) return;
+    const role = event.submitter?.value || 'phone';
+    let code = codeField.value.trim();
+    // Accept an invitation as a code only. Never navigate to a pasted URL.
+    try {
+      const url = new URL(code);
+      code = url.origin === location.origin ? url.searchParams.get('g') || '' : '';
+    } catch (_) { /* plain group code */ }
+    code = code.toLowerCase();
     if (!/^[a-z0-9]{8}$/.test(code)) {
-      $('entryError').textContent = '群組碼須為 8 位英文字母或數字。';
-      $('groupCode').focus();
+      $('entryError').textContent = '請輸入 8 位群組碼或本站邀請連結。';
+      codeField.setAttribute('aria-invalid', 'true');
+      codeField.focus();
       return;
     }
-    location.assign(GameGroup.link(code, event.submitter ? event.submitter.value : 'phone'));
+    codeField.value = code;
+    codeField.removeAttribute('aria-invalid');
+    $('entryError').textContent = '';
+    checking = codeField.readOnly = true;
+    const buttons = $('entry').querySelectorAll('button');
+    buttons.forEach(b => { b.disabled = true; });
+    $('entry').setAttribute('aria-busy', 'true');
+    try {
+      const { night } = await publicRead('/groups/' + code + '/platform/night', new AbortController());
+      if (night?.group?.code !== code) throw new Error();
+      if (!token && !document.querySelector('dialog[open]')) location.assign(GameGroup.link(code, role));
+    } catch (e) {
+      if (e.status === 403 || e.status === 404) {
+        selection('');
+        codeField.setAttribute('aria-invalid', 'true');
+        $('entryError').textContent = e.status === 403 ? '此群組已停用，請聯絡主持人。' : '找不到群組，請核對群組碼。';
+      } else $('entryError').textContent = '暫時未能連線，請稍後再試。';
+    } finally {
+      checking = codeField.readOnly = false;
+      buttons.forEach(b => { b.disabled = false; });
+      $('entry').removeAttribute('aria-busy');
+    }
   };
-  $('groupCode').oninput = () => { $('entryError').textContent = ''; };
   $('newGroup').onclick = () => edit('create');
   $('openLogin').onclick = () => $('login').showModal();
   $('systemLogout').onclick = () => logout();

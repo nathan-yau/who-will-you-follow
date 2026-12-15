@@ -218,6 +218,18 @@ export async function run({ tv, admin, phone, phone2, user, remote, pausedMotion
     .filter(e => e.id === id && e.key === 'chat').map(e => [e.x, e.y]), remote.id), [[4, 0]]);
   await phone2.locator('#bbEye').click();
   await world(phone2, true);
+  // Keep control and score channels live while losing only scene frames.
+  await phone2.setViewportSize({ width: 844, height: 280 });
+  await phone2.evaluate(() => { window.dropScene = true; });
+  await phone2.locator('#bbEye.bbp-waiting:visible').waitFor();
+  await phone2.locator('#bbViewStatus:visible').waitFor();
+  await world(phone, true);
+  if (process.env.WARMUP_SCREEN_DIR) await phone2.screenshot({path:resolve(
+    process.env.WARMUP_SCREEN_DIR, 'reconnecting-'+game+'.png')});
+  await phone2.evaluate(() => { window.dropScene = false; });
+  await world(phone2, true);
+  await phone2.locator('#bbViewStatus').waitFor({state:'hidden'});
+  await phone2.setViewportSize({ width: 844, height: 390 });
 
   // World and difficulty changes apply to the next zone. Check their saved
   // revision and the TV's settings without requiring an immediate map reset.

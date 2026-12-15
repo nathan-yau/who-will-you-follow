@@ -35,18 +35,97 @@
   // Ably quota / rate limits: HTTP 429 or error codes 429xx (and account-limit messages)
   function isQuota(e) {
     if (!e) return false;
-    var c = +e.code || 0, st = +e.statusCode || 0;
+    var c = +e.code || 0, st = +(e.statusCode || e.status) || 0;
     return st === 429 || (c >= 42900 && c < 43000) || /limit|quota|exceeded/i.test(e.message || '');
   }
-  function isToken(e) { var c = e && +e.code || 0; return c >= 40100 && c < 40200; }
+  function isToken(e) {
+    var c = e && +e.code || 0, status = e && (e.statusCode || e.status);
+    return status === 401 || status === 403 || (c >= 40100 && c < 40200) || (c >= 40300 && c < 40400);
+  }
+
+  // Input and results can fail independently. Keep input live while repairing
+  // the return path, including an Ably FAILED channel on a healthy connection.
+  function resultLink(client, name, opt) {
+    var channel, listener, timer = 0, delay = 500, busy = false, closed = false, renew = false;
+    function retry(e) {
+      if (closed) return;
+      if (isToken(e) || (channel && channel.state === 'failed')) renew = true;
+      if (timer) return;
+      timer = setTimeout(function () { timer = 0; recover(); }, isQuota(e) ? 120000 : delay);
+      delay = Math.min(delay * 2, 15000);
+    }
+    function unlisten() {
+      var previous = listener;
+      listener = null;
+      if (previous && channel.unsubscribe) channel.unsubscribe('battle', previous);
+    }
+    async function recover() {
+      if (closed || busy || timer || client.connection.state !== 'connected' || document.hidden) return;
+      busy = true;
+      try {
+        if (!channel) {
+          channel = client.channels.get(name, { modes: [opt.tv ? 'PUBLISH' : 'SUBSCRIBE'] });
+          if (channel.on) ['failed', 'suspended', 'detached'].forEach(function (state) {
+            channel.on(state, function (change) { retry(change && change.reason); });
+          });
+        }
+        if (renew && client.auth && client.auth.authorize) {
+          // Ask our normal authCallback for a fresh grant. Never request
+          // additional capabilities or reuse the original signed nonce.
+          await client.auth.authorize();
+          if (closed || client.connection.state !== 'connected') return;
+          renew = false;
+        }
+        if (opt.tv) {
+          // Publish is normally attach-free. Only repair an explicit failure.
+          if (channel.state === 'failed') await channel.attach();
+        } else if (!listener) {
+          var receive = listener = function (message) {
+            if (!closed && listener === receive && message && message.data) opt.onBattle(message.data);
+          };
+          await channel.subscribe('battle', receive);
+        } else if (channel.state !== 'attached') {
+          await channel.attach();
+        }
+        delay = 500;
+      } catch (error) {
+        // subscribe() can register a local callback before its attach rejects.
+        unlisten();
+        retry(error);
+      } finally { busy = false; }
+    }
+    if (document.addEventListener) document.addEventListener('visibilitychange', recover);
+    return {
+      recover: recover,
+      publish: async function (data) {
+        if (!opt.tv || !channel || closed || timer || busy) return;
+        try { await channel.publish('battle', data); }
+        catch (error) {
+          // Frames are ephemeral. Recover for the next one, never replay old positions.
+          if (isQuota(error) || isToken(error) || channel.state === 'failed') retry(error);
+          throw error;
+        }
+      },
+      close: function () {
+        closed = true; clearTimeout(timer);
+        if (document.removeEventListener) document.removeEventListener('visibilitychange', recover);
+        unlisten();
+      }
+    };
+  }
 
   function connect(opt) {
     var dead = false, realtime = null, channel = null, results = null, ready = false, everReady = false, dropT = 0, connT = 0;
-    function down(reason) {
+    function close() {
       if (dead) return;
       dead = true; ready = false;
       clearTimeout(dropT); clearTimeout(connT);
+      if (results) results.close();
       try { if (realtime) realtime.close(); } catch (e) {}
+    }
+    function down(reason) {
+      if (dead) return;
+      close();
       opt.onState('down', reason);
     }
     function why(e, fallback) { return isQuota(e) ? 'quota' : isToken(e) ? 'token' : fallback; }
@@ -55,12 +134,24 @@
       if (dead) return;
       return token(opt.tv).then(function (first) {
         if (dead) return;
-        var name = first.channel, scores = first.results;
+        var name = first.channel, scores = first.results, clientId = first.tokenRequest.clientId;
         realtime = new Ably.Realtime({
           // the first TokenRequest is already in hand; later renewals ask the server again
           authCallback: function (params, cb) {
+            if (dead) return cb('closed', null);
             if (first) { var t = first.tokenRequest; first = null; cb(null, t); return; }
-            token(opt.tv).then(function (r) { cb(null, r.tokenRequest); }, function (e) { cb(e && e.message || 'token', null); down('token'); });
+            token(opt.tv).then(function (r) {
+              if (dead) return cb('closed', null);
+              if (r.channel !== name || r.results !== scores || r.tokenRequest.clientId !== clientId) {
+                cb('changed', null); down('token'); return;
+              }
+              cb(null, r.tokenRequest);
+            }, function (e) {
+              cb('token', null);
+              // A transient result-channel reauthorization must not tear
+              // down a still-valid input connection. Revocation is final.
+              if (e && [401, 403, 404, 409].includes(e.status)) down('token');
+            });
           },
           echoMessages: false, autoConnect: true, closeOnUnload: true
         });
@@ -69,20 +160,14 @@
           var st = ch.current, err = ch.reason;
           if (st === 'connected') {
             clearTimeout(dropT); dropT = 0;
+            if (scores && (opt.tv || opt.onBattle)) {
+              results = results || resultLink(realtime, scores, opt);
+              results.recover();
+            }
             if (ready) return;
             // Subscribe only once. Reattaching a connection must not duplicate the listener.
             var firstAttach = !channel;
             channel = channel || realtime.channels.get(name, { modes: [opt.tv ? 'SUBSCRIBE' : 'PUBLISH'] });
-            if (firstAttach && scores) {
-              results = realtime.channels.get(scores, { modes: [opt.tv ? 'PUBLISH' : 'SUBSCRIBE'] });
-              if (!opt.tv && opt.onBattle) {
-                // The regular game poll also carries state. Scoreboard delays
-                // or a failed attachment must never block the input channel.
-                Promise.resolve(results.subscribe('battle', function (m) {
-                  if (!dead && m && m.data) opt.onBattle(m.data);
-                })).catch(function () {});
-              }
-            }
             var p = opt.tv && firstAttach ? channel.subscribe(function (m) {
               if (!dead && m && m.clientId) opt.onMessage(m.clientId, m.data, m.timestamp);
             }) : channel.attach();
@@ -113,7 +198,7 @@
       isReady: function () { return ready && !dead; },
       feedback: function (data) {
         if (!ready || dead || !opt.tv || !results) return;
-        return results.publish('battle', data);
+        return results.publish(data);
       },
       publish: function (data) {
         if (!ready || dead || !channel) return Promise.reject(new Error('not_ready'));
@@ -122,7 +207,7 @@
           throw e;
         });
       },
-      close: function () { if (dead) return; dead = true; ready = false; clearTimeout(dropT); clearTimeout(connT); try { if (realtime) realtime.close(); } catch (e) {} }
+      close: close
     };
   }
   // Private WebRTC offer/answer channels have their own limited token. The
@@ -209,7 +294,7 @@
   // Both sides retry on the next state refresh after backoff. Each callback is
   // scoped to one live handle, even if a token request outlives the lobby.
   function link(opt) {
-    var signed = false, handle = null, game = null, retryAt = 0, state = 'off', reason = '';
+    var identity, handle = null, game = null, retryAt = 0, state = 'off', reason = '';
     var draining = null, drainTimer = 0, primeTimer = 0, primed = false, version = 0;
     function cancelProbe() {
       clearTimeout(primeTimer); primeTimer = 0; version++;
@@ -241,13 +326,13 @@
       finishDrain();
       cancelProbe(); primed = false;
       var old = handle;
-      handle = null; game = null; retryAt = 0;
+      handle = null; game = null; identity = null; retryAt = 0;
       if (old) old.close();
       change('off');
     }
     function sync(id, enabled, waiting) {
-      var hasToken = !!(opt.tv && window.GameGroup && GameGroup.adminToken());
-      if (id !== game || hasToken !== signed) { close(); game = id; signed = hasToken; }
+      var credential = opt.tv ? window.GameGroup && GameGroup.adminToken() : WWYF.getPlayer && WWYF.getPlayer()?.token;
+      if (id !== game || credential !== identity) { close(); game = id; identity = credential; }
       if (!opt.tv && !enabled && id && waiting && !primed && !handle) prime(id);
       else if (enabled || !waiting) cancelProbe();
       if (!enabled) {

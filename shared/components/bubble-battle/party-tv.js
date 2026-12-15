@@ -423,9 +423,28 @@
     }
     function clear(p) {
       p.dx = p.dy = p.vx = p.vy = 0;
+      p.tap = null;
       p.until = 0;
       if (rules.release) rules.release(p);
     }
+    // A polling response or repaired input tail can contain both edges of
+    // a short stick tap. Only restore a press that missed every physics tick.
+    // Never extend a running player's movement when the stick is released.
+    function trackTap(p, key, dx, dy, e) {
+      var tap = p.tap;
+      if (tap && (tap.steps || tap.start.s !== e.s)) tap = p.tap = null;
+      if (key !== 'move') { p.tap = null; return; }
+      if (dx || dy) {
+        if (!tap && !p.dx && !p.dy) tap = p.tap = { start: e, steps: 0 };
+        if (tap) { tap.dx = dx; tap.dy = dy; }
+      } else if (tap) {
+        var start = tap.start;
+        var ms = start.ts > 0 && e.ts > start.ts ? e.ts - start.ts :
+          e.at > start.at ? e.at - start.at : start.w - e.w;
+        tap.steps = clamp(Math.round((ms || 0) / (STEP * 1000)), 1, 6);
+      }
+    }
+    var tapping = [];
     function now() { return Math.round(g.time * 1000); }
     function frame() {
       if (!running) return;
@@ -438,11 +457,24 @@
           for (var i = 0; i < g.players.length; i++) {
             var p = g.players[i];
             if (p.until <= t) p.dx = p.dy = 0;
+            if (p.tap) {
+              if (!p.tap.steps || p.until <= t) p.tap = null;
+              else {
+                p.dx = p.tap.dx; p.dy = p.tap.dy;
+                tapping.push(p);
+              }
+            }
             if (!p.resting && now() - p.lastMove >= 30000) {
               p.resting = true; clear(p); o.onEvent(p, 'rest');
             }
           }
           rules.step(STEP);
+          // Expose the real neutral stick to snapshots and subsequent input.
+          while (tapping.length) {
+            var actor = tapping.pop();
+            actor.dx = actor.dy = 0;
+            if (actor.tap && !--actor.tap.steps) actor.tap = null;
+          }
         }
         render();
         stats.frames++;
@@ -489,6 +521,7 @@
       } else if (rules.control) {
         if (key !== 'chat') {
           var scale = Math.max(100, Math.hypot(event.x, event.y));
+          if (mode === 'adventure') trackTap(p, key, event.x / scale, event.y / scale, event);
           p.dx = event.x / scale; p.dy = event.y / scale; p.until = time + 700;
         }
         if (p.dx || p.dy || key !== 'move') { p.lastMove = now(); p.resting = false; }
@@ -553,6 +586,7 @@
         if (paused) {
           g.players.forEach(function (p) {
             p.until = p.dx = p.dy = 0;
+            p.tap = null;
             if (rules.release) rules.release(p);
           });
           render();

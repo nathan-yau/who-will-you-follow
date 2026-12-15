@@ -151,7 +151,9 @@
     }
     // Position packets are ephemeral. Never put them through the scoring
     // checkpoint, or build a queue of stale frames on a slow connection.
-    var nextScene = 0, nextCloud = 0, pendingScenes = new Set();
+    // The engine's tick starts at zero after instructions, a restored tab
+    // or a mode restart. Receivers order packets for the whole TV device.
+    var sceneSeq = 0, nextScene = 0, nextCloud = 0, pendingScenes = new Set();
     function stream(local) {
       if (!primary || paused || !battle || battle.sealing || !leader ||
           !engine.scene || !players.length || !link.ready) return;
@@ -159,7 +161,7 @@
       if (t < nextScene || t >= lease) return;
       var show = battle.settings.phoneView !== false;
       nextScene = t + (show ? 64 : 185);
-      var packet = Object.assign(engine.scene(show), { adventure: 1,
+      var packet = Object.assign(engine.scene(show), { adventure: 1, q: ++sceneSeq,
         gameId: battle.gameId, epoch: battle.epoch, leader: leader,
         version: battle.version, serial: battle.serial });
       var n = local && local.broadcast ? local.broadcast(packet) : 0;
@@ -212,6 +214,8 @@
       hud.sound(kind);
     }
     return { sound: function (kind) { if (battle && !paused) hud.sound(kind); },
-      update: update, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream, get paused() { return paused; } };
+      update: update, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream,
+      get primaryDevice() { return primary && performance.now() < lease ? device : ''; },
+      get paused() { return paused; } };
   };
 })();

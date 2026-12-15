@@ -63,10 +63,15 @@ function mockAbly() {
             if (data?.events) window.trace.sent++;
             const message = { name: event, data, clientId: this.clientId, timestamp: Date.now() };
             if (data?.events) await new Promise(r => setTimeout(r, 80));
-            bus.postMessage(message);
+            // Exercise JSON wire values instead of BroadcastChannel's
+            // structured clone (which would preserve non-JSON fields).
+            bus.postMessage(JSON.parse(JSON.stringify(message)));
           },
         };
-        bus.onmessage = e => { for (const [name, fn] of callbacks) if (!name || name === e.data.name) fn(e.data); };
+        bus.onmessage = e => {
+          if (window.dropScene && e.data.data?.adventure === 1) return;
+          for (const [name, fn] of callbacks) if (!name || name === e.data.name) fn(e.data);
+        };
         channels.set(name, channel);
         return channel;
       }};

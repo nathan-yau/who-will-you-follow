@@ -205,6 +205,7 @@
             <h2 id="bbName" dir="auto"></h2>
             <span class="bbp-score"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg><b id="bbScore"></b><span class="bbp-voice"> 分</span></span>
           </div>
+          <span id="bbViewStatus" role="status" hidden></span>
           <span id="bbPower" role="img" hidden><span id="bbPowerIcon"></span>${clockFace('bbPowerTime')}</span>
           <div class="bbp-state">
             <span id="bbSide"><i id="bbColor" hidden></i><b id="bbTeam" class="bbp-voice"></b></span>
@@ -518,6 +519,8 @@
       if (view) view.stop();
       closeWheel();
       showScene = false; personal = true; amount = -1;
+      get('bbViewStatus').hidden = true;
+      eye.classList.remove('bbp-waiting');
       escape.hidden = true;
       power.hidden = true;
       bButton.hidden = false;
@@ -577,6 +580,19 @@
       if (infoKey === key) return;
       infoKey = key;
       var watching = !!(showScene && fresh);
+      // The eye is a preference. A green eye means that this player has
+      // actually received a full frame from the current TV.
+      var waiting = showScene && !watching;
+      var notice = get('bbViewStatus');
+      notice.hidden = !waiting;
+      eye.classList.toggle('bbp-waiting', waiting);
+      if (waiting) {
+        var message = !adventure.b.leader ? '等候主持人登入並開啟 TV' :
+          adventure.realtime === false ? '即時連線未就緒' :
+          next && next.ready === false ? '正在重新連接畫面' : '正在連接遊戲畫面';
+        text(notice, message);
+        eye.setAttribute('aria-label', message + '，切換至手掣模式');
+      } else if (watching) eye.setAttribute('aria-label', '只顯示手掣');
       root.classList.toggle('bbp-world', watching);
       root.classList.toggle('bbp-arena', !!(watching && next.boss));
       var status = adventure.status, bubble = fresh ? next.bubble : /救援泡泡/.test(status);
@@ -765,7 +781,7 @@
       status(s, def, turn);
       if (mode === 'adventure') {
         var playing = b.mode === 'play' && !b.sealing && !turn;
-        adventure = { b: b, id: p.id, status: r && r.status || '', playing: playing };
+        adventure = { b: b, id: p.id, status: r && r.status || '', playing: playing, realtime: s.realtime };
         root.classList.toggle('bbp-trail', playing);
         if (!playing) closeWheel();
         syncAdventure();

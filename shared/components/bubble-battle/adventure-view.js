@@ -57,9 +57,15 @@
     function sync(next,who,visible){
       if(!next||!who||next.settings.mode!=='adventure'){stop();return;}
       if(!battle||who!==id||next.gameId!==battle.gameId||next.serial!==battle.serial||
-        next.epoch!==battle.epoch||next.leader!==battle.leader)stop();
+        next.epoch!==battle.epoch||next.leader!==battle.leader){
+        const previous=battle;
+        stop();
+        if(previous)onInfo({ready:false});
+      }
       if(battle&&battle.version!==next.version) {
         clearScene();
+        seq=0;
+        clearTimeout(timeout);timeout=0;
         onInfo({ready:false});
       }
       battle=next;id=who;roster.clear();
@@ -70,7 +76,7 @@
     }
     // Reconstruct only the owner's movement. The TV retains sole authority
     // over scores, other actors, interactions, hazards and map changes.
-    const STEP=1000/60, horizon=460;
+    const STEP=1000/60, horizon=460, ackWindow=1200;
     let pending=[], session='', lead=0, source=null, snapNow=false;
     let firstPaint=null,matched=null,flight=null,lastAck=0;
     const samples={local:[],returning:[]};
@@ -108,13 +114,15 @@
       if(!Array.isArray(meta)||!meta.length||meta.length>32||!meta.every(Number.isFinite)||
           !Number.isInteger(meta[0])||meta[0]<-1||meta[0]>=scene.map.blocks.length){source=null;return;}
       const clock=packet.t/1000;
-      pending=pending.filter(e=>e.at>=now-1200);
+      pending=pending.filter(e=>e.at>=now-ackWindow);
       const valid=Array.isArray(ack)&&ack[0]===session&&Number.isSafeInteger(ack[1])&&
         ack[1]>lastAck&&Number.isFinite(ack[2])&&ack[2]<=packet.t+1;
       if(valid){
         const last=pending.find(e=>e.q===ack[1]);
         if(last){
-          const lag=clamp(now-last.at-(packet.t-ack[2]),0,horizon);
+          // For the stick, use the full bounded replay budget even on the
+          // arrival frame, so the first ACK cannot shorten a held direction.
+          const lag=clamp(now-last.at-(packet.t-ack[2]),0,last.k==='move'?horizon+150:horizon);
           lead=last.k==='a'||!lastAck?lag:lead*.7+lag*.3;
           const pressed=pending.find(e=>e.q<=ack[1]&&e.k==='a');
           if(pressed){
@@ -139,7 +147,9 @@
       if(!source)return false;
       // Anchor the extrapolation to the input's application tick. Old
       // grounded snapshots still have to replay the unacknowledged press.
-      const recent=pending.filter(e=>now-e.at<=horizon);
+      // A release or reversal can take longer than the prediction horizon
+      // to be acknowledged. Keep its order, but cap the simulated distance.
+      const recent=pending.filter(e=>now-e.at<=ackWindow);
       const age=clamp(now-received,0,150);
       const jump=recent.find(e=>e.k==='a');
       const ahead=clamp(Math.max((flight?flight.offset:lead)+age,
@@ -240,7 +250,7 @@
         item:A.items[self[2]]||'',chat:self[3],pose:full&&A.poses[self[10]],facing:full?self[9]:0,zone:d.zone,world:A.worlds[d.world],boss:!!d.bid,goal:bossTip,stomp:!!(flags&1024)});
       if(!enabled||!full)return;
       const key=[d.seed,d.zone,d.world,d.level,d.bid].join('/');
-      const fresh=!scene||cacheKey!==key;
+      const fresh=!scene||cacheKey!==key||d.t<Math.round(scene.baseClock*1000);
       if(fresh){
         cacheKey=key;camera=null;
         scene={map:A.course(d.seed,d.zone,d.world,d.level,d.bid),players:[],effects:[],camera:d.left};
@@ -250,7 +260,11 @@
       scene.players=d.actors.map(row=>{
         const [pid,mask,item,say,charge,x,y,vx,vy,facing,pose,ms,power]=row;
         const data=roster.get(pid), old=prior.get(pid);
-        const snap=!old||Math.abs(old.x-x)>140||Math.abs(old.y-y)>(pid===id?168:110)||((old.flags^mask)&12);
+        // Detect teleports from successive TV positions. A predicted sprint
+        // can legitimately run well ahead of the latest confirmed frame.
+        const predicted=pid===id&&source;
+        const snap=!old||Math.abs((predicted?old.tx:old.x)-x)>140||
+          Math.abs((predicted?old.ty:old.y)-y)>(pid===id?168:110)||((old.flags^mask)&12);
         if(pid===id)snapNow=!!old&&!!snap;
         return {id:pid,art:texture(data),name:data&&data.name||'',flags:mask,pack:item,say,charge:charge/100,
           facing,power,pose:A.poses[pose]||'idle',anim:ms,baseAnim:ms,resting:!!(mask&1),vx,vy,

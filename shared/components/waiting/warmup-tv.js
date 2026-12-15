@@ -11,6 +11,7 @@
     var clock = WWYF_RT.clock(), lastFrame = 0, lastTime = 0;
     var heartbeat, inputTimer, fetching = false, lastHttp = -Infinity;
     var applied = [], room = null, announced = false, reporting = false, reportAgain = false;
+    var receiver = '', hasLeader = false;
     var options = Object.assign({}, o, { onAction: onAction, onFrame: onFrame,
       onEvent: function (b, kind) { if (battle) battle.event(b, kind); },
       onSound: function (kind) { if (battle && battle.sound) battle.sound(kind); }
@@ -28,7 +29,17 @@
     function syncLocal() {
       if (!local) return;
       var host = window.GameGroup && GameGroup.adminToken();
-      local.sync(game, room && link.ready && host ? room : null);
+      // Signed-in mirrors also receive cloud inputs, but must never win
+      // the race to answer the phone's one direct connection.
+      local.sync(game, room && !document.hidden && link.ready && host && (!battle || battle.primaryDevice) ? room : null);
+    }
+    function checkReceiver() {
+      if (!battle || !game) return;
+      var device = battle.primaryDevice || '';
+      if (receiver === device) return;
+      receiver = device;
+      syncLocal();
+      if (device) report();
     }
     var bubbles = engine.bubbles, now = function () { return performance.now(); };
     var link = WWYF_RT.link({ tv: true, onMessage: receive, onState: function (state) {
@@ -51,6 +62,8 @@
       } else if (p && result !== 'cleared') recordSkip(p, result);
     }
     function onFrame() {
+      // Claim/renewal completes independently of the slower roster poll.
+      checkReceiver();
       if (engine.scene && battle && battle.stream) battle.stream(local);
       if (!applied.length) return;
       var end = now();
@@ -97,6 +110,8 @@
     }
     function report() {
       if (!game || document.hidden) return;
+      var device = battle && battle.primaryDevice;
+      if (hasLeader && !device) return;
       if (reporting) { reportAgain = true; return; }
       var ticket = epoch;
       reporting = true;
@@ -104,7 +119,8 @@
       var body = { gameId: game, local: announced ? room : null, state: link.ready ? 'ably' : 'poll',
         reason: link.reason || (link.state === 'off' ? 'off' : ''), metrics: metrics() };
       if (body.metrics.fps !== null) { lastTime = now(); lastFrame = engine.stats.frames; }
-      var token = room && window.GameGroup && GameGroup.adminToken();
+      if (device) body.device = device;
+      var token = (device || (!battle && room)) && window.GameGroup && GameGroup.adminToken();
       var headers = token ? { 'X-Admin-Token': token } : {};
       WWYF.request('POST', '/rt-status', body, headers).catch(function () {}).finally(function () {
         if (ticket !== epoch) return;
@@ -242,6 +258,7 @@
       clearInterval(heartbeat); clearTimeout(inputTimer);
       inputTimer = 0; fetching = false; lastHttp = -Infinity;
       room = null; announced = reporting = reportAgain = false; applied.length = 0;
+      receiver = ''; hasLeader = false;
       if (local) local.close();
       link.close(); pending.clear();
       players.forEach(function (_, id) { remove(id); });
@@ -264,6 +281,7 @@
         heartbeat = setInterval(report, 5000);
       }
       if (battle && !battle.accepts(s.battle)) return;
+      hasLeader = !!(s.battle && s.battle.leader);
       var selected = s.battle && s.battle.settings.mode || 'classic';
       var changed = selected !== mode || (selected !== 'classic' && serial !== s.battle.serial);
       if (changed) useMode(selected, s.battle);
@@ -289,6 +307,7 @@
       inputs(s, initial || changed);
       room = s.rt && s.local || null;
       link.sync(game, !!s.rt);
+      checkReceiver();
       syncLocal();
       if (initial && !s.rt) report();
       if (!inputTimer) schedule(interval());
@@ -296,9 +315,11 @@
     document.addEventListener('visibilitychange', function () {
       if (!game) return;
       if (document.hidden) {
+        if (local) local.close();
         schedule(0);
         players.forEach(function (_, id) { engine.clearInputs(bubbles[id]); });
       } else {
+        syncLocal();
         lastTime = now(); lastFrame = engine.stats.frames;
         engine.resetClock(); schedule(0);
       }

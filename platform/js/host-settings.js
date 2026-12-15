@@ -65,8 +65,15 @@ window.HostSettings = {
           '<i class="game-symbol">' + icon(g.icon || 'game') + '</i>' +
           '<span class="game-main"><span class="game__name">' + esc(g.shortName || g.name) + '</span>' +
           '<span class="game__meta">' + esc(g.players.best) + ' 人 · 約 ' + g.durationMin + ' 分鐘</span></span></button>' +
-          '<span class="game__links"><a href="' + esc(GameCatalog.destination(g, 'admin')) + '" aria-label="' + esc(g.shortName) + '控制台" title="控制台">' + icon('settings') + '</a><a href="' + esc(GameCatalog.destination(g, 'tv')) + '" target="_blank" rel="noopener" aria-label="開啟' + esc(g.shortName) + ' TV" title="開啟 TV">' + icon('tv') + '</a></span></div>';
+          '<span class="game__links"><a href="' + esc(GameCatalog.destination(g, 'admin')) + '" aria-label="' + esc(g.shortName) + '控制台" title="控制台">' + icon('settings') + '</a><a data-tv href="' + esc(GameCatalog.destination(g, 'tv')) + '" target="_blank" rel="noopener" aria-label="開啟' + esc(g.shortName) + ' TV" title="開啟 TV">' + icon('tv') + '</a></span></div>';
       }).join('');
+      // Platform sessions belong to this tab. Keep every TV entry here
+      // without copying credentials to persistent storage or the URL.
+      let tvTarget = '_blank';
+      try { if (sessionStorage.getItem('tl.system')) tvTarget = '_self'; } catch (_) {}
+      document.querySelectorAll('#battleTV, #hostTools a:not([data-app]), #games a[data-tv]').forEach(function (a) {
+        a.target = tvTarget;
+      });
       selectGame(selected || running || games[0]);
     }
     function syncNight(n) {
