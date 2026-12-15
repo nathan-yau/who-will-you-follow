@@ -8,16 +8,12 @@ import { access } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 const root = process.cwd();
 const moduleUrl = path => pathToFileURL(resolve(root, path)).href;
-const { installMemoryStore } = await import(moduleUrl('tests/memory-store.mjs'));
-installMemoryStore();
-process.env.ABLY_API_KEY = 'test.key:local-smoke-only';
-const { default: handler } = await import(moduleUrl('netlify/functions/api.mjs'));
-const { chromium } = await import(process.env.PLAYWRIGHT_PATH ? moduleUrl(process.env.PLAYWRIGHT_PATH) : 'playwright');
+let handler;
 const origin = 'https://local.test';
 
 // The TV and phones run on this machine. Only the host form receives the
 // fixture address. Leave Chrome's ICE candidate and DNS policies untouched.
-const lanAddress = Object.values(networkInterfaces()).flat().find(n =>
+export const lanAddress = Object.values(networkInterfaces()).flat().find(n =>
   !n.internal && n.family === 'IPv4' && /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(n.address)
 )?.address;
 const redact = value => String(value).replaceAll(lanAddress, '[LAN address]');
@@ -37,7 +33,7 @@ async function api(path, body, headers = {}) {
   return data;
 }
 
-function mockAbly() {
+export function mockAbly() {
   class Realtime {
     constructor(options) {
       const listeners = [], channels = new Map();
@@ -662,6 +658,13 @@ async function gameSmoke(browser, ns, adventure) {
 }
 
 export async function runBrowserSmoke(adventure) {
+  // Importing the mock transport from the WebSocket smoke test must not
+  // replace its storage hooks or rotate its signing credentials.
+  const { installMemoryStore } = await import(moduleUrl('tests/memory-store.mjs'));
+  installMemoryStore();
+  process.env.ABLY_API_KEY = 'test.key:local-smoke-only';
+  handler = (await import(moduleUrl('netlify/functions/api.mjs'))).default;
+  const { chromium } = await import(process.env.PLAYWRIGHT_PATH ? moduleUrl(process.env.PLAYWRIGHT_PATH) : 'playwright');
   const browser = await chromium.launch({ headless: true, timeout: 15_000,
     executablePath: process.env.CHROME_PATH || undefined });
   const limit = adventure || process.argv.includes('--party') ? 100_000 : 60_000;

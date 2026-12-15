@@ -167,6 +167,104 @@ test('server warm-ups exclusively publish v2 inputs while connected, preserving 
   assert.equal(ready, false);
 });
 
+test('hybrid sends one input tail to WS and races only the newest preview on Ably and RTC', async () => {
+  const ws = [], rtc = [], scenes = [], held = [];
+  let stream, local, ready = false, fail = false;
+  const { pad, update, advance, sends, links, posts, renders, hellos } = phone(null, {
+    server(callbacks) {
+      stream = callbacks;
+      return {
+        isReady: () => ready, close() { ready = false; }, sync() {},
+        async publish(data) {
+          if (fail) throw Error('offline');
+          ws.push(structuredClone(data));
+        }
+      };
+    },
+    local(callbacks) {
+      local = { ready: false, close() { this.ready = false; },
+        sync(game, room) { this.ready = !!room; }, send(data) { rtc.push(structuredClone(data)); },
+        onScene: callbacks.onScene };
+      return local;
+    },
+    predict: (...args) => held.push(args), onScene: data => scenes.push(data),
+  });
+  const hybrid = (serial, enabled = true) => ({ player: { id: 'me' }, rt: {
+    active: enabled, local: 'room', battle: battle({ serial, version: serial, leader: 'node',
+      settings: { mode: 'adventure', server: true, hybrid: true } }) } });
+  update(hybrid(1)); links[0].state('ready');
+  assert.equal(pad.act('a'), false, 'the fast path must not enable a disconnected controller');
+  ready = true; stream.onState('ready');
+  assert.ok(pad.act('a')); advance(45); assert.ok(pad.act('upA'));
+  await settle();
+  assert.equal(ws.length, 2);
+  assert.deepEqual(ws.map(m => m.events.length), [1, 2]);
+  assert.equal(ws[0].events[0].hint, ws[1].events[0].hint);
+  assert.match(ws[0].events[0].hint, /^[a-z0-9]{1,22}$/i);
+  assert.notEqual(ws[0].events[0].hint, ws[1].events[1].hint);
+  assert.deepEqual(sends.map(s => s.data), rtc);
+  assert.deepEqual(rtc.map(m => m.events.length), [1, 1]);
+  for (const [i, m] of rtc.entries()) {
+    const e = m.events[0], input = ws[i].events.at(-1);
+    assert.deepEqual([m.preview,m.g,m.epoch,m.serial,m.version,m.leader], [true,'game1',2,1,1,'node']);
+    assert.notEqual(e.s, input.s);
+    assert.deepEqual({ ...e, s: input.s }, input);
+  }
+  assert.equal(hellos.length, 0);
+  assert.deepEqual(held.map(x => x[0]), ['a','upA']);
+  const frame = { adventure: 1 };
+  links[0].battle(frame); local.onScene(frame);
+  assert.deepEqual(scenes, []);
+  stream.onBattle(frame); assert.deepEqual(scenes, [frame]);
+  sends[0].reject(Error('unavailable')); links[0].state('down');
+  await settle(); advance(600);
+  assert.equal(local.ready, false);
+  assert.equal(renders.at(-1).serverState, 'ready');
+  assert.ok(pad.act('b')); await settle();
+  assert.equal(ws.length, 3);
+  assert.equal(rtc.length, 2);
+  assert.deepEqual(posts, []);
+  update(hybrid(2)); links[1].state('ready');
+  fail = true; assert.ok(pad.act('a')); await settle(); advance(500);
+  assert.equal(sends.length, 2, 'a failed WS enqueue must not animate on TV');
+  fail = false; update(hybrid(2, false));
+  assert.equal(local.ready, false);
+  assert.equal(links[1].closed, true);
+  assert.ok(pad.act('upA')); await settle();
+  assert.equal(ws.length, 4); assert.equal(sends.length, 2);
+  assert.deepEqual(posts, []);
+  pad.stop();
+});
+
+test('hybrid preview connections and pending promises stop at field boundaries', async () => {
+  const inflight = [], rooms = [];
+  const { update, pad, sends, links, posts } = phone(null, {
+    server: () => ({ isReady: () => true, close() {}, sync() {},
+      publish() { const p = Promise.withResolvers(); inflight.push(p); return p.promise; } }),
+    local: () => ({ sync(id, room) { if (room) rooms.push(room); }, close() {} }),
+  });
+  const field = (serial, hybrid = true) => party('classic', serial, {
+    settings: { mode: 'classic', server: true, hybrid }, leader: 'server',
+  });
+  update(field(1)); links[0].state('ready');
+  assert.ok(pad.act('push'));
+  update(field(2)); assert.equal(links[0].closed, true);
+  links[1].state('ready');
+  inflight[0].resolve(); await settle();
+  assert.equal(sends.length, 0);
+  assert.ok(pad.act('push'));
+  inflight[1].resolve(); await settle();
+  assert.equal(sends[0].data.events.length, 1);
+  assert.equal(sends[0].data.serial, 2);
+  update(field(3, false));
+  assert.equal(links[1].closed, true);
+  assert.ok(pad.act('push'));
+  inflight[2].resolve(); await settle();
+  assert.equal(sends.length, 1); assert.deepEqual(posts, []);
+  assert.deepEqual(rooms, []);
+  pad.stop();
+});
+
 test('switching from Ably cancels HTTP repairs even on late publish failure', async () => {
   const { update, pad, links, posts, sends, advance } = phone(null, {
     server: () => ({ isReady: () => false, sync() {}, close() {} }),

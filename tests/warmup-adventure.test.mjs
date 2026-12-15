@@ -185,6 +185,152 @@ function neighbours(prank = 'party') {
   return { ...stage, p, q };
 }
 
+test('walking into a stationary teammate stops at their side without pushing them', () => {
+  for (const dir of [-1, 1]) {
+    const { p, q, advance } = neighbours();
+    at(p, 340 - dir * 110, 352, 0);
+    at(q, 340, 352, 0);
+    p.dx = dir;
+    advance(1.2);
+    const gap = (q.x - p.x) * dir;
+    assert.ok(gap >= 36 && gap <= 40, 'contact gap ' + gap);
+    assert.equal(q.x, 340);
+    assert.equal(q.vx, 0);
+    const stopped = p.x;
+    p.dx = -dir;
+    advance(.3);
+    assert.ok((stopped - p.x) * dir > 15, 'the runner can back away');
+  }
+});
+
+test('a runner can jump over a blocking teammate once their feet clear the other player', () => {
+  const { p, q, advance, act } = neighbours();
+  p.dx = 1;
+  advance(.4);
+  assert.ok(p.x < q.x);
+  assert.ok(act(p, 'a'));
+  let clearance = null;
+  for (let i = 0; i < 60; i++) {
+    advance();
+    if (clearance === null && p.x >= q.x) clearance = q.y - p.y;
+  }
+  assert.ok(clearance >= 35, 'vertical clearance at crossing ' + clearance);
+  assert.ok(p.x > q.x + 40);
+  assert.equal(q.x, 240);
+});
+
+test('head-on runners stay in order in either roster order', () => {
+  for (const reverse of [false, true]) {
+    const { p, q, advance } = neighbours();
+    const [left, right] = reverse ? [q, p] : [p, q];
+    at(left, 180, 352, 0);
+    at(right, 420, 352, 0);
+    left.dx = 1;
+    right.dx = -1;
+    for (let i = 0; i < 90; i++) {
+      advance();
+      assert.ok(right.x - left.x >= 36, 'overlap on tick ' + i);
+    }
+    assert.ok(right.x - left.x <= 40);
+    assert.ok(Math.abs((right.x + left.x) / 2 - 300) < 6);
+  }
+});
+
+test('twenty runners queue without squeezing through each other or moving the idle leader', () => {
+  const { players, advance } = game(20, { world: 'forest' });
+  advance(2);
+  players.forEach((p, i) => {
+    at(p, 42 + i * 41, 352, 0);
+    if (i < players.length - 1) p.dx = 1;
+  });
+  const lead = players.at(-1).x;
+  advance(1.5);
+  assert.equal(players.at(-1).x, lead);
+  assert.ok(players[0].x > 42);
+  for (let i = 1; i < players.length; i++) {
+    assert.ok(players[i].x - players[i-1].x >= 36, 'overlap at slot ' + i);
+    assert.equal(players[i].ground, 0);
+  }
+});
+
+test('rescue bubbles, resting players and finishers do not block an active runner', () => {
+  for (const state of ['bubble', 'resting', 'finished']) {
+    const { players: [p, q], advance, g } = game(2, { world: 'forest' });
+    advance(2);
+    at(p, 200, 352, 0);
+    at(q, 240, 352, 0);
+    q[state] = true;
+    q.fell = g.time; // Cross before a bubble begins homing towards a rescuer.
+    p.dx = 1;
+    advance(.43);
+    assert.ok(p.x > 255, state);
+  }
+});
+
+test('C can lift at side contact and throw forward past the carrier', () => {
+  const { p, q, advance, act, snapshot } = neighbours();
+  p.dx = 1;
+  advance(.4);
+  assert.ok(q.x - p.x >= 36 && q.x - p.x <= 40);
+  assert.ok(snapshot(false).actors[0][1] & window.GNAdventure.CAN_LIFT);
+  assert.ok(act(p, 'c'));
+  advance(.25);
+  assert.ok(p.rider === q && q.lifted === p);
+  assert.ok(act(p, 'c'));
+  assert.ok(!p.rider && !q.lifted);
+  assert.ok(q.vx > 0 && q.vy < 0);
+  advance(.2);
+  assert.ok(q.x > p.x + 45 && q.y < p.y - 45);
+});
+
+test('lifting and a neutral put-down visibly move the passenger between ground and overhead', () => {
+  const { p, q, advance, act } = neighbours();
+  assert.ok(act(p, 'c'));
+  advance(4 * dt);
+  assert.ok(q.x > p.x + 3 && q.x < p.x + 37, 'passenger moves towards carrier');
+  assert.ok(q.y < p.y - 3 && q.y > p.y - 44, 'passenger is still rising');
+  advance(8 * dt);
+  assert.equal(q.x, p.x);
+  assert.ok(Math.abs(q.y - (p.y - 45)) < 1);
+  assert.ok(act(p, 'c'));
+  assert.ok(Math.abs(q.x - p.x) < 2 && q.y < p.y - 40, 'no teleport on release');
+  advance(4 * dt);
+  assert.ok(q.x > p.x && q.x < p.x + 36);
+  assert.ok(q.y > p.y - 45 && q.y < p.y - 3, 'passenger is still descending');
+  advance(26 * dt);
+  assert.ok(!p.rider && !q.lifted);
+  assert.equal(q.ground, p.ground);
+  assert.equal(q.y, p.y);
+  assert.ok(q.x - p.x >= 36);
+});
+
+test('a crowded put-down lands on a teammate and allows a second jump',()=>{
+  const {p,q,join,advance,act}=neighbours();
+  const left=join(),right=join();
+  at(left,p.x-38,352,0);at(right,p.x+80,352,0);
+  assert.ok(act(p,'c'));
+  advance(.25);at(right,p.x+38,352,0);
+  assert.ok(act(p,'c'));
+  advance(.45);
+  assert.equal(q.x,right.x);
+  assert.equal(q.y,right.y-40);
+  assert.ok(q.onHead);
+  assert.ok(act(q,'a'));
+  advance(.10);
+  assert.ok(q.y<right.y-70);
+});
+
+test('a thrown player can land on a teammate without phasing through them',()=>{
+  const {p,q,join,act,advance,scene}=neighbours();
+  const friend=join(),y=scene().map.blocks[2].y;
+  at(p,295,y,2);at(q,335,y,2);at(friend,430,y,2);
+  assert.ok(act(p,'c'));advance(.3);p.dx=1;
+  assert.ok(act(p,'c'));p.dx=0;
+  advance(.7);
+  assert.ok(q.onHead&&!q.thrown);
+  assert.equal(q.y,friend.y-40);
+});
+
 test('each world has its own six-section path and a reachable finish across all three difficulties', () => {
   const routes = new Set();
   for (const world of Object.keys(worlds)) {

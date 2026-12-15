@@ -1265,6 +1265,22 @@
       }
     }
     if(p.flags&1024)for(let i=0;i<3;i++)box(c,-17+14*i,2+6*i,4,14,2,'#fff8c7',dark,1);
+    if(p.pose==='carry'&&p.anim<280){
+      const f=p.anim/280;
+      c.globalAlpha*=Math.sin(Math.PI*f);
+      for(const side of [-1,1]){
+        const u=side*(21+6*f),h=-19-32*f;
+        draw(c,'M'+u+' '+h+'q'+side*6+' -9 0 -17',null,cream,2.5);
+        star(c,u,h-21,3.5,'#ffe692');
+      }
+    }
+    if(p.pose==='tumble'&&p.anim<310){
+      const a=Math.atan2(p.vy,p.vx*dir);
+      c.save();c.translate(0,-22);c.rotate(a);
+      c.globalAlpha*=1-p.anim/310;
+      for(let i=-1;i<=1;i++)box(c,-51+Math.abs(i)*7,i*9,20,2.5,1,cream);
+      c.restore();
+    }
     if(p.pose==='push'||p.pose==='toss'||p.pose==='rescue'){
       const pulse=.7+.3*Math.cos(t*15);
       c.translate(28,-24);c.scale(pulse,pulse);
@@ -1381,8 +1397,14 @@
     }
     if(outfit)outfit.power(c,p,t,opts,low,still,false);
     let shown=false;
-    if(art&&fallback[phase]&&motion&&motion.drawAdventure)
-      shown=motion.drawAdventure(c,art,phase,opts,elapsed,still);
+    if(art&&fallback[phase]&&motion&&motion.drawAdventure){
+      // Start low, reach forward, then take the load on the overhead
+      // frames. The same atlas timings apply to every animal and style.
+      const lift=!still&&phase==='carry'&&elapsed<180;
+      const pose=lift&&elapsed<55?'duck':lift&&elapsed<110?'push':phase;
+      const ms=lift?(elapsed<55?190:elapsed<110?90:2.55*(elapsed-110)):elapsed;
+      shown=motion.drawAdventure(c,art,pose,opts,ms,still);
+    }
     if(!shown&&motion&&art)shown=motion.draw(c,art,opts);
     if(!shown){
       if(art&&art.complete&&art.naturalWidth){

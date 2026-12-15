@@ -404,7 +404,7 @@
       if (adventure && view && view.latency) {
         var stats=view.latency(), local=stats.local, remote=stats.returning;
         text(get('bbResponse'), local.n ? '跳躍中位時間　手機 '+local.p50+' ms'+
-          (remote.n?' · TV 回傳 '+remote.p50+' ms':'') : '跳躍後可查看手機反應時間');
+          (remote.n?(adventure.b.settings.server?' · 伺服器回傳 ':' · TV 回傳 ')+remote.p50+' ms':'') : '跳躍後可查看手機反應時間');
       }
       if (!menu.open) menu.showModal();
     }

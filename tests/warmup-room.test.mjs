@@ -19,7 +19,7 @@ async function request(path, data, headers) {
   return result;
 }
 
-test('adventure runs on two real phone sockets without a TV, survives a viewer leaving and obeys host controls',
+test('adventure runs without a TV, survives a viewer leaving and keeps Hybrid previews separate from phone inputs',
   { timeout: 25000 }, async t => {
     const clients = [];
     server.listen(0, '127.0.0.1');
@@ -142,4 +142,35 @@ test('adventure runs on two real phone sockets without a TV, survives a viewer l
     await control('settings', { settings: { server: false } });
     assert.deepEqual(await Promise.all([first.closed, second.closed]), [4009, 4009]);
     assert.equal((await game('mini/state')).battle.ready, false);
+
+    // Hybrid is still one simulation. A preview relay contains neither
+    // the private controller session nor its arbitrary client-provided id.
+    await control('settings', { settings: { server:true, hybrid:true } });
+    const hybrid = await player('小鹿');
+    const phone = await connect(hybrid.ticket);
+    const tv = await connect((await game('mini/server-ticket?as=tv')).ticket, true);
+    await phone.read('battle');
+    await tv.read('battle');
+    const atRest = await tv.read('frame', f => !!actor(f,hybrid.id));
+    const before = actor(atRest,hybrid.id)[1];
+    const input = move('internal123',1,100);
+    input.serial = battle.serial;
+    Object.assign(input.events[0],{v:battle.serial,hint:'fresh1',id:a.id});
+    phone.send(input); phone.send(input);
+    const preview = await tv.read('preview');
+    assert.deepEqual(preview,{id:hybrid.id,event:{k:'move',x:100,y:0,hint:'fresh1'}});
+    const confirmed = await tv.read('frame', f=>actor(f,hybrid.id)?.[1]>before);
+    assert.deepEqual(confirmed.hints,[[hybrid.id,['fresh1']]]);
+    assert.ok(!JSON.stringify(confirmed).includes('internal123'));
+    const personal = await phone.read('scene', d=>d.own?.[2]?.[1]===1);
+    assert.equal(personal.own[2][0],'internal123');
+    assert.ok(!JSON.stringify(personal).includes('fresh1'));
+    // A preview cannot make a display a host or cause an echo to a player.
+    tv.send({...input, id:hybrid.id, events:[{...input.events[0],q:2,x:-100,hint:'fake2'}]});
+    const later = await tv.read('frame', f=>f.t>=confirmed.t+300);
+    assert.ok(!later.hints);
+    assert.equal((await phone.read('scene', d=>d.t>=later.t)).own[2][1],1);
+    await control('settings',{settings:{server:true,hybrid:false}});
+    assert.deepEqual(await Promise.all([phone.closed,tv.closed]),[4009,4009]);
+    assert.equal((await game('mini/state')).battle.settings.hybrid,false);
   });

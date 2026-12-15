@@ -39,7 +39,9 @@ export function gameWarmup(options) {
         ...snapshot,
         battle,
         actions: legacy ? snapshot.actions : new Map(),
-        realtime: legacy && service.wanted(snapshot.meta),
+        // A Hybrid viewer can subscribe to previews. It must not recover
+        // any saved HTTP input or publish results as a TV authority.
+        realtime: on && service.wanted(snapshot.meta, battle),
       };
     },
   };

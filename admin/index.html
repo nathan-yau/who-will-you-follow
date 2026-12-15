@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../platform/css/admin.css?v=11" />
+  <link rel="stylesheet" href="../platform/css/admin.css?v=12" />
   <script src="../platform/js/group.js?v=5"></script>
   <script src="../platform/js/qrcode.js?v=1"></script>
   <script src="../shared/themes/theme.js?v=4"></script>
@@ -162,10 +162,15 @@
             <details id="battleOptions" hidden>
               <summary><i data-host-icon="settings"></i>暖場設定<small id="battleOptionSummary"></small><i data-host-icon="next"></i></summary>
               <form id="battleForm">
-                <fieldset id="battleSource">
+                <fieldset id="battleSource" aria-describedby="battleServerHint">
                   <legend>暖場主機</legend>
-                  <label class="battle-check"><input id="battleServer" type="checkbox" aria-describedby="battleServerHint" disabled />由 Netlify 伺服器主持（實驗功能）</label>
-                  <p id="battleServerHint" class="hint">預設由主 TV 運行。開啟後由伺服器運算，TV 可隨時加入觀看。切換會重開場地，保留最近一次儲存的分數。</p>
+                  <div class="battle-host-options">
+                    <label><input id="battleTVHost" type="radio" name="battleHost" value="tv" checked disabled />TV</label>
+                    <label><input id="battleServer" type="radio" name="battleHost" value="server" disabled />Netlify</label>
+                    <label><input id="battleHybrid" type="radio" name="battleHost" value="hybrid" disabled />Hybrid</label>
+                  </div>
+                  <p id="battleServerHint" class="hint" aria-live="polite"></p>
+                  <p id="battleHostChange" class="hint" hidden>套用後會重開場地，保留最近一次儲存的分數。</p>
                 </fieldset>
                 <fieldset id="battleAdventure" hidden>
                   <legend>動物大冒險</legend>
@@ -285,6 +290,7 @@
             <p class="hint" id="warmupReason"></p>
             <details id="warmupDiagnostics" hidden>
               <summary><i data-host-icon="chart"></i>連線效能<small>最近 15 秒</small><i data-host-icon="next"></i></summary>
+              <p class="hint" id="warmupHybridMetrics" hidden>以下數據只反映已登入 TV 的動作預覽，不包括伺服器確認時間。</p>
               <div id="warmupTiming" hidden>
                 <h3>全場延遲 · 最近 15 秒</h3>
                 <div id="warmupTimingTables"></div>
@@ -478,7 +484,7 @@
   <script src="../platform/js/host-group.js?v=4"></script>
   <script src="../platform/js/warmup-lan.js?v=1"></script>
   <script src="../shared/components/bubble-battle/catalog.js?v=2"></script>
-  <script src="../platform/js/warmup-admin.js?v=11"></script>
+  <script src="../platform/js/warmup-admin.js?v=12"></script>
   <script src="../platform/js/admin.js?v=29"></script>
 </body>
 </html>

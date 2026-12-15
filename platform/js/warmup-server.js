@@ -55,10 +55,15 @@
         return;
       }
       var packet = tv ? message : body;
-      if (state !== 'ready' || message.type !== (tv ? 'frame' : 'scene') ||
+      var preview = tv && room && room.hybrid && message.type === 'preview';
+      if (state !== 'ready' || (!preview && message.type !== (tv ? 'frame' : 'scene')) ||
           !matches(packet) || packet.leader !== leader || packet.version !== latest ||
           !Number.isSafeInteger(packet.q) || packet.q <= seq) return;
       seq = packet.q;
+      if (preview) {
+        if (body && body.event && options.onPreview) options.onPreview(body.id, body.event);
+        return;
+      }
       if (tv && body && body.mode === room.mode && options.onFrame) options.onFrame(body);
       if (!tv && body.adventure === 1 && options.onBattle) options.onBattle(body);
     }
@@ -103,7 +108,7 @@
         return;
       }
       close();
-      room = {game:game, epoch:b.epoch, serial:b.serial, mode:b.settings.mode, identity:identity};
+      room = {game:game, epoch:b.epoch, serial:b.serial, mode:b.settings.mode, hybrid:!!b.settings.hybrid, identity:identity};
       latest = b.version;
       connect();
     }

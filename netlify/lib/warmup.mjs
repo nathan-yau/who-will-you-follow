@@ -1,5 +1,6 @@
 // Shared waiting-room transport. Each game supplies its existing scoped store and
-// lifecycle. Physics stays on the TV. No secrets or private game state go on the channel.
+// lifecycle. Hybrid preview channels carry inputs only. They cannot publish
+// scores, feed inputs to the server, or claim the simulation lease.
 import { createHmac, randomBytes } from 'node:crypto';
 import { body, fail, gameById, getNight, now, platformPlayer, platformStore, sha, update, verifyAdmin } from './core.mjs';
 import { roster } from './characters.mjs';
@@ -131,7 +132,12 @@ export function createWarmup({ game, getMeta, inLobby }) {
   function requireLobby(meta) {
     if (!inLobby(meta)) fail(409, 'started', '遊戲已開始');
   }
-  const wanted = meta => inLobby(meta) && !meta.rtOff && !!apiKey();
+  const wanted = (meta, battle) => inLobby(meta) && !meta.rtOff && !!apiKey() &&
+    (!battle?.settings.server || battle.settings.hybrid);
+  async function requireTVInput(s, meta) {
+    if ((await battle.read(s, meta)).settings.server)
+      fail(409, 'server_mode', '請透過暖場伺服器連線操作');
+  }
 
   function requireSigning() {
     if (!process.env.SESSION_SECRET) fail(503, 'not_configured', '伺服器尚未設定登入金鑰');
@@ -149,7 +155,7 @@ export function createWarmup({ game, getMeta, inLobby }) {
         fail(404, 'not_joined', '尚未加入或已被移出遊戲');
       id = player.id;
     }
-    const state = await battle.read(s, meta);
+    const state = await battle.read(s, meta, true);
     if (!state.settings.server) fail(409, 'server_off', '伺服器模式已關閉');
     const session = { gameId: state.gameId, epoch: state.epoch, serial: state.serial,
       mode: state.settings.mode, role: tv ? 'tv' : 'phone', id };
@@ -200,10 +206,16 @@ export function createWarmup({ game, getMeta, inLobby }) {
     const meta = await getMeta(s);
     requireLobby(meta);
     if (meta.rtOff) fail(409, 'rt_off', '即時連線已關閉');
-    if ((await battle.read(s, meta)).settings.server) fail(409, 'server_mode', '已切換至伺服器模式');
-    // Keep existing WWYF channels and wwyf:* credentials compatible.
+    // A grant can live much longer than a snapshot. Never sign one from
+    // another Function instance's cached view of the previous room.
+    const state = await battle.read(s, meta, true);
+    const hybrid = state.settings.hybrid;
+    if (state.settings.server && !hybrid) fail(409, 'server_mode', '已切換至伺服器模式');
+    // Preserve the old lobby names. Even a still-valid preview token cannot
+    // reach the normal input channel or a later hybrid room's signaling.
     const namespace = sha(activity()).slice(0, 24) + ':';
-    const channel = 'wwyf:' + namespace + (game === 'who-will-you-follow' ? '' : game + ':') + meta.gameId + ':lobby';
+    const suffix = hybrid ? ':preview:' + state.epoch + ':' + state.serial : ':lobby';
+    const channel = 'wwyf:' + namespace + (game === 'who-will-you-follow' ? '' : game + ':') + meta.gameId + suffix;
     let player;
     const params = new URL(req.url).searchParams;
     if (role ? role === 'phone' : params.get('as') !== 'tv') {
@@ -212,7 +224,7 @@ export function createWarmup({ game, getMeta, inLobby }) {
     }
     // Preserve the original input-only grant for older clients. The separate
     // scoreboard channel never lets a phone publish or receive raw inputs.
-    if (!role && params.get('battle') === '1' && (player || req.headers.has('x-admin-token'))) {
+    if (!role && !hybrid && params.get('battle') === '1' && (player || req.headers.has('x-admin-token'))) {
       if (!player) verifyAdmin(req);
       const results = channel + ':battle';
       const grant = { [channel]: [player ? 'publish' : 'subscribe'], [results]: [player ? 'subscribe' : 'publish'] };
@@ -237,14 +249,19 @@ export function createWarmup({ game, getMeta, inLobby }) {
     const [b, meta] = await Promise.all([body(req), getMeta(s)]);
     if (!inLobby(meta) || b.gameId !== meta.gameId) return { ok: false };
     const state = b.state === 'ably' && wanted(meta) ? 'ably' : 'poll';
-    // Only the elected, signed-in TV can advertise its input route. The
-    // public leader tag is insufficient proof, so match the original device
-    // used in battle-sync and never persist or return the device itself.
-    const { leader, settings } = await battle.read(s, meta);
-    if (settings.server) return { ok: false };
-    const trusted = !!((leader || meta.rtLocal) && req.headers.has('x-admin-token') && verifyAdmin(req));
-    const sender = trusted && typeof b.device === 'string' ? sha(b.device).slice(0, 20) : '';
-    if (sender !== leader || (b.device && !trusted)) return { ok: false };
+    const { leader, settings, epoch, serial } = await battle.read(s, meta);
+    const hybrid = settings.hybrid;
+    if (settings.server && !hybrid) return { ok: false };
+    const trusted = !!((hybrid || leader || meta.rtLocal) && req.headers.has('x-admin-token') && verifyAdmin(req));
+    if (hybrid) {
+      // The authoritative leader is a server. A signed-in viewer may
+      // advertise its preview link, never the server's checkpoint device.
+      if (!trusted || b.serial !== serial || b.epoch !== epoch) return { ok: false };
+    } else {
+      // Only the elected TV can advertise its route while it owns a lease.
+      const sender = trusted && typeof b.device === 'string' ? sha(b.device).slice(0, 20) : '';
+      if (sender !== leader || (b.device && !trusted) || b.serial !== undefined) return { ok: false };
+    }
     if (!trusted && meta.rtLocal && wanted(meta)) {
       // A second public display still gets normal input. Its heartbeat must
       // not displace a fresh, authenticated local receiver.
@@ -255,6 +272,7 @@ export function createWarmup({ game, getMeta, inLobby }) {
       local: trusted && state === 'ably' && b.local === meta.rtLocal ? meta.rtLocal : null,
       state, reason: state === 'poll' && REASONS.has(b.reason) ? b.reason : '',
       gameId: meta.gameId, leader, at: now(), metrics: diagnostics(b.metrics),
+      ...(hybrid ? { epoch, serial } : {}),
     };
     if (!data.local && data.metrics.localPeers) data.metrics.localPeers = 0;
     await s.setJSON('rt/tv', data);
@@ -275,28 +293,32 @@ export function createWarmup({ game, getMeta, inLobby }) {
   // A heartbeat can outlive a lease. Do not put phones back on the old
   // receiver while a new owner is attaching its realtime channels.
   function forLeader(tv, state) {
+    if (state?.settings.hybrid) return tv?.serial === state.serial && tv.epoch === state.epoch ? tv : null;
+    if (tv?.serial !== undefined) return null;
     return (tv?.leader || '') === (state?.leader || '') ? tv : null;
   }
   async function phone(s, meta) {
     if (!inLobby(meta)) return undefined;
     const [state, reported] = await Promise.all([battle.read(s, meta), wanted(meta) ? tvReport(s, meta) : null]);
-    if (!wanted(meta) || state.settings.server) return { active: false, battle: state };
+    if (!wanted(meta, state)) return { active: false, battle: state };
     const tv = forLeader(reported, state);
-    const active = tv?.state === 'ably';
+    // A public display may listen without ever posting a heartbeat. Only
+    // advertise a local peer once an authenticated TV confirms it is ready.
+    const active = state.settings.hybrid || tv?.state === 'ably';
     const view = { active, battle: state };
-    if (!tv) view.prime = true;
-    if (active && meta.rtLocal && tv.local === meta.rtLocal) view.local = meta.rtLocal;
+    if (!tv && !active) view.prime = true;
+    if (active && meta.rtLocal && tv?.local === meta.rtLocal) view.local = meta.rtLocal;
     return view;
   }
   async function admin(s, meta) {
     const selected = (await getNight(false)).active === game;
     const controls = selected && inLobby(meta) && (await getNight(false)).warmup !== 'none'
       ? await battle.admin(s, meta, (await snapshot(s)).players) : undefined;
-    const server = controls?.settings.server;
-    const tv = selected && !server ? forLeader(await tvReport(s, meta, true), controls) : null;
+    const serverOnly = controls?.settings.server && !controls.settings.hybrid;
+    const tv = selected && !serverOnly ? forLeader(await tvReport(s, meta, true), controls) : null;
     const on = !meta.rtOff, hasKey = !!apiKey();
     const active = on && hasKey && tv?.state === 'ably';
-    const reason = server ? 'server' : !hasKey ? 'no_key' : !on ? 'off' : !selected || !inLobby(meta) ? 'started'
+    const reason = serverOnly ? 'server' : !hasKey ? 'no_key' : !on ? 'off' : !selected || !inLobby(meta) ? 'started'
       : active ? '' : tv?.reason || 'no_tv';
     const report = tv ? { at: tv.at, gameId: tv.gameId, metrics: tv.metrics || null } : null;
     const phase = inLobby(meta) ? 'lobby' : meta.screen === 'howto' ? 'howto' : meta.phase;
@@ -346,7 +368,9 @@ export function createWarmup({ game, getMeta, inLobby }) {
     if (typeof id !== 'string' || !PLAYER.test(id)) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
     const key = 'mini/' + id;
     const [identity, member, meta, cur] = await Promise.all([
-      platformPlayer(req, b), s.get('players/' + id, { type: 'json' }), getMeta(s), s.getWithMetadata(key, { type: 'json' }),
+      platformPlayer(req, b), s.get('players/' + id, { type: 'json' }),
+      getMeta(s).then(async meta => { await requireTVInput(s, meta); return meta; }),
+      s.getWithMetadata(key, { type: 'json' }),
     ]);
     if (!identity || !member) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
     requireLobby(meta);
@@ -405,6 +429,7 @@ export function createWarmup({ game, getMeta, inLobby }) {
     await activeGame();
     const { meta, actions } = await snapshot(s, true);
     requireLobby(meta);
+    await requireTVInput(s, meta);
     const t = now();
     return { gameId: meta.gameId, t, warmupMs: t - start, players: [...actions].map(([id, { push, dodge, events }]) => ({ id, push, dodge, events })) };
   }
@@ -424,7 +449,8 @@ export function createWarmup({ game, getMeta, inLobby }) {
         const meta = await getMeta(s);
         if (!wanted(meta)) return { gameId: meta.gameId, active: false };
         const [state, tv] = await Promise.all([battle.read(s, meta), tvReport(s, meta, true)]);
-        return { gameId: meta.gameId, active: !state.settings.server && forLeader(tv, state)?.state === 'ably' };
+        return { gameId: meta.gameId, active: state.settings.hybrid ||
+          (!state.settings.server && forLeader(tv, state)?.state === 'ably') };
       },
       'POST admin/battle-sync': battle.sync,
       'POST admin/battle': async (req, s) => admin(s, await battle.control(req, s)),

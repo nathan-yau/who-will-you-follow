@@ -586,7 +586,11 @@
       else fields.push('faceUntil', 'run', 'team');
     }
     function capture() {
-      return { mode: mode, t: now(), hud: g.hud, field: rules.capture(),
+      var pairs;
+      if (mode === 'adventure' && g.settings.hybrid) {
+        for (var p of g.players) if (p.rider) (pairs ||= []).push([p.id, p.rider.id]);
+      }
+      return { mode: mode, t: now(), hud: g.hud, field: rules.capture(), pairs: pairs,
         banner: banner && banner.end > g.time ? banner : null,
         fx: fx.filter(function (f) { return g.time - f.time < .68; }),
         actors: g.players.map(function (p) {
@@ -598,7 +602,7 @@
         }) };
     }
     var remoteRegion;
-    function remoteFrame(data) {
+    function remoteFrame(data, project) {
       if (headless || !data || data.mode !== mode || !Array.isArray(data.actors) || !data.field) return false;
       if (field.dataset.party !== mode) attach();
       g.time = data.t / 1000;
@@ -621,6 +625,9 @@
       });
       try {
         rules.restore(data.field, bubbles);
+        // The Hybrid presenter may adjust only this draw's actor transforms.
+        // No control(), step(), sounds or score calls run during prediction.
+        if (project) project(g.players, mode === 'adventure' ? rules.scene() : null);
         render();
         stats.frames++;
       } finally { g.players = roster; }

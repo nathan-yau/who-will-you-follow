@@ -184,7 +184,7 @@ test('server mode probes the deployment only on apply, retains drafts on failure
   assert.equal(ids.battleApply.disabled, false);
   protocol = 1;
   await apply();
-  assert.deepEqual(last(), { gameId: 'a', epoch: 7, version: 3, action: 'settings', settings: { server: true } });
+  assert.deepEqual(last(), { gameId: 'a', epoch: 7, version: 3, action: 'settings', settings: { server: true, hybrid: false } });
   Object.assign(battle.settings, last().settings);
   battle.joined = 0; battle.ready = false;
   state.rt = { ...lanEnabled(), active: true, localReady: true };
@@ -203,16 +203,110 @@ test('server mode probes the deployment only on apply, retains drafts on failure
   battle.ready = true;
   await poll();
   assert.match(ids.warmupTV.textContent, /伺服器已連線/);
-  ids.battleServer.checked = false;
-  ids.battleServer.onchange();
+  ids.battleTVHost.checked = true;
+  ids.battleTVHost.onchange();
   await apply();
   assert.equal(probes.length, 2);
-  assert.deepEqual(last().settings, { server: false });
+  assert.deepEqual(last().settings, { server: false, hybrid: false });
   Object.assign(battle.settings, last().settings);
   await poll();
   assert.equal(ids.warmupAbly.hidden, false);
   assert.equal(ids.warmupLocal.hidden, false);
   assert.equal(ids.warmupOn.disabled, false);
+});
+
+test('host choice survives refresh as a unit, including switching between both server modes', async () => {
+  const { ids, ctx, battle, poll, calls, last } = await battleHost();
+  const hosts = [ids.battleTVHost, ids.battleServer, ids.battleHybrid];
+  const select = el => { el.checked = true; el.onchange(); };
+  const apply = () => ids.battleForm.onsubmit({ preventDefault() {} });
+  assert.equal(markup.match(/type="radio" name="battleHost"/g).length, 3);
+  assert.deepEqual(hosts.map(h => h.checked), [true, false, false]);
+  battle.settings.server = true; // Previous version, no hybrid flag.
+  await poll();
+  assert.deepEqual(hosts.map(h => h.checked), [false, true, false]);
+  select(ids.battleHybrid);
+  assert.equal(ids.battleHostChange.hidden, false);
+  assert.match(ids.battleServerHint.textContent, /混合模式.*Netlify.*Ably/);
+  ids.battleUndo.onclick();
+  assert.deepEqual(hosts.map(h => h.checked), [false, true, false]);
+  assert.equal(ids.battleHostChange.hidden, true);
+  select(ids.battleHybrid);
+  battle.sealing = true;
+  await poll();
+  assert.ok(hosts.every(h => h.disabled));
+  assert.equal(ids.battleApply.disabled, true);
+  battle.sealing = false;
+  battle.version++;
+  await poll();
+  assert.deepEqual(hosts.map(h => h.checked), [false, false, true]);
+  assert.equal(calls.some(c => c.method === 'POST'), false);
+  let probes = 0;
+  ctx.fetch = async () => ({ ok: ++probes > 1, json: async () => ({ ok: true, protocol: 1 }) });
+  await apply();
+  assert.equal(calls.some(c => c.method === 'POST'), false);
+  assert.equal(ids.battleServerStatus.hidden, false);
+  assert.equal(ids.battleHybrid.checked, true);
+  await apply();
+  assert.deepEqual(last(), { gameId: 'a', epoch: 7, version: 4, action: 'settings', settings: { server: true, hybrid: true } });
+  Object.assign(battle.settings, last().settings);
+  await poll();
+  assert.equal(ids.battleHostChange.hidden, true);
+  assert.equal(ids.battleApply.disabled, true);
+  assert.match(ids.battleOptionSummary.textContent, /Hybrid/);
+  ids.battleMusic.value = '50';
+  ids.battleMusic.oninput();
+  await apply();
+  assert.equal(probes, 2);
+  assert.deepEqual(last().settings, { music: 50 });
+  ids.battleUndo.onclick();
+  select(ids.battleServer);
+  await apply();
+  assert.equal(probes, 3);
+  assert.deepEqual(last().settings, { server: true, hybrid: false });
+  select(ids.battleTVHost);
+  await apply();
+  assert.deepEqual(last().settings, { server: false, hybrid: false });
+  assert.equal(probes, 3);
+});
+
+test('Hybrid uses server readiness, opt-in direct connection and signed-in TV preview metrics', async () => {
+  const { ids, battle, state, poll } = await battleHost();
+  Object.assign(battle.settings, { server: true, hybrid: true });
+  state.rt = { ...lanEnabled(), active: true, localReady: true };
+  state.report = { gameId: 'a', metrics: { fps: 57.9, localPeers: 2, players: [{ id: 'p1', via: 'rtc' }],
+    paths: { rtc: { n: 3, totalN: 1, total50: 34, total95: 34 }, rt: { n: 1 }, http: { n: 0 } } } };
+  await poll();
+  assert.match(ids.battleState.textContent, /Hybrid.*伺服器已連線/);
+  assert.match(ids.warmupReason.textContent, /Ably.*Netlify/);
+  assert.equal(ids.warmupFPS.textContent, '58 FPS');
+  assert.equal(ids.warmupPeers.textContent, '已直連 2 部手機');
+  for (const key of ['warmupAbly', 'warmupLocal', 'warmupLanPanel', 'warmupDiagnostics', 'warmupHybridMetrics']) {
+    assert.equal(ids[key].hidden, false, key);
+  }
+  assert.match(ids.warmupTimingTables.innerHTML, /WebRTC.*收到 3 次.*Ably.*收到 1 次/);
+  assert.doesNotMatch(ids.warmupTimingTables.innerHTML, /HTTP/);
+  battle.ready = false;
+  state.rt = { ...lanEnabled(), active: false, reason: 'no_tv' };
+  state.report.gameId = 'previous';
+  await poll();
+  assert.match(ids.warmupTV.textContent, /等待伺服器/);
+  assert.equal(ids.battleNoTV.hidden, true);
+  assert.match(ids.warmupReason.textContent, /毋須主 TV/);
+  assert.equal(ids.warmupFPS.textContent, '');
+  assert.equal(ids.warmupDiagnostics.hidden, true);
+  battle.ready = true;
+  state.rt.on = false;
+  await poll();
+  assert.equal(ids.warmupLanPanel.hidden, true);
+  assert.equal(ids.warmupLocalOn['aria-pressed'], 'true');
+  assert.match(ids.warmupReason.textContent, /已關閉.*伺服器畫面/);
+  assert.equal(ids.warmupOn.disabled, false);
+  state.rt.on = true;
+  state.rt.hasKey = false;
+  await poll();
+  assert.match(ids.warmupReason.textContent, /金鑰/);
+  assert.doesNotMatch(ids.warmupReason.textContent, /輪詢/);
 });
 
 test('a late deployment probe cannot activate another game', async () => {

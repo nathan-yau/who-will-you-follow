@@ -40,6 +40,7 @@ function setup(t, battle, server) {
       closed: false, isReady() { return this.ready && !this.closed; },
       close() { this.closed = true; },
       connect() { this.ready = true; opt.onState('ready'); },
+      preview(data, player = 'p1', at) { opt.onMessage(player, data, at); },
       send(events, game = 'g1', player = 'p1', at) { opt.onMessage(player, { v: 2, g: game, events }, at); },
     };
     links.push(link);
@@ -55,6 +56,7 @@ function setup(t, battle, server) {
       close() { this.ready = false; this.count = 0; },
       sync(g, room) { this.ready = !!room; this.count = room ? 1 : 0; },
       send(events) { assert.ok(this.ready); o.onMessage('p1', { v: 2, g: 'g1', events }); },
+      preview(data) { assert.ok(this.ready); o.onMessage('p1', data); },
     };
     return direct;
   };
@@ -128,6 +130,124 @@ test('a signed server TV draws remote frames and live rows without running physi
   assert.equal(connected, false);
   assert.equal(claims.length, 1);
   assert.equal(links.length, 1);
+  tv.stop();
+});
+
+function hybridTV(t, signed = true) {
+  const frames = [], inputs = [], stops = [];
+  let stream, ready = false;
+  const api = setup(t, ctx => {
+    if (!signed) ctx.GameGroup.adminToken = () => '';
+    ctx.GNHybridTV = opt => {
+      assert.equal(opt.mode, 'classic');
+      assert.equal(opt.engine.running, false);
+      assert.ok(opt.settings.hybrid);
+      const seen = new Set();
+      return {
+        frame(f) { frames.push(f); },
+        input(id, e, via, sample) {
+          if (seen.has(e.hint)) return false;
+          seen.add(e.hint); inputs.push([id, e.k, via, e.hint]);
+          if (sample) setTimeout(() => opt.onFrame(sample), 8);
+          return true;
+        },
+        stop() { stops.push(true); },
+      };
+    };
+  }, options => {
+    stream = options;
+    return { isReady: () => ready, close() { ready = false; }, sync() { ready = true; } };
+  });
+  const battle = { gameId: 'g1', epoch: 1, version: 4, serial: 3, at: 10000, mode: 'play',
+    leader: 'server', settings: { mode: 'classic', server: true, hybrid: true }, rows: [] };
+  const start = (b = battle, rt = true) => api.update([row([event(1)])], { local: 'room', battle: b, rt });
+  const packet = (q, fields = {}) => ({
+    v: 2, preview: true, g: 'g1', epoch: 1, serial: 3, version: 4, leader: 'server',
+    events: [{ ...event(q), hint:'phone1' + q.toString(36) }], ...fields,
+  });
+  return { ...api, frames, inputs, stops, stream, battle, start, packet };
+}
+
+test('hybrid races RTC and Ably only for rendering, measures the first draw and keeps the server authoritative', async t => {
+  const { tv, start, packet, stream, frames, inputs, queue, direct, links, reports, polls, tick } = hybridTV(t);
+  start(); links[0].connect();
+  assert.equal(direct.ready, true);
+  assert.equal(tv.engine.running, false);
+  await settled();
+  assert.equal(reports[0].headers['X-Admin-Token'], 'host');
+  const { gameId,epoch,serial,local,device } = reports[0].body;
+  assert.deepEqual([gameId,epoch,serial,local,device], ['g1',1,3,'room',undefined]);
+  const frame = { mode:'classic', actors:[] };
+  direct.preview(packet(1)); // no reference frame yet
+  assert.deepEqual(inputs, []);
+  stream.onFrame(frame);
+  direct.preview(packet(1));
+  links[0].preview(packet(1)); links[0].preview(packet(2)); direct.preview(packet(2));
+  links[0].preview(packet(1));
+  stream.onPreview('p1', {k:'dodge', hint:'phone12'});
+  stream.onPreview('p1', {k:'push', hint:'phone13'});
+  links[0].preview(packet(3));
+  tick(8);
+  assert.deepEqual(inputs, [['p1','push','rtc','phone11'], ['p1','dodge','rt','phone12'], ['p1','push','server','phone13']]);
+  assert.deepEqual(queue(), []);
+  assert.deepEqual(frames, [frame]);
+  const m = tv.metrics();
+  assert.equal(m.localPeers, 1);
+  assert.equal(m.paths.rtc.frame50, 8);
+  assert.equal(m.paths.rt.total50, 20);
+  assert.equal(m.players[0].n, 2);
+  tick(5100); assert.deepEqual(polls, []);
+  tv.stop();
+});
+
+test('hybrid rejects malformed, replayed, stale and cross-field previews, and releases prediction on pause or disconnect', t => {
+  const { tv, start, packet, battle, links, direct, frames, inputs, stream, stops, hidden } = hybridTV(t);
+  start(); links[0].connect();
+  const frame = { mode:'classic' };
+  stream.onFrame(frame);
+  const send = data => links[0].preview(data);
+  for (const fields of [{ g:'g2' }, {preview:false}, {epoch:2}, {version:5}, {serial:2}, {leader:'old'}, {v:1},
+    {events:[event(1),event(2)]}, {events:[{ ...event(1),hint:'wrong' }]},
+    {events:[{ ...event(1),hint:'phone11',ts:Date.now()-500 }]},
+    {events:[{ ...event(1),hint:'phone11',k:'a' }]}]) send(packet(1,fields));
+  links[0].preview(packet(1),'unjoined');
+  links[0].preview(packet(1),'p1',Date.now()-500);
+  stream.onPreview('unjoined',{k:'push',hint:'unknown'});
+  assert.deepEqual(inputs, []);
+  send(packet(1)); assert.equal(inputs.length,1);
+  stream.onBattle({...battle,control:true,mode:'paused',version:5});
+  stream.onFrame(frame);
+  send(packet(2)); assert.equal(inputs.length,1);
+  assert.equal(stops.length,1); assert.equal(frames.length,1);
+  stream.onBattle({...battle,control:true,version:6});
+  stream.onFrame(frame);
+  send(packet(2)); assert.equal(inputs.length,1);
+  send(packet(2,{version:6})); assert.equal(inputs.length,2);
+  stream.onState('down');
+  send(packet(3,{version:6}));
+  assert.equal(stops.length,2); assert.equal(inputs.length,2);
+  start({...battle,serial:4,version:7});
+  assert.equal(links[0].closed,true);assert.equal(direct.ready,false);
+  links[1].connect(); stream.onFrame(frame);
+  links[1].preview(packet(3,{serial:4,version:7})); assert.equal(inputs.length,3);
+  hidden(true); assert.equal(direct.ready,false); assert.equal(stops.length,3);
+  hidden(false); assert.equal(direct.ready,true);
+  start({...battle,serial:4,version:7},false);
+  assert.equal(links[1].closed,true);
+  stream.onFrame(frame); stream.onPreview('p1',{k:'push',hint:'phone14'});
+  assert.equal(inputs.at(-1)[2],'server');
+  start({...battle,settings:{mode:'classic',server:true},serial:5,version:8});
+  assert.equal(stops.length,4);assert.equal(links.length,2);
+  tv.stop();
+});
+
+test('public hybrid displays receive Ably previews but cannot signal RTC or advertise diagnostics', t => {
+  const { start, tv, packet, direct, stream, reports, polls, links, inputs, tick } = hybridTV(t,false);
+  start(); links[0].connect(); stream.onFrame({mode:'classic'});
+  links[0].preview(packet(1));tick(6000);
+  assert.equal(direct.ready,false);
+  assert.equal(inputs.length,1);
+  assert.deepEqual([...reports,...polls],[]);
   tv.stop();
 });
 

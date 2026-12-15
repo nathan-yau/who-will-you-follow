@@ -12,6 +12,7 @@
     var heartbeat, inputTimer, fetching = false, lastHttp = -Infinity;
     var applied = [], room = null, announced = false, reporting = false, reportAgain = false;
     var receiver = '', hasLeader = false, remote = false, source = null, serverState = 'off';
+    var hybrid = false, previewLink = false, preview = null;
     var options = Object.assign({}, o, { onAction: onAction, onFrame: onFrame,
       onEvent: function (b, kind) { if (battle) battle.event(b, kind); },
       onSound: function (kind) { if (battle && battle.sound) battle.sound(kind); }
@@ -27,11 +28,12 @@
       }
     });
     function syncLocal() {
-      if (!local || remote) return;
+      if (!local || (remote && !hybrid)) return;
       var host = window.GameGroup && GameGroup.adminToken();
-      // Signed-in mirrors also receive cloud inputs, but must never win
-      // the race to answer the phone's one direct connection.
-      local.sync(game, room && !document.hidden && link.ready && host && (!battle || battle.primaryDevice) ? room : null);
+      // A TV-hosted game has one elected receiver. Hybrid viewers have
+      // no simulation lease; only signed-in viewers can signal a LAN peer.
+      var receiverOK = hybrid ? previewLink : !battle || battle.primaryDevice;
+      local.sync(game, room && !document.hidden && link.ready && host && receiverOK ? room : null);
     }
     function checkReceiver() {
       if (!battle || !game) return;
@@ -43,18 +45,38 @@
     }
     var bubbles = engine.bubbles, now = function () { return performance.now(); };
     var link = WWYF_RT.link({ tv: true, onMessage: receive, onState: function (state) {
-      if (!game || remote) return;
+      if (!game || (remote && !hybrid)) return;
       syncLocal();
       if (state !== 'connecting') report();
-      if (!link.ready) schedule(0);
+      if (!remote && !link.ready) schedule(0);
     } });
 
     var battle = window.GNBattleHost && window.GNBattleHost(o, engine, link, clock);
-    // Server games have exactly one simulation. A display only builds its
-    // roster and draws validated frames, even while the socket reconnects.
+    // The authoritative simulation never runs on a server-hosted display.
+    // A preview can only animate between frames from this particular lease.
+    function stopPreview() {
+      if (preview) preview.stop();
+      preview = null;
+    }
+    function setSource(next) {
+      if (source && (next.epoch !== source.epoch || next.serial !== source.serial ||
+          next.leader !== source.leader || next.version !== source.version ||
+          next.mode !== 'play' || next.sealing)) stopPreview();
+      source = next;
+    }
+    function previewAvailable(id) {
+      return preview && players.has(id) && !document.hidden && server && server.isReady() &&
+        source && source.mode === 'play' && !source.sealing;
+    }
+    function drawn(sample) {
+      if (sample) sample.frame = Math.max(0, Math.round(now() - sample.at));
+    }
     var server = window.GNServerLink && window.GNServerLink({
       tv: true,
-      onState: function (state) { serverState = state; },
+      onState: function (state) {
+        serverState = state;
+        if (state !== 'ready') stopPreview();
+      },
       onBattle: function (state) {
         if (!source || !state || state.adventure === 1 || state.gameId !== game ||
             source.epoch !== state.epoch || source.serial !== state.serial ||
@@ -62,17 +84,24 @@
             !Array.isArray(state.rows) || !Number.isSafeInteger(state.version) ||
             state.version < source.version || (state.version > source.version && !state.control) ||
             (state.version === source.version && (state.mode !== source.mode || state.at < source.at))) return;
-        source = state;
+        setSource(state);
         if (battle) battle.remote(state);
       },
+      onPreview: function (id, event) {
+        if (previewAvailable(id)) preview.input(id, event, 'server');
+      },
       onFrame: function (frame) {
-        if (source && source.mode === 'play' && !source.sealing && frame.mode === mode &&
-            !document.hidden && players.size) engine.remoteFrame(frame);
+        if (!source || source.mode !== 'play' || source.sealing || frame.mode !== mode ||
+            document.hidden || !players.size || !server.isReady()) return;
+        if (!preview && hybrid && window.GNHybridTV)
+          preview = window.GNHybridTV({ engine: engine, mode: mode, settings: source.settings, onFrame: drawn });
+        if (preview) preview.frame(frame);
+        else engine.remoteFrame(frame);
       }
     });
     function syncServer() {
       if (!server) return;
-      if (!source || !players.size || document.hidden) server.close();
+      if (!source || !players.size || document.hidden) { stopPreview(); server.close(); }
       else server.sync(game, source);
     }
     function recordSkip(p, reason) {
@@ -134,9 +163,10 @@
       return { fps: fps, players: rows, paths: paths, skips: skips, localPeers: local ? local.count : 0 };
     }
     function report() {
-      if (!game || remote || document.hidden) return;
+      if (!game || (remote && !hybrid) || document.hidden) return;
       var device = battle && battle.primaryDevice;
-      if (hasLeader && !device) return;
+      var token = (hybrid || device || (!battle && room)) && window.GameGroup && GameGroup.adminToken();
+      if (hybrid ? !token || !source : hasLeader && !device) return;
       if (reporting) { reportAgain = true; return; }
       var ticket = epoch;
       reporting = true;
@@ -144,8 +174,9 @@
       var body = { gameId: game, local: announced ? room : null, state: link.ready ? 'ably' : 'poll',
         reason: link.reason || (link.state === 'off' ? 'off' : ''), metrics: metrics() };
       if (body.metrics.fps !== null) { lastTime = now(); lastFrame = engine.stats.frames; }
-      if (device) body.device = device;
-      var token = (device || (!battle && room)) && window.GameGroup && GameGroup.adminToken();
+      if (hybrid) {
+        body.epoch = source.epoch; body.serial = source.serial; body.leader = source.leader;
+      } else if (device) body.device = device;
       var headers = token ? { 'X-Admin-Token': token } : {};
       WWYF.request('POST', '/rt-status', body, headers).catch(function () {}).finally(function () {
         if (ticket !== epoch) return;
@@ -170,6 +201,9 @@
           !(mode === 'adventure' ? adventureKeys : ['move', 'a', 'b', 'find']).includes(e.k) ||
           (e.k === 'chat' && (e.x < 1 || e.x > 12 || e.y !== 0)) ||
           !Number.isInteger(e.x) || !Number.isInteger(e.y) || Math.abs(e.x) > 100 || Math.abs(e.y) > 100) return;
+        if (remote && (!previewAvailable(id) || e.hint !== e.s + e.q.toString(36) ||
+            !Number.isSafeInteger(e.ts) || e.ts < 0 || (stamp && e.ts && Math.abs(stamp - e.ts) > 400) ||
+            (e.h != null && (!Number.isInteger(e.h) || e.h < 0 || e.h > 580)))) return;
         if (e.q <= (p.sequences.get(e.s) || 0)) return;
         if (p.sequences.size >= 12 && !p.sequences.has(e.s)) p.sequences.delete(p.sequences.keys().next().value);
         p.sequences.set(e.s, e.q);
@@ -179,15 +213,26 @@
         if (!Number.isFinite(latency) || latency < 0 || latency > 10000) latency = null;
         var queue = Math.max(0, Math.min(MAX_AGE, Number(e.w) || 0));
         var sample = { at: t, via: route, queue: queue, latency: latency };
+        if (remote && !preview.input(id, e, route, sample)) return;
         p.samples.push(sample);
         if (p.samples.length > 128) p.samples.shift();
+        if (remote) return;
         if (route === 'http') { lastHttp = t; p.rtAt = -Infinity; }
         engine.queueAction(b, e.k, t, sample, e);
       });
     }
     function receive(id, data, publishedAt, route) {
-      if (!game || remote || document.hidden || !data || typeof data !== 'object') return;
+      if (!game || document.hidden || !data || typeof data !== 'object') return;
       if (data.v === 2 && data.g !== game) return;
+      if (remote) {
+        if (!previewLink || !previewAvailable(id) || data.preview !== true || data.v !== 2 ||
+            data.epoch !== source.epoch || data.version !== source.version || data.serial !== source.serial ||
+            data.leader !== source.leader || !Array.isArray(data.events) || data.events.length !== 1 ||
+            (publishedAt && clock.time(now()) - publishedAt > 400)) return;
+        deliver(id, data.events, route || 'rt');
+        return;
+      }
+      if (data.preview) return;
       // Ignore provider replay after a long disconnect. Only compare server
       // timestamps, never the uncalibrated clock on a phone or TV.
       if (publishedAt && clock.time(now()) - publishedAt > MAX_AGE) return;
@@ -280,7 +325,8 @@
     function stop() {
       if (battle) battle.stop();
       game = null; epoch++;
-      remote = false; source = null;
+      stopPreview();
+      remote = hybrid = previewLink = false; source = null;
       if (server) server.close();
       clearInterval(heartbeat); clearTimeout(inputTimer);
       inputTimer = 0; fetching = false; lastHttp = -Infinity;
@@ -301,15 +347,18 @@
       clock.sample(s.t, requestStart, s.warmupMs);
       if (game === s.gameId && battle && !battle.accepts(s.battle)) return;
       var fromServer = !!(s.battle && s.battle.settings.server);
-      var initial = game !== s.gameId || fromServer !== remote;
+      var mixed = fromServer && !!s.battle.settings.hybrid;
+      var initial = game !== s.gameId || fromServer !== remote || hybrid !== mixed ||
+        (mixed && source && (source.epoch !== s.battle.epoch || source.serial !== s.battle.serial));
       if (initial) {
         if (game) stop();
         game = s.gameId;
         remote = fromServer;
+        hybrid = mixed;
         if (remote) engine.stopLoop();
         else if (!engine.running) { engine.resetClock(); engine.startLoop(); }
         lastTime = now(); lastFrame = engine.stats.frames;
-        if (!remote) heartbeat = setInterval(report, 5000);
+        if (!remote || hybrid) heartbeat = setInterval(report, 5000);
       }
       hasLeader = !!(s.battle && s.battle.leader);
       var selected = s.battle && s.battle.settings.mode || 'classic';
@@ -340,8 +389,18 @@
       if (remote) {
         // A roster poll can lag behind the latest live score checkpoint.
         if (!source || s.battle.epoch !== source.epoch || s.battle.version !== source.version ||
-            s.battle.serial !== source.serial || s.battle.at >= source.at) source = s.battle;
+            s.battle.serial !== source.serial || s.battle.at >= source.at) setSource(s.battle);
         syncServer();
+        if (hybrid) {
+          previewLink = !!(s.rt && players.size && window.GNHybridTV);
+          room = previewLink && s.local || null;
+          // Hybrid has no HTTP takeover window. Drop the preview channel
+          // immediately when disabled and keep the socket running.
+          if (previewLink) link.sync(game, true);
+          else link.close();
+          syncLocal();
+          if (initial && !previewLink) report();
+        }
         return;
       }
       inputs(s, initial || changed);
@@ -354,7 +413,11 @@
     }
     document.addEventListener('visibilitychange', function () {
       if (!game) return;
-      if (remote) { syncServer(); return; }
+      if (remote) {
+        syncServer();
+        if (hybrid) syncLocal();
+        return;
+      }
       if (document.hidden) {
         if (local) local.close();
         schedule(0);

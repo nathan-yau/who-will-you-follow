@@ -36,7 +36,7 @@ function display(state, roster) {
   });
   ctx.window = ctx;
   for (const file of ['catalog', 'adventure-world', 'adventure-reactions', 'adventure',
-    'party-fields', 'party-survival', 'party-tv', 'engine']) {
+    'party-fields', 'party-survival', 'party-tv', 'engine', 'hybrid-tv']) {
     runInContext(readFileSync(new URL('../shared/components/bubble-battle/' + file + '.js', import.meta.url), 'utf8'), ctx);
   }
   const sounds = [];
@@ -48,7 +48,7 @@ function display(state, roster) {
   tv.configure(state.settings);
   tv.assignSlots(roster);
   for (const p of roster) tv.bubbles[p.id] = tv.makeBubble(p);
-  return { tv, adventure: () => scene, sounds };
+  return { tv, ctx, adventure: () => scene, sounds };
 }
 
 for (const mode of modes) {
@@ -164,4 +164,101 @@ test('TV sound cues coalesce, expire and select the current region for a late jo
     assert.ok(!engine.frame().sounds?.includes(cue));
     engine.stop(); tv.stopLoop();
   }
+});
+
+// Drive the real remote renderer at a controlled display rate between two
+// slower network snapshots. This test has no real timers or network calls.
+function hybridFixture(mode, count=20) {
+  const state = battle(mode);
+  state.settings.server = state.settings.hybrid = true;
+  const roster = players.slice(0,count), authority = createEngine(state);
+  authority.update(state,roster);
+  authority.step(.1);
+  const displayState = display(state,roster);
+  const {tv,ctx} = displayState;
+  let clock=1000, pending=null;
+  const samples=[];
+  ctx.performance={now:()=>clock};
+  ctx.requestAnimationFrame=fn=>{assert.equal(pending,null);pending=fn;return 1;};
+  ctx.cancelAnimationFrame=()=>{pending=null;};
+  const preview=ctx.GNHybridTV({mode,engine:tv,onFrame:s=>{if(s)samples.push(s);}});
+  function paint(ms=17, stamp) {
+    const fn=pending; pending=null; clock+=ms;
+    if (fn) fn(stamp);
+    return !!fn;
+  }
+  const send=()=>wire(authority.frame());
+  return {...displayState,authority,preview,paint,send,samples};
+}
+
+for(const mode of modes){
+  test('hybrid '+mode+' paints preview frames while 20-player simulation stays server-only',()=>{
+    const {preview,tv,paint,send,samples,sounds,authority}=hybridFixture(mode);
+    const data=send(), before=JSON.stringify(data);
+    data.sounds=['example'];
+    const committed=authority.rows().map(p=>p.score);
+    preview.frame(data);paint();
+    const p=tv.bubbles.p0, start=p.y;
+    const e={hint:'tap1',k:mode==='classic'?'push':'a',x:0,y:0};
+    assert.ok(preview.input('p0',e,'rtc',{id:1}));
+    assert.equal(preview.input('p0',e,'rt',{id:2}),false);
+    assert.equal(preview.input('p0',e,'server'),false);
+    assert.equal(preview.input('absent',e,'rtc'),false);
+    assert.equal(preview.input('p0',{...e,hint:'tap2',x:Infinity},'rt'),false);
+    paint();paint();
+    assert.deepEqual(samples,[{id:1}]);
+    assert.equal(sounds.filter(s=>s==='example').length,1);
+    if(mode==='adventure')assert.ok(p.y<start-5,'jump before next server snapshot');
+    else if(mode==='classic')assert.ok(p.dashUntil>data.t);
+    else assert.ok(p.motion);
+    assert.equal(tv.stats.frames,3);
+    assert.equal(tv.running,false);
+    assert.equal(JSON.stringify(send()),before);
+    assert.deepEqual(authority.rows().map(p=>p.score),committed);
+    // Even a rejected prediction is retired by the server echo.
+    const fresh=send();fresh.hints=[['p0',['tap1','late1']]];
+    preview.frame(fresh);paint();
+    assert.equal(preview.input('p0',{...e,hint:'late1'},'rtc'),false);
+    paint(200);
+    assert.equal(p.y,fresh.actors.find(row=>row[0]==='p0')[2]);
+    assert.equal(paint(),false,'no infinite simulation on a stalled socket');
+    assert.equal(preview.input('p0',{...e,hint:'tap3'},'rtc'),false);
+    preview.frame(send());preview.stop();
+    assert.equal(paint(),false);
+    assert.equal(preview.input('p0',e,'server'),false);
+    authority.stop();
+  });
+}
+test('hybrid keeps consecutive display refreshes after a late paint and bounds faster screens',()=>{
+  const {preview,tv,paint,send,authority}=hybridFixture('adventure',2);
+  preview.frame(send());
+  paint(26,1016);
+  paint(7,1033); // A busy first callback ran late, but this is the next frame.
+  assert.equal(tv.stats.frames,2);
+  paint(8,1041);
+  assert.equal(tv.stats.frames,2);
+  paint(9,1050);
+  assert.equal(tv.stats.frames,3);
+  preview.stop();authority.stop();
+});
+
+test('hybrid projects contact and keeps passengers on their carrier without committing a throw',()=>{
+  const {preview,tv,paint,send,authority}=hybridFixture('adventure',2);
+  const data=send();
+  data.actors[1][1]=data.actors[0][1]+38;
+  preview.frame(data);paint();
+  const p=tv.bubbles.p0,q=tv.bubbles.p1;
+  assert.ok(preview.input('p0',{k:'move',hint:'run1',x:100,y:0},'rt'));
+  for (let i=0;i<5;i++){paint();assert.ok(q.x-p.x>=37.99);}
+  authority.step(.1);
+  const carry=send();
+  carry.pairs=[['p0','p1']];
+  carry.actors[0][10]|=2; carry.actors[1][10]|=4;
+  carry.actors[1][1]=carry.actors[0][1];
+  carry.actors[1][2]=carry.actors[0][2]-45;
+  preview.frame(carry);paint();
+  assert.ok(preview.input('p0',{k:'c',hint:'toss1',x:100,y:0},'rtc'));
+  for(let i=0;i<4;i++){paint();assert.equal(q.x,p.x);assert.equal(q.y,p.y-45);}
+  assert.ok(q.flags&4);
+  preview.stop();authority.stop();
 });

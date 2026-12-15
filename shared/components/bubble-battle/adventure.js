@@ -197,8 +197,9 @@
       // One team prize per stretch. The ordinary trail is personal.
       coins.at(-1).rare=true;
       if(index%2===1&&index<route.length-1){
-        x=road(415,352,35);
-        flags.push({x:x+101,y:352});coinsOver(x+174,352,5);
+        // A full party needs room to restart side by side at a flag.
+        x=road(828,352,35);
+        flags.push({x:x+101,y:352});coinsOver(x+174,352,5);coinsOver(x+565,352,6);
       }
     }
     if(world==='forest'){
@@ -279,6 +280,7 @@
   function restore(p,a,t){
     if(!a)return p;
     p.ground=a[0];p.dx=(a[1]||0)/100;p.dy=(a[2]||0)/100;
+    p.thrown=!!(p.flags&THROWN);
     p.stompHeld=!!(a[3]&8);p.downA=!!(a[3]&1);p.dig=!!(a[3]&2);p.carrying=!!(p.flags&2);
     p.chargeStart=a[3]&4?t-(p.charge||0)*.8:null;
     p.runup=(a[4]||0)/60;p.catchup=a[5]||0;p.wall=a[6]||0;
@@ -291,9 +293,42 @@
   function fly(p,vy){
     p.ground=-1;p.vy=vy;p.coyote=-1;p.buffer=0;p.dig=false;
   }
+  // The same body test is used by the host and by phone input replay.
+  // Limit only this runner's inward step: walking into a crowd must not
+  // push another player over an edge. A jumper can land on a teammate,
+  // walk off or jump again without registering a terrain pickup.
+  const BODY=38, HEIGHT=40, LIFT=.18, LOWER=1<<17, THROWN=1<<18;
+  function contacts(p,oldX,oldY,t,others,ahead){
+    const tall=p.rider||p.carrying;
+    p.onHead=false;
+    for(const q of others){
+      if(q===p||q.id===p.id)continue;
+      const remote=ahead!=null;
+      if(remote ? q.flags&(1|4|8|2048|LOWER|THROWN) :
+        !q.ready||q.resting||q.lifted||q.bubble||q.finished||q.lower||q.thrown)continue;
+      const x=remote?q.tx+q.vx*ahead:q.x;
+      if(Math.abs(x-p.x)>=BODY)continue;
+      const y=remote?q.ty+q.vy*ahead:q.y;
+      const top=y-HEIGHT-((remote?q.flags&2:q.rider)?45:0);
+      if(p.y<top||p.y-y>=HEIGHT+(tall?45:0))continue;
+      if(oldY<=top+.5&&p.vy>=0&&p.ground<0){
+        p.y=top;p.vy=0;p.dig=false;p.onHead=true;p.coyote=t+.115;p.thrown=false;
+        continue;
+      }
+      // A throw clears the carrier and nearby runners. A descending
+      // passenger can still land on a teammate instead of inside them.
+      if(p.thrown)continue;
+      // Also allow a just-rescued or released pair to separate normally.
+      const side=Math.sign(x-oldX);
+      if(side*(p.x-oldX)<=0)continue;
+      p.x=side>0?Math.max(oldX,x-BODY):Math.min(oldX,x+BODY);
+      p.vx=side*Math.max(0,Math.min(p.vx*side,(q.vx||0)*side));
+      p.runup=0;p.sprint=false;
+    }
+  }
   // Shared, deterministic step. The actor is the only writable input;
   // the TV consumes terrain events after the step, the phone never scores.
-  function advance(p,map,off,t,age,boss) {
+  function advance(p,map,off,t,age,boss,others,ahead) {
     const dt=1/60, oldY=p.y, oldX=p.x, was=p.ground, grounded=was>=0;
     const riding=p.rider||p.carrying, under=map.blocks[was];
     p.bell=p.broken=-1;p.landed=false;
@@ -353,6 +388,7 @@
       p.y=surface(under,p.x,age);
     const ceiling=riding?119:74;
     if(p.y<ceiling){p.y=ceiling;p.vy=Math.max(0,p.vy);}
+    if(!boss&&others)contacts(p,oldX,oldY,t,others,ahead);
     p.ground=-1;
     let height=Infinity, floor=-1;
     const lo=p.x-11, hi=p.x+11;
@@ -389,6 +425,7 @@
       if(b.type==='crumb'&&p.slide>t)p.broken=floor;
     }
     if(W&&!boss)W.floor(p,map,oldY,off,age,fly);
+    if(p.ground>=0)p.thrown=false;
     if(p.power&&t>p.powerEnd)p.power=0;
   }
   // The preview and the real release share the same stick thresholds, lift
@@ -402,7 +439,7 @@
   // packets. The TV knows about consent and the per-grabber cooldown.
   const CAN_LIFT=8192, ESCAPE_SHIFT=14, DISCOVERY=1<<16;
   window.GNAdventure = {worlds,items,chats,bosses,goals,poses,course,yOf,foeX,clamp,
-    jumpFrame,advance,restore,jump,surface,wind,hot,launch,CAN_LIFT,ESCAPE_SHIFT,DISCOVERY};
+    jumpFrame,advance,restore,jump,surface,wind,hot,launch,CAN_LIFT,ESCAPE_SHIFT,DISCOVERY,LOWER,THROWN};
 
   modes.adventure = function (g) {
     let zone=1, map, phase, since, gate, camera, boss, show, stageSeed=g.seed>>>0, first='', lastFinish=0;
@@ -465,8 +502,8 @@
           if(x<camera+142||x>camera+850||(b.type==='spring'&&x<b.x+110))continue;
           if(map.blocks.some(w=>w.type==='wall'&&x>w.x-32&&x<w.x+w.w+32))continue;
           if(map.foes.some((f,j)=>!off.has('e'+j)&&Math.abs((W?W.enemy(f,time(),map).x:foeX(f,time()))-x)<87))continue;
-          const taken=g.players.some(q=>q.ready&&alive(q)&&Math.abs(q.x-x)<40&&Math.abs(q.y-b.y)<40);
-          const value=Math.abs(x-want)+(taken?155:0);
+          const taken=g.players.some(q=>q.ready&&alive(q)&&Math.abs(q.x-x)<BODY&&Math.abs(q.y-b.y)<HEIGHT);
+          const value=Math.abs(x-want)+(taken?1200:0);
           if(value<best){pick={x,y:b.y,i};best=value;}
         }
       });
@@ -482,8 +519,9 @@
         point=landing(lane?1023-x:x);
         if(n>=6)point={x:(lane?830:92)+((n-6)%4)*35,y:248,i:lane?2:1};
       } else if(joinInProgress && camera>0){
-        // The checkpoint's 415px platform starts 74px into the viewport.
-        point=lostAt!=null?landing(camera+107+(slot%20)*18):regroup(slot);
+        // Spawn the first runner in front so the group can set off at once.
+        const lane=(Math.min(active().length,20)+19-slot%20)%20;
+        point=lostAt!=null?landing(camera+107+lane*BODY):regroup(slot);
       }
       else {
         // The front runner still gets over a second to react to the gap.
@@ -494,7 +532,7 @@
       }
       Object.assign(p,{x:point.x,y:point.y,ground:point.i,vx:0,vy:0,facing:boss&&slot%2?-1:1,
         bubble:false,immune:g.time+1.6,coyote:g.time+.1,ready:true,locked:0,attack:0,
-        throwAt:0,slide:0,kick:0,wall:0,stagger:0,land:0,cheer:0,behind:0,finished:false,
+        throwAt:0,thrown:false,lower:null,lowerUntil:0,onHead:false,slide:0,kick:0,wall:0,stagger:0,land:0,cheer:0,behind:0,finished:false,
         runup:0,brake:0,sprint:false,catchup:0,stomp:0,boostUntil:0,
         rescue:0,useItem:0,greeting:0,struggle:0,turnLock:0,discoveredUntil:0,atFlag:joinInProgress&&!boss?point.x:0});
     }
@@ -582,6 +620,7 @@
     function bubble(p) {
       if(p.bubble)return;
       detach(p);release(p);
+      p.lower=null;p.thrown=false;
       p.bubble=true;p.fell=g.time;p.ground=-1;p.power=0;p.powerEnd=0;p.vx=p.vy=0;
       p.y=clamp(p.y,140,391);
       p.x=clamp(p.x,camera+25,camera+992);
@@ -593,7 +632,7 @@
         if(!moving(friend)&&Math.abs(p.x-friend.x)>3)friend.facing=Math.sign(p.x-friend.x);
       }
       const spot=friend&&!friend.finished&&friend.x>=camera+145?
-        landing(clamp(friend.x,camera+145,camera+951),friend.ground):regroup(p.entrySlot);
+        releaseSpot(friend,p):regroup(p.entrySlot);
       place(p,0,false);
       p.x=spot.x;p.y=spot.y-24;p.ground=-1;p.boostUntil=g.time+2;sound('rescue');
       if(friend){
@@ -663,6 +702,26 @@
       effect(p.x,p.y-51,items[p.pack],'#92ffe8');p.pack=0;
       return true;
     }
+    // Prefer the facing side, then the other side on the same platform.
+    // A blocked carrier can still put someone down by the edge of a ledge.
+    function releaseSpot(p,q) {
+      let best;
+      for(const dir of [p.facing,-p.facing]){
+        const spot=landing(p.x+dir*BODY,p.ground);
+        if(!best||Math.abs(spot.x-p.x)>Math.abs(best.x-p.x))best=spot;
+        if(Math.abs(spot.x-p.x)<BODY-1)continue;
+        if(!g.players.some(r=>r!==p&&r!==q&&alive(r)&&!r.finished&&!r.lifted&&
+          Math.abs(r.x-spot.x)<BODY&&Math.abs(r.y-spot.y)<HEIGHT))return spot;
+      }
+      // In a full queue neither shoulder may have a free floor spot.
+      // Lower onto the neighbour's head and allow a jump from there.
+      for(const r of g.players){
+        if(r===q||!alive(r)||r.finished||r.lifted||Math.abs(r.x-best.x)>=BODY||
+          Math.abs(r.y-best.y)>=HEIGHT)continue;
+        best.y=Math.min(best.y,r.y-HEIGHT-(r.rider?45:0));
+      }
+      return best;
+    }
     function carry(p) {
       if(boss||g.time<p.nextC)return false;
       const q=p.rider||target(p,61,true);
@@ -672,18 +731,21 @@
       }
       if(!p.rider){
         q.willing=0;release(q);q.lifted=p;p.rider=q;q.ground=-1;
-        q.grabbed=g.time;q.lastGrab=p.id;q.escape=0;p.nextC=g.time+.18;
+        q.grabbed=g.time;q.lastGrab=p.id;q.escape=0;p.nextC=g.time+LIFT;
+        q.gripX=q.x-p.x;q.gripY=q.y-p.y;q.thrown=false;q.onHead=false;
+        p.attack=0;
       }else{
         detach(p);
         const aim=launch(p,rules.prank==='chaos');
         if(aim)Object.assign(q,aim);
         else{
-          const safe=landing(p.x+p.facing*34,p.ground);
-          q.x=safe.x;q.y=safe.y-14;
+          const safe=releaseSpot(p,q);
+          q.lower={start:g.time,x:q.x,y:q.y,endX:safe.x,endY:safe.y-4};
+          p.lowerUntil=g.time+LIFT;
         }
         q.ground=-1;q.grabLock=g.time+4;q.immune=g.time+2;q.takeoff=-10;
         q.locked=g.time+(aim ? .28 : 0);p.nextC=g.time+.55;
-        if(aim){q.struggle=0;q.tally.toss++;p.throwAt=g.time+.36;p.turnLock=g.time+.22;q.tumble=g.time+.46;}
+        if(aim){q.thrown=true;q.struggle=0;q.tally.toss++;p.throwAt=g.time+.36;p.turnLock=g.time+.22;q.tumble=g.time+.46;}
       }
       return true;
     }
@@ -831,7 +893,7 @@
         if(++p.escape>=3){detach(p);p.vy=-320;p.immune=g.time+2;p.grabLock=g.time+4;}
         return true;
       }
-      if(p.stagger>g.time)return false;
+      if(p.stagger>g.time||p.lower)return false;
       if(moving(p)&&p.turnLock<=g.time)p.facing=Math.sign(p.dx);
       if(key==='a'){
         if(W&&!boss&&W.input(p,key,g.time,ctx())){
@@ -849,13 +911,20 @@
     }
     function motion(p,dt) {
       const t=g.time;
+      if(p.lower){
+        const d=p.lower,u=clamp((t-d.start)/LIFT,0,1);
+        p.x=d.x+(d.endX-d.x)*u*(2-u);
+        p.y=d.y+(d.endY-d.y)*u*u;
+        if(u<1)return;
+        p.lower=null;p.land=t+.12;
+      }
       if(p.chargeStart!=null){
         p.charge=clamp((t-p.chargeStart)/.8,0,1);
         if(t-p.chargeStart>1.25)push(p);
       }
       p.catchup=!boss&&camera>0&&p.dx>.35?Math.round(clamp((410+camera-p.x)*.44,0,86)):0;
       if(moving(p)&&p.locked<=t&&p.stagger<=t){p.steerAt=t;p.participated=true;}
-      advance(p,map,off,t,time(),boss);
+      advance(p,map,off,t,time(),boss,liveTeam);
       if(p.takeoff===t){p.hopAt=t;p.participated=true;sound('jump');}
       if(!boss&&p.ground>=0&&p.y<225&&!p.visits.has(p.ground)){
         p.visits.add(p.ground);p.tally.explore++;
@@ -1075,21 +1144,23 @@
         elapsed=(t-p.fell)*1000;
       }else if(p.struggle>t && (p.lifted||p.escape>=3)){
         action='escape';elapsed=360-(p.struggle-t)*1000;
-      }else if(p.lifted)action='carried';
+      }else if(p.lifted){action='carried';elapsed=(t-p.grabbed)*1000;}
+      else if(p.lower){action='carried';elapsed=(t-p.lower.start)*1000;}
       else if(p.tumble>t)action='tumble';
       else if(p.stagger>t){action='hit';elapsed=(1-(p.stagger-t)/.3)*480;}
       else if(phase==='show'||p.finished)action='win';
       else if(p.throwAt>t){action='toss';elapsed=(1-(p.throwAt-t)/.36)*354;}
       else if(p.attack>t){action='push';elapsed=(1-(p.attack-t)/.32)*318;}
       else if(p.chargeStart!=null)action='charge';
-      else if(p.rider)action='carry';
+      else if(p.rider){action='carry';elapsed=(t-p.rider.grabbed)*1000;}
+      else if(p.lowerUntil>t){action='land';elapsed=120*(1-(p.lowerUntil-t)/LIFT);}
       else if(p.useItem>t&&!(p.power>=6&&reaction)){action='use';elapsed=390-(p.useItem-t)*1000;}
       else if(p.rescue>t){action='rescue';elapsed=468-(p.rescue-t)*1000;}
       else if(p.climb>t)action='climb';
       else if(p.dig)action='drop';
       else if(reaction&&(p.ground>=0||['float','burst','transform','highfive'].includes(reaction.action))){
         action=reaction.action;elapsed=reaction.elapsed;
-      }else if(p.ground<0){
+      }else if(p.ground<0&&!p.onHead){
         action='leap';
         elapsed=jumpFrame(p.vy);
       }else if(p.slide>t)action='slide';
@@ -1109,7 +1180,7 @@
       p.flags=(p.resting?1:0)|(p.rider?2:0)|(p.lifted?4:0)|(p.bubble?8:0)|
         (p.located>t?16:0)|(p.immune>t?32:0)|(p.fruit?64:0)|(p.behind?128:0)|
         (p.brake>t?256:0)|(p.sprint?512:0)|(p.stomp>t?1024:0)|(p.finished?2048:0)|
-        (map.starter!=null&&p.visits.has('g'+map.starter)?4096:0)|(p.discoveredUntil>t?DISCOVERY:0);
+        (map.starter!=null&&p.visits.has('g'+map.starter)?4096:0)|(p.discoveredUntil>t?DISCOVERY:0)|(p.lower?LOWER:0)|(p.thrown?THROWN:0);
       p.color='#61e2ac';
       p.status=p.resting?'休息中':p.bubble?'救援泡泡':p.lifted?'被抱起':p.rider?'抱緊隊友':
         boss&&boss.bait===p.id?'引到牆邊再跳！':
@@ -1149,7 +1220,12 @@
         }
         for(const p of team){
           if(p.lifted){
-            const q=p.lifted;p.x=q.x;p.y=q.y-45;p.vx=q.vx;p.vy=q.vy;p.facing=q.facing;
+            const q=p.lifted,u=clamp((t-p.grabbed)/LIFT,0,1);
+            // The passenger rises before moving over the carrier's head.
+            // Both sprites use time since the same grab, independent of slot.
+            p.x=q.x+p.gripX*(1-u*u*(3-2*u));
+            p.y=q.y-45+(p.gripY+45)*(1-u)*(1-u);
+            p.vx=q.vx;p.vy=q.vy;p.facing=q.facing;
           }else if(p.bubble)float(p,team,dt);
         }
         if(!boss&&map.world==='forest')springTeam(team);
@@ -1167,14 +1243,16 @@
         }else lostAt=null;
         if(phase==='race'){
           let lead=camera;
-          team.forEach(p=>{if(alive(p)&&!p.lifted)lead=Math.max(lead,p.finished?map.end:p.x);});
+          team.forEach(p=>{if(alive(p)&&!p.lifted&&!p.atFlag)lead=Math.max(lead,p.finished?map.end:p.x);});
           // Register the actual crossing, independently of camera lag.
           while(checkpoint+1<map.flags.length && lead>=map.flags[checkpoint+1].x){
             checkpoint++;sound('checkpoint');
           }
           const runners=team.filter(p=>alive(p)&&!p.lifted&&p.dx>.12).map(p=>p.x).sort((a,b)=>a-b);
           const mid=runners.length?runners[(runners.length-1)>>1]:lead;
-          const margin=736+clamp((lead-mid-370)*.55,0,134);
+          // A queue behind a stationary leader must still fit on screen.
+          const line=(team.length-1)*BODY+65;
+          const margin=clamp(Math.max(line,736+(lead-mid-370)*.55),736,870);
           const target=clamp(lead-margin,camera,Math.max(camera,map.end-830));
           camera+=Math.min((target-camera)*dt*5.5,292*dt);
           finishRace(team);
@@ -1227,6 +1305,11 @@
       }
       info.left=Math.round(camera);
       info.motion=g.players.map(p=>motionState(p,g.time));
+      // A phone predicting its own carrier must move the passenger with it.
+      for(let i=0;i<g.players.length;i++){
+        const q=g.players[i].rider;
+        if(q)(info.pairs??=[]).push([i,g.players.indexOf(q)]);
+      }
       info.remaining=gate?Math.max(0,Math.ceil(gate-g.time)):0;
       info.nextFlag=map.flags[checkpoint+1]?.x||map.end;
       info.bait=boss?.bait||'';

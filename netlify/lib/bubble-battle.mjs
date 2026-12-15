@@ -8,11 +8,12 @@ export const partyModes = new Set(['crown', 'soccer', 'paint', 'tiles', 'giant',
 const awardLabels = { crown: '持冠之王', soccer: '球場之星', paint: '塗色達人', tiles: '踏板高手',
   giant: '巨王之星', infection: '感染戰之星', adventure: '冒險之王' };
 const defaults = {
-  mode: 'classic', server: false, items: 5, leaderboard: true, music: 0, sound: 35, fx: 'normal',
+  mode: 'classic', server: false, hybrid: false, items: 5, leaderboard: true, music: 0, sound: 35, fx: 'normal',
   prank: 'party', phoneView: true, tvNames: 'all', difficulty: 'normal', bossEvery: 3, world: 'random',
 };
 const fields = {
   server: v => typeof v === 'boolean',
+  hybrid: v => typeof v === 'boolean',
   items: v => Number.isInteger(v) && v >= 0 && v <= 5,
   sound: v => Number.isInteger(v) && v >= 0 && v <= 100,
   music: v => Number.isInteger(v) && v >= 0 && v <= 100,
@@ -112,9 +113,9 @@ export function createBattle({ getMeta, inLobby, cache }) {
     const epoch = (await getNight(false)).battleEpoch || 0;
     const key = 'rt/battle-' + meta.gameId;
     const matches = d => d && d.gameId === meta.gameId && d.epoch === epoch;
-    const read = async () => {
+    const read = async (uncached = false) => {
       const c = cache();
-      if (matches(c.battle?.data) && now() - c.battle.t < 300) return c.battle.data;
+      if (!uncached && matches(c.battle?.data) && now() - c.battle.t < 300) return c.battle.data;
       const raw = await s.get(key, { type: 'json' });
       if (matches(raw)) {
         c.battle = { t: now(), data: raw };
@@ -149,8 +150,8 @@ export function createBattle({ getMeta, inLobby, cache }) {
     }
     return { read, write };
   }
-  async function read(s, meta) {
-    return view(await (await context(s, meta)).read());
+  async function read(s, meta, uncached = false) {
+    return view(await (await context(s, meta)).read(uncached));
   }
   async function admin(s, meta, players) {
     const [battle, data] = await Promise.all([read(s, meta), roster(platformStore())]);
@@ -230,14 +231,20 @@ export function createBattle({ getMeta, inLobby, cache }) {
         if (!b.settings || !Object.keys(b.settings).length) bad();
         for (const [k, v] of Object.entries(b.settings)) {
           if (!Object.hasOwn(fields, k) || !fields[k](v)) bad();
-          if (k === 'server' && v !== !!d.settings.server) {
-            if (d.sealUntil > t) conflict();
-            // Preserve the checkpoint and the other modes' sheets, but
-            // discard the old transport's lease, input tail and tickets.
-            d.serial++;
-          }
-          d.settings[k] = v;
         }
+        // Hybrid adds an optional TV preview to server authority. Older
+        // admin pages only know the server checkbox, so clearing it must
+        // always restore TV authority, even after Hybrid was in use.
+        const settings = { ...d.settings, ...b.settings };
+        if (b.settings.server === false && b.settings.hybrid === undefined) settings.hybrid = false;
+        if (settings.hybrid && !settings.server) bad();
+        if (wasServer !== !!settings.server || !!d.settings.hybrid !== !!settings.hybrid) {
+          if (d.sealUntil > t) conflict();
+          // Fence the previous room, tickets and preview channel once per
+          // host switch, preserving the last scores and other mode sheets.
+          d.serial++;
+        }
+        d.settings = settings;
       } else if (b.action === 'reset') {
         d.rows = []; d.serial++; d.show = null;
         if (d.mode === 'show') d.mode = 'paused';

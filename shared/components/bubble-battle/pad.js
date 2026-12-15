@@ -38,7 +38,10 @@
       acceptBattle(battle, true);
     }, onState: function (state) {
       acks = []; // ACKs from a previous connection must not tune a new one.
-      if (session && session.remote) return;
+      if (session && session.remote) {
+        if (session.hybrid && local) local.sync(session.game, state === 'ably' && session.room);
+        return;
+      }
       if (local && state !== 'ably') local.close();
       if (state === 'ably') {
         hello();
@@ -112,7 +115,8 @@
       var mode = (b.settings && b.settings.mode) || 'classic';
       var serial = Number.isSafeInteger(b.serial) ? b.serial : 0;
       var remote = !!(b.settings && b.settings.server);
-      var changed = mode !== session.mode || serial !== session.serial || remote !== session.remote;
+      var hybrid = remote && !!b.settings.hybrid;
+      var changed = mode !== session.mode || serial !== session.serial || remote !== session.remote || hybrid !== session.hybrid;
       // The poll elects the TV. Only that publisher can relay a confirmed
       // command. Ordinary score updates never change the mode or version.
       if (fromServer) {
@@ -138,6 +142,13 @@
       if (changed || (old && (!sameTV || old.version !== b.version || b.mode !== 'play'))) clearTail();
       if (changed || (old && !sameEpoch)) {
         release(false);
+        // Every hybrid field gets an isolated preview channel. Never race an
+        // input into an old TV feed while the new grants are being acquired.
+        if (session.hybrid || hybrid) {
+          session.room = null;
+          link.close();
+          if (local) local.close();
+        }
         nextAction = { a: 0, b: 0 };
         charges = [0, 0]; dodgeAt = findAt = 0;
         session.pausedAt = session.row = null;
@@ -145,6 +156,7 @@
       }
       session.mode = mode;
       session.serial = serial;
+      session.hybrid = hybrid;
       if (session.remote !== remote) {
         session.remote = remote;
         session.serverState = remote ? (server ? 'connecting' : 'down') : '';
@@ -226,6 +238,7 @@
       if (!session || session.game !== state.gameId) {
         stop();
         session = { game: state.gameId, id: Math.random().toString(36).slice(2, 14),
+          preview: Math.random().toString(36).slice(2, 12) || '0', hybrid: false,
           q: 0, recent: [], mode: 'classic', serial: 0, remote: false, covered: 0, repairedAt: -Infinity };
       }
       if (requestStart < session.polledAt) return;
@@ -236,6 +249,14 @@
       acceptBattle(state.rt && state.rt.battle, false);
       if (session.remote) {
         if (server) server.sync(session.game, session.battle);
+        if (session.hybrid) {
+          var rt = state.rt, b = rt && rt.battle;
+          if (b && b.epoch === session.battle.epoch && b.serial === session.serial) {
+            session.room = rt.active && rt.local || null;
+            link.sync(session.game, !!rt.active);
+            if (local) local.sync(session.game, link.ready && session.room);
+          }
+        }
         session.realtime = !!(server && server.isReady());
         refresh();
         return;
@@ -252,6 +273,7 @@
     function packet(s, now) {
       return s.recent.filter(function (item) { return now - item.time <= 750; }).map(function (item) {
         var event = { s: s.id, q: item.seq, k: item.kind, ts: item.ts, w: Math.round(now - item.time) };
+        if (s.hybrid) event.hint = s.preview + item.seq.toString(36);
         if (item.mode) {
           if (item.hold != null) event.h = item.hold;
           event.m = item.mode; event.v = item.serial;
@@ -296,6 +318,19 @@
         if (o.onError) o.onError(e);
       });
     }
+    // Only the newest action goes to the viewer. Neither the controller's
+    // session identifier nor its repair tail belongs on a preview channel.
+    function preview(s, e, b) {
+      if (session !== s || !s.hybrid || !link.ready || !server.isReady() ||
+          s.battle.epoch !== b.epoch || s.serial !== b.serial || s.battle.version !== b.version ||
+          s.battle.leader !== b.leader || s.battle.mode !== 'play' || s.battle.sealing) return;
+      var copy = { v: 2, g: s.game, preview: true, epoch: b.epoch, serial: b.serial,
+        version: b.version, leader: b.leader, events: [Object.assign({}, e, { s: s.preview })] };
+      if (local && local.ready) local.send(copy);
+      // Ably also reaches viewers outside the room. A failed preview
+      // requires no repair: the authoritative frames are already on WS.
+      return link.publish(copy);
+    }
     function send(kind, time, phrase) {
       var s = session;
       if (s.remote && (!server || !server.isReady())) return;
@@ -332,7 +367,9 @@
       if (s.remote) {
         // Never repair a server input through the TV route or replay it on
         // reconnect. GNServerLink owns the socket and its retry lifecycle.
-        server.publish(data).catch(function () {});
+        var sent = server.publish(data), b = s.battle;
+        if (s.hybrid) sent = sent.then(function () { return preview(s, data.events[data.events.length - 1], b); });
+        sent.catch(function () {});
         return;
       }
       // Race the same event IDs on both paths. A blocked or unreliable LAN

@@ -135,6 +135,123 @@ for (const [ns, game, tv] of [
     assert.equal((await action('vote', {}, phone, 409)).error, 'night_changed');
   });
 
+  test(ns + ' Hybrid uses isolated previews and only the server can commit game results', async () => {
+    const { call, publish, host, base } = await create('混合 ' + ns);
+    await publish({ game });
+    const { id: characterId } = await call('platform/admin/character-add', { name: '小兔' }, host);
+    const { player, token } = await call('platform/join', { characterId });
+    const phone = { 'X-Player-Id': player.id, 'X-Player-Token': token };
+    const api = (path, ...args) => call(ns + '/' + path, ...args);
+    await api('join', {}, phone);
+    const me = async () => (await api('me', undefined, phone)).rt;
+    const admin = () => api('admin/warmup', undefined, host);
+    let { gameId, battle } = await api(tv);
+    const { epoch } = battle;
+    const configure = async (settings, status = 200) => {
+      const next = await api('admin/battle', { gameId, epoch, version: battle.version,
+        action: 'settings', settings }, host, status);
+      if (next.battle) battle = next.battle;
+    };
+    const commit = data => api('admin/battle-sync', data, host, 409);
+    const checkpoint = (data, status) => api('mini/server-sync', data,
+      signServer('/api/' + base + ns + '/mini/server-sync', 1, JSON.stringify(data)), status);
+    const grant = () => api('rt-token?battle=1', undefined, phone);
+    const prior = await grant();
+    assert.equal(battle.settings.hybrid, false);
+    await configure({ hybrid: true }, 400);
+    await configure({ server: false, hybrid: true }, 400);
+    await configure({ server: true, hybrid: 1 }, 400);
+    const first = battle.serial;
+    await configure({ hybrid: true, server: true });
+    assert.equal(battle.serial, first + 1);
+    assert.ok(battle.settings.server && battle.settings.hybrid);
+    assert.equal((await api(tv)).rt, true);
+    assert.equal((await me()).active, true, 'a public display can listen without a signed-in TV');
+    assert.ok((await api('rt-ready')).active);
+    assert.equal((await admin()).rt.active, false, 'no authenticated display has reported yet');
+
+    const preview = await grant();
+    assert.notEqual(preview.channel, prior.channel);
+    assert.equal(preview.results, undefined);
+    assert.equal(preview.tokenRequest.clientId, player.id);
+    assert.deepEqual(JSON.parse(preview.tokenRequest.capability), { [preview.channel]: ['publish'] });
+    for (const headers of [{}, host]) {
+      const display = await api('rt-token?as=tv&battle=1', undefined, headers);
+      assert.equal(display.channel, preview.channel);
+      assert.equal(display.results, undefined);
+      assert.deepEqual(JSON.parse(display.tokenRequest.capability), { [preview.channel]: ['subscribe'] });
+    }
+    await api('rt-token', undefined, {}, 404);
+    assert.equal((await api('mini/act', { gameId, push: 1 }, phone, 409)).error, 'server_mode');
+    assert.equal((await api('mini/inputs', undefined, {}, 409)).error, 'server_mode');
+    const serial = battle.serial;
+    assert.equal(verifyTicket((await api('mini/server-ticket', undefined, phone)).ticket).serial, serial);
+    const room = { gameId, epoch, serial, seq: 1, device: 'hybrid-server-device' };
+    await commit({ ...room, version: battle.version });
+    assert.ok((await checkpoint(room)).primary);
+    const rows = [{ id: player.id, characterId, score: 7 }];
+    const update = { ...room, version: battle.version, seq: 2, rows };
+    await checkpoint(update);
+    await commit({ ...update, seq: 3, rows: [{ ...rows[0], score: 44 }] });
+    assert.equal((await api(tv)).battle.rows[0].score, 7);
+
+    const { rt: { localRoom: local } } = await api('admin/local', { on: true }, host);
+    assert.ok(local);
+    assert.equal((await api(tv)).local, local);
+    const query = '?game=' + gameId + '&room=' + local;
+    await api('admin/local-token' + query, undefined, phone, 401);
+    const lan = await api('local-token' + query, undefined, phone);
+    assert.equal(lan.send, (await api('admin/local-token' + query, undefined, host)).receive);
+    assert.ok(lan.send.startsWith(preview.channel + ':local:'));
+    const report = { gameId, epoch, serial, state: 'ably', local,
+      metrics: { fps: 60, paths: { rtc: { n: 2, total50: 9 } }, localPeers: 1, private: 'redacted' } };
+    assert.equal((await api('rt-status', report)).ok, false);
+    assert.equal((await api('rt-status', { ...report, epoch: epoch + 1 }, host)).ok, false);
+    assert.equal((await me()).local, undefined);
+    assert.ok((await api('rt-status', report, host)).ok);
+    assert.equal((await me()).local, local);
+    const live = await admin();
+    assert.ok(live.rt.localReady && live.rt.active);
+    assert.equal(live.report.metrics.paths.rtc.total50, 9);
+    assert.equal(live.report.metrics.localPeers, 1);
+    assert.ok(!JSON.stringify(live.report).includes('redacted'));
+    await api('admin/realtime', { on: false }, host);
+    assert.equal((await api(tv)).rt, undefined);
+    assert.equal((await me()).active, false);
+    await api('rt-token?as=tv', undefined, {}, 409);
+    await api('local-token' + query, undefined, phone, 409);
+    assert.equal((await api('mini/server-ticket', undefined, phone)).serial, serial);
+    await api('admin/realtime', { on: true }, host);
+
+    await configure({ sound: 24 });
+    assert.equal(battle.serial, serial);
+    assert.ok(battle.ready && battle.settings.hybrid);
+    await configure({ hybrid: false });
+    assert.ok(battle.settings.server && !battle.settings.hybrid && !battle.ready);
+    assert.equal(battle.serial, serial + 1);
+    assert.equal(battle.rows[0].score, 7);
+    await checkpoint(room, 409);
+    assert.equal((await admin()).rt.reason, 'server');
+    assert.ok((await checkpoint({ ...room, serial: battle.serial })).primary);
+    await configure({ hybrid: true });
+    assert.equal(battle.serial, serial + 2);
+    assert.equal(battle.ready, false);
+    assert.notEqual((await grant()).channel, preview.channel);
+    assert.notEqual((await api('local-token' + query, undefined, phone)).send, lan.send);
+    assert.equal((await api('rt-status', report, host)).ok, false);
+    assert.equal((await admin()).report, null);
+    assert.equal((await me()).local, undefined);
+
+    // Rolling back via an old admin page must clear Hybrid explicitly.
+    await configure({ server: false });
+    assert.ok(!battle.settings.hybrid && !battle.settings.server);
+    assert.equal(battle.serial, serial + 3);
+    assert.equal((await admin()).report, null);
+    assert.equal((await grant()).channel, prior.channel);
+    await api('mini/act', { gameId, push: 1 }, phone);
+    assert.equal((await api(tv)).players[0].push, 1);
+  });
+
   test(ns + ' server mode scopes authority, tickets and checkpoints to the active room', async t => {
     const { call, publish, host, code, base } = await create('伺服器 ' + ns);
     await publish({ game });

@@ -18,6 +18,15 @@
   function serverState(b) {
     return b.ready ? '伺服器已連線' : b.joined ? '等待伺服器連線' : '伺服器待命';
   }
+  var hostNames = { tv: 'TV', server: 'Netlify', hybrid: 'Hybrid' };
+  var hostHints = {
+    tv: '預設由主 TV 運算及計分。請用已登入的瀏覽器開啟 TV 並保持前景。',
+    server: '實驗功能。Netlify 負責運算及計分。手機直接連線，TV 可隨時加入觀看。',
+    hybrid: '混合模式（實驗功能）。Netlify 負責判定及計分。TV 透過 Ably 或本地直連預先顯示動作，連不上時自動使用伺服器畫面。'
+  };
+  function hostMode(settings) {
+    return settings.server ? (settings.hybrid ? 'hybrid' : 'server') : 'tv';
+  }
   // Probe only after a host explicitly applies the switch. A static fallback
   // page can also return HTTP 200 on deployments without the socket service.
   async function availableServer() {
@@ -45,10 +54,10 @@
       row('按掣至接收', path.timed, path.p50, path.p95) +
       row('接收至首幀', path.frameN, path.frame50, path.frame95) + '</tbody></table>';
   }
-  function renderSummary(metrics) {
+  function renderSummary(metrics, hybrid) {
     var routes = metrics && metrics.paths, skips = metrics && metrics.skips;
     var tables = routes ? pathTable('直連（WebRTC）', routes.rtc) +
-      pathTable('即時（Ably）', routes.rt) + pathTable('輪詢（HTTP）', routes.http) : '';
+      pathTable('即時（Ably）', routes.rt) + (hybrid ? '' : pathTable('輪詢（HTTP）', routes.http)) : '';
     $('warmupTiming').hidden = !tables;
     $('warmupTimingTables').innerHTML = tables;
     $('warmupSkipped').hidden = !skips;
@@ -65,8 +74,8 @@
     var topPrize = { crown: '持冠之王', soccer: '球場之星', paint: '塗色達人',
       tiles: '踏板高手', giant: '巨王之星', infection: '感染戰之星', adventure: '冒險之王' };
     var labels = { rank: '排名', awards: '獎項', both: '排名及獎項' };
+    var hosts = { tv: $('battleTVHost'), server: $('battleServer'), hybrid: $('battleHybrid') };
     var fields = {
-      server: $('battleServer'),
       items: $('battleItems'), music: $('battleMusic'), sound: $('battleSound'),
       fx: $('battleFx'), leaderboard: $('battleLeaderboard'),
       prank: $('battlePrank'), difficulty: $('battleDifficulty'), world: $('battleWorld'),
@@ -78,8 +87,31 @@
       if (['prank', 'difficulty', 'world', 'bossEvery', 'phoneView', 'tvNames'].includes(key)) return gameMode === 'adventure';
       return true;
     }
-    function checkbox(key) { return key === 'leaderboard' || key === 'phoneView' || key === 'server'; }
-    function savedValue(key) { return key === 'server' ? !!current.settings.server : current.settings[key]; }
+    function checkbox(key) { return key === 'leaderboard' || key === 'phoneView'; }
+    // The flags form one choice. A poll must not drop one half of a pending
+    // switch, including when the saved and proposed hosts both use Netlify.
+    function showHost() {
+      var saved = hostMode(current.settings);
+      var selected = Object.hasOwn(draft, 'server') ? hostMode(draft) : saved;
+      if (selected === saved) {
+        delete draft.server;
+        delete draft.hybrid;
+      }
+      Object.keys(hosts).forEach(function (key) { hosts[key].checked = key === selected; });
+      if ($('battleServerHint').textContent !== hostHints[selected]) $('battleServerHint').textContent = hostHints[selected];
+      $('battleHostChange').hidden = selected === saved;
+      if (!draft.server) $('battleServerStatus').hidden = true;
+    }
+    Object.keys(hosts).forEach(function (key) {
+      hosts[key].onchange = function () {
+        if (!this.checked || this.disabled || locked) return;
+        draft.server = key !== 'tv';
+        draft.hybrid = key === 'hybrid';
+        $('battleServerStatus').hidden = true;
+        showHost();
+        lock(false);
+      };
+    });
     var prizes = [0, 1, 2, 3, 4, 5].map(function (i) { return $('battlePrize' + i); });
     function selected() { return prizes.filter(function (el) { return el.checked; }).map(function (el) { return el.value; }); }
     function prizeOptions() {
@@ -113,9 +145,10 @@
       $('battleReplay').disabled = !show || !!current.sealing;
       $('battleReturn').disabled = !show;
       keys.forEach(function (key) { fields[key].disabled = locked || !available(key); });
-      fields.server.disabled = locked || !!current.sealing;
+      var hostLocked = locked || !!current.sealing;
+      Object.keys(hosts).forEach(function (key) { hosts[key].disabled = hostLocked; });
       $('battleUndo').disabled = locked || !Object.keys(draft).length;
-      $('battleApply').disabled = $('battleUndo').disabled || (fields.server.disabled && Object.hasOwn(draft, 'server'));
+      $('battleApply').disabled = $('battleUndo').disabled || (hostLocked && Object.hasOwn(draft, 'server'));
     }
     function command(action, extra) {
       if (locked) return;
@@ -153,17 +186,18 @@
       // changed fields so e.g. a music adjustment cannot overwrite a new cap.
       keys.forEach(function (key) {
         if (!available(key)) { delete draft[key]; return; }
-        var saved = savedValue(key);
+        var saved = current.settings[key];
         if (draft[key] === saved) delete draft[key];
         if (Object.hasOwn(draft, key)) return;
         if (checkbox(key)) fields[key].checked = saved;
         else fields[key].value = String(saved);
       });
       levels();
-      if (!draft.server) $('battleServerStatus').hidden = true;
+      showHost();
       var items = current.settings.items;
-      $('battleOptionSummary').textContent = gameMode === 'adventure' ? '世界、難度、名牌及手機畫面' :
+      var detail = gameMode === 'adventure' ? '世界、難度及畫面' :
         gameMode !== 'classic' ? '音效、特效及排行榜' : items ? '道具最多 ' + items + ' 件' : '道具已關閉';
+      $('battleOptionSummary').textContent = hostNames[hostMode(current.settings)] + ' · ' + detail;
     }
     keys.forEach(function (key) {
       var field = fields[key];
@@ -171,8 +205,7 @@
         if (locked || !available(key)) return;
         var v = checkbox(key) ? field.checked :
           ['items', 'music', 'sound', 'bossEvery'].includes(key) ? Number(field.value) : field.value;
-        if (key === 'server') $('battleServerStatus').hidden = true;
-        if (v === savedValue(key)) delete draft[key];
+        if (v === current.settings[key]) delete draft[key];
         else draft[key] = v;
         levels();
         lock(false);
@@ -224,7 +257,7 @@
       $('battleHost').hidden = false;
       $('battleState').textContent = !live ? (data.phase === 'howto' ? '玩法說明中' : '暖場已結束') :
         show ? (photo ? '大合照' : '播放中') : b.mode === 'paused' ? '已暫停' :
-        remote ? serverState(b) : b.ready ? '主 TV 暖場中' : '等待主 TV';
+        remote ? hostNames[hostMode(b.settings)] + ' · ' + serverState(b) : b.ready ? '主 TV 暖場中' : '等待主 TV';
       $('battleJoined').textContent = value(b.joined);
       $('battleActive').textContent = value(b.active);
       $('battleCapacity').textContent = value(b.capacity);
@@ -380,25 +413,26 @@
       resetSuggestions();
     };
 
-    function controls(rt) {
+    function controls(rt, hybrid) {
       toggles.forEach(function (toggle) {
         toggle.button.disabled = !rt;
         var enabled = rt && (toggle.route === 'local' ? !!rt.local : rt.on);
         toggle.button.setAttribute('aria-pressed', String(enabled === toggle.on));
       });
-      var hint = localHint;
+      var hint = hybrid ? '選用功能。請在同一個已登入的瀏覽器開啟 TV，手機會透過 Ably 嘗試建立本地直連。' : localHint;
       if (rt && rt.local) {
         if (!rt.hasKey || !rt.on) {
           hint = '已儲存直連設定。請先' + (!rt.hasKey ? '設定 Ably 金鑰' : '開啟即時連線') + '，本地 WebRTC 才會生效。';
         } else if (!rt.localReady) {
           hint = '請用已登入此群組總控制台的瀏覽器開啟 TV，等候本地連線就緒。';
         } else {
-          hint = 'TV 已就緒。手機會各自嘗試直連。不同網絡或訪客 Wi-Fi 可能阻止直連，這些玩家仍可透過 Ably 或輪詢一起玩。';
+          hint = hybrid ? 'TV 已就緒。手機會各自嘗試直連，未能直連時可透過 Ably 預覽動作。' :
+            'TV 已就緒。手機會各自嘗試直連。不同網絡或訪客 Wi-Fi 可能阻止直連，這些玩家仍可透過 Ably 或輪詢一起玩。';
         }
       }
       $('warmupLocalHint').textContent = hint;
     }
-    function renderPhones(list) {
+    function renderPhones(list, hybrid) {
       var counts = { rtc: 0, rt: 0, http: 0, both: 0, idle: 0 };
       var rows = document.createDocumentFragment();
       list.forEach(function (p) {
@@ -418,37 +452,52 @@
         });
         rows.appendChild(row);
       });
-      $('warmupPaths').textContent = Object.keys(paths).map(function (k) {
+      $('warmupPaths').textContent = Object.keys(paths).filter(function (k) {
+        return !hybrid || k !== 'http';
+      }).map(function (k) {
         return paths[k] + ' ' + counts[k];
       }).join(' · ');
       $('warmupRows').replaceChildren(rows);
     }
+    function hybridStatus(rt) {
+      if (!rt.on || !rt.hasKey) {
+        return (!rt.on ? '已關閉即時連線。' : '未設定 Ably 金鑰。') + 'TV 直接顯示伺服器畫面。';
+      }
+      if (rt.active) return 'TV 已連上 Ably，會先預覽操作。碰撞、得分及最終位置由 Netlify 判定。';
+      // Only signed-in displays may report. A public TV may still be viewing.
+      if (rt.reason === 'no_tv' || !rt.reason) return '毋須主 TV。用已登入的瀏覽器開啟 TV 可查看連線效能。';
+      return (reasons[rt.reason] || '暫未收到 TV 預覽資料。') + '預覽中斷時，TV 會直接顯示伺服器畫面。';
+    }
     function render(data) {
       var rt = data.rt, live = data.phase === 'lobby';
-      var remote = !!(data.battle && data.battle.settings.server);
+      var host = data.battle ? hostMode(data.battle.settings) : 'tv';
+      var hybrid = host === 'hybrid', serverOnly = host === 'server';
       // The server expires old reports. Ignore reports for the previous game.
-      var report = live && !remote && data.report && data.report.gameId === data.gameId && data.report;
+      var report = live && !serverOnly && data.report && data.report.gameId === data.gameId && data.report;
       var metrics = report && report.metrics;
-      $('warmupAbly').hidden = $('warmupLocal').hidden = remote;
-      controls(remote ? null : rt);
+      $('warmupAbly').hidden = $('warmupLocal').hidden = serverOnly;
+      $('warmupLabel').textContent = hybrid ? 'TV 動作預覽（Ably）' : '即時連線（Ably）';
+      controls(serverOnly ? null : rt, hybrid);
       battle.render(data);
-      if (remote) hideLan();
+      if (serverOnly) hideLan();
       else renderLan(data);
       $('warmupReport').hidden = false;
-      $('warmupTV').textContent = !live ? '暖場已暫停' : remote ? 'Netlify · ' + serverState(data.battle) : rt.active ? 'TV 已連上 Ably' :
+      $('warmupTV').textContent = !live ? '暖場已暫停' : host !== 'tv' ? hostNames[host] + ' · ' + serverState(data.battle) : rt.active ? 'TV 已連上 Ably' :
         report ? 'TV 使用輪詢' : '等待 TV 回報';
-      $('warmupTV').classList.toggle('is-live', live && (remote ? data.battle.ready : rt.active));
+      $('warmupTV').classList.toggle('is-live', live && (host !== 'tv' ? data.battle.ready : rt.active));
       $('warmupFPS').textContent = metrics && Number.isFinite(metrics.fps) ? Math.round(metrics.fps) + ' FPS' : '';
       $('warmupPeers').hidden = !rt.localReady || !metrics || !Number.isInteger(metrics.localPeers);
       $('warmupPeers').textContent = $('warmupPeers').hidden ? '' : '已直連 ' + metrics.localPeers + ' 部手機';
       $('warmupReason').textContent = !live ? '返回等候畫面後會再顯示連線資料。' :
-        remote ? (data.battle.joined ? '手機直接連線至伺服器，毋須主 TV。' : '等候玩家連線後啟動，毋須主 TV。') +
-          '如連線失敗，可在暖場設定關閉伺服器並套用，改回主 TV。' :
+        hybrid ? hybridStatus(rt) :
+        serverOnly ? (data.battle.joined ? '手機直接連線至伺服器，毋須主 TV。' : '等候玩家連線後啟動，毋須主 TV。') +
+          '如連線失敗，可在暖場設定選擇 TV 並套用。' :
         reasons[rt.reason] || (!metrics ? '等候 TV 傳送操作資料。' : !metrics.players.length ? '等候玩家加入。' : '');
-      renderSummary(metrics);
+      $('warmupHybridMetrics').hidden = !hybrid;
+      renderSummary(metrics, hybrid);
       $('warmupPhones').hidden = !metrics || !metrics.players.length;
       $('warmupDiagnostics').hidden = $('warmupPhones').hidden && $('warmupSkipped').hidden && $('warmupTiming').hidden;
-      if (!$('warmupPhones').hidden) renderPhones(metrics.players);
+      if (!$('warmupPhones').hidden) renderPhones(metrics.players, hybrid);
     }
 
     function visible() {
@@ -478,7 +527,7 @@
             var available = await availableServer();
             if (seq !== version || !visible()) return;
             if (!available) {
-              status.textContent = '未能連接 Netlify 暖場服務。設定未套用，請稍後再試或取消勾選。';
+              status.textContent = '未能連接 Netlify 暖場服務。設定未套用，請稍後再試或選擇 TV。';
               return update(null, status.textContent);
             }
             status.hidden = true;

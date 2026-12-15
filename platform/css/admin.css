@@ -224,7 +224,23 @@ html:has(#iconPicker[open]) { overflow: hidden; }
 }
 #battleForm legend { padding: 0 7px; font-weight: 800; color: var(--green-d); }
 #battleForm fieldset .battle-check { margin-bottom: 0; }
-#app #battlePhoneViewHint, #app #battleServerHint { margin: 0 0 0 28px; }
+#app #battlePhoneViewHint { margin: 0 0 0 28px; }
+.battle-host-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.battle-host-options label {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px;
+  border: 1.5px solid var(--line); border-radius: var(--host-control); background: var(--cream); cursor: pointer;
+}
+.battle-host-options input { flex: none; margin: 0; width: 17px; height: 17px; }
+.battle-host-options label:has(:checked) {
+  background: var(--green-l); border-color: var(--green-d); color: var(--green-d);
+}
+.battle-host-options label:has(:focus-visible) { outline: 2px solid var(--green-d); outline-offset: 2px; }
+.battle-host-options label:has(:disabled) { opacity: .65; cursor: default; }
+#app #battleServerHint, #app #battleHostChange { margin: 8px 0 0; }
+#app #battleHostChange { font-weight: 700; color: var(--coral-d); }
+@media (max-width: 420px) {
+  .battle-host-options label { flex-direction: column; gap: 3px; padding: 7px 0; }
+}
 .battle-fields {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center; gap: 12px 16px;

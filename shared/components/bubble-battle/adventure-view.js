@@ -1,4 +1,4 @@
-/* Phone presentation only. The elected TV owns collisions, pickups, rescue,
+/* Phone presentation only. The TV or server owns collisions, pickups, rescue,
    thresholds and scores. An out-of-order packet never rewinds the course. */
 (function(){
   'use strict';
@@ -133,7 +133,7 @@
         lastAck=ack[1];pending=pending.filter(e=>e.q>lastAck);
       }
       // Never wind an input across a grab, hit, hole, level boundary or warp.
-      if((me.flags&(12|2048))||['hit','tumble','escape','rescue','fall','bubble'].includes(me.pose)||
+      if((me.flags&(12|2048|A.LOWER))||['hit','tumble','escape','rescue','fall','bubble'].includes(me.pose)||
           packet.phase==='show'||snapNow||me.tx>=scene.map.end&&!scene.boss){
         pending=[];source=flight=firstPaint=null;lead=0;return;
       }
@@ -154,7 +154,7 @@
       const jump=recent.find(e=>e.k==='a');
       const ahead=clamp(Math.max((flight?flight.offset:lead)+age,
         recent.length?now-recent[0].at:0),0,horizon+150);
-      const p={...source}, t0=scene.baseClock, age0=scene.baseTime;
+      const p={...source,id:me.id}, t0=scene.baseClock, age0=scene.baseTime;
       let queue=0;
       const frames=Math.ceil(ahead/STEP);
       for(let i=0;i<frames;i++){
@@ -165,7 +165,7 @@
           if(e.k==='a'&&W&&!scene.boss&&W.input(p,'a',time,{map:scene.map,fly}))continue;
           if(e.k==='a'||e.k==='upA')A.jump(p,e.k,time,e);
         }
-        A.advance(p,scene.map,scene.off,time+1/60,age0+(i+1)/60,scene.boss);
+        A.advance(p,scene.map,scene.off,time+1/60,age0+(i+1)/60,scene.boss,scene.players,Math.min(.10,(i+1)/60));
       }
       if(!Number.isFinite(p.x)||!Number.isFinite(p.y))return false;
       const hard=snapNow||Math.abs(p.x-me.x)>110||Math.abs(p.y-me.y)>105;
@@ -179,7 +179,7 @@
       me.facing=p.facing;
       me.dx=p.dx;me.dy=p.dy;
       if(!['carry','charge','toss','push','use','climb','drop','carried','wave','peek','balance','fear','slam','highfive','float','burst','transform'].includes(me.pose)){
-        if(p.ground<0){
+        if(p.ground<0&&!p.onHead){
           me.pose=p.dig?'drop':'leap';me.anim=A.jumpFrame(p.vy);
         }else{
           const tick=t0+frames/60;
@@ -271,6 +271,7 @@
           x:snap?x:old.x,y:snap?y:old.y,tx:x,ty:y,blend:step};
       });
       me=scene.players[slot];
+      scene.pairs=Array.isArray(d.pairs)?d.pairs:[];
       scene.chaos=battle.settings.prank==='chaos';
       const mine=Array.isArray(d.own)&&d.own[0]===slot?d.own[3]:null;
       const coins=mine||d.coins?.[slot];
@@ -311,6 +312,16 @@
         if(self&&predict(now,dt))continue;
         p.x+=(p.tx+p.vx*age*.001-p.x)*factor;
         p.y+=(p.ty+p.vy*age*.001-p.y)*factor;
+      }
+      // Use the carrier's displayed position, including prediction. Drawing
+      // two independently smoothed paths leaves the rider trailing behind.
+      for(const pair of scene.pairs){
+        if(!Array.isArray(pair))continue;
+        const base=scene.players[pair[0]],rider=scene.players[pair[1]];
+        if(!(base?.flags&2)||!(rider?.flags&4))continue;
+        rider.x=base.x+(rider.tx-base.tx);
+        rider.y=base.y+(rider.ty-base.ty);
+        rider.facing=base.facing;
       }
       snapNow=false;
       // Look where the runner is going. Keep the camera calm at rest and in tight crowds.

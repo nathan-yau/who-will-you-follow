@@ -38,8 +38,48 @@ function stage() {
     ai.input(k,x,0,stamp);
     return {...stamp,x,y:0};
   }
-  return {ai,battle,actor,g,engine,run,packet,draw,input,start,timeout:()=>timer(),state:()=>state};
+  return {ai,battle,actor,g,engine,run,packet,draw,input,start,scene:()=>scene,timeout:()=>timer(),state:()=>state};
 }
+
+test('phone replays pending stick input up to a teammate, then clears them on a jump',()=>{
+  const {ai,actor,g,engine,run,packet,draw,input,start}=stage();
+  const other={id:'fox',dx:0,dy:0,score:0,facing:-1,resting:false};
+  g.players.push(other);engine.join(other);
+  other.x=actor.x+44;run(1);
+  ai.receive(packet());draw();
+  input('move',1,undefined,100);
+  for(let i=0;i<9;i++){
+    const p=draw(17);
+    assert.ok(p.x<=other.x-37);
+  }
+  assert.equal(other.x,start.x+44);
+  input('a',2,undefined,100);
+  let p;
+  for(let i=0;i<8;i++)p=draw(17);
+  assert.ok(p.y<start.y-40&&p.x>start.x+8);
+});
+
+test('predicted carrier and passenger stay attached until the authoritative release',()=>{
+  const {ai,actor,g,engine,run,packet,draw,input,scene}=stage();
+  const other={id:'fox',dx:0,dy:0,score:0,facing:-1,resting:false};
+  g.players.push(other);engine.join(other);
+  other.x=actor.x+40;
+  run(120);assert.ok(engine.control(actor,'c',{}));run(14);
+  const held=packet();assert.deepEqual(held.pairs,[[0,1]]);
+  ai.receive(held);draw();
+  input('move',1,undefined,100);
+  for(let i=0;i<7;i++){
+    draw();
+    const [base,rider]=scene().players;
+    assert.equal(base.x,rider.x);
+    assert.ok(Math.abs(base.y-rider.y-45)<.01);
+  }
+  actor.dx=1;assert.ok(engine.control(actor,'c',{}));run(4);
+  const release=packet();assert.equal(release.pairs,undefined);
+  ai.receive(release);draw();
+  assert.equal(scene().players[1].pose,'tumble');
+  assert.ok(scene().players[1].x>scene().players[0].x);
+});
 
 for(const delay of [3,15,18,21,30])
 test('delayed joystick echoes preserve motion and stop at '+Math.round(delay*1000/30)+'ms RTT',()=>{

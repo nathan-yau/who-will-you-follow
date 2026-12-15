@@ -28,6 +28,9 @@ export function createRoom(c, dispatch, remove) {
   const device = randomBytes(16).toString('hex');
   const path = '/api/groups/' + c.group + '/' + c.api + '/mini/server-sync';
   const peers = new Set(), sequences = new Map();
+  // Opaque visual event ids deduplicate RTC, Ably and the WebSocket relay.
+  // Never put controller sessions, input tails or client clocks on the TV.
+  const recent = new Map();
   let battle, engine, lease = 0, seq = 0, q = 0, members = new Set();
   let syncing = false, stopped = false, nextSync = 0, scoresAt = 0, frameAt = 0, sceneAt = 0;
   let last = performance.now(), idleAt, timer;
@@ -60,6 +63,22 @@ export function createRoom(c, dispatch, remove) {
   function stamp() {
     return {gameId:c.gameId, epoch:c.epoch, serial:c.serial, leader:battle.leader, version:battle.version, q:++q};
   }
+  function hint(id, event, key, accepted) {
+    if (!battle.settings.hybrid || typeof key !== 'string' || !/^[a-z0-9]{1,22}$/i.test(key)) return;
+    const sent = recent.get(id) || [];
+    if (sent.length >= 12) sent.shift();
+    sent.push({key, until:performance.now()+210});
+    recent.set(id, sent);
+    // Rejects also go in the next frame so a speculative pose is cancelled.
+    if (!accepted || event.k === 'chat') return;
+    let message;
+    for (const p of peers) if (p.ready && p.tv) {
+      const {k,x,y,h} = event;
+      message ||= JSON.stringify({type:'preview', ...stamp(), body:{id, event:{k,x,y,h,hint:key}}});
+      post(p, message, true);
+    }
+  }
+
   function broadcast(now) {
     if (now >= scoresAt) {
       scoresAt = now + 420;
@@ -69,7 +88,15 @@ export function createRoom(c, dispatch, remove) {
     const list = [...peers].filter(p => p.ready && admitted(p));
     if (now >= frameAt && list.some(p => p.tv)) {
       frameAt = now + 40;
-      const msg = JSON.stringify({type:'frame', ...stamp(), body:engine.frame()});
+      const body = engine.frame();
+      if (battle.settings.hybrid && recent.size) {
+        for (const [id, events] of recent) {
+          while (events.length && events[0].until <= now) events.shift();
+          if (!events.length || !members.has(id)) recent.delete(id);
+          else (body.hints ||= []).push([id,events.map(e => e.key)]);
+        }
+      }
+      const msg = JSON.stringify({type:'frame', ...stamp(), body});
       for (const p of list) if (p.tv) post(p, msg, true);
     }
     if (c.mode !== 'adventure' || now < sceneAt || !list.some(p => !p.tv)) return;
@@ -122,6 +149,7 @@ export function createRoom(c, dispatch, remove) {
           !b.settings.server || b.settings.mode !== c.mode) { stop(4009); return; }
       if (!primary && !stale) { stop(1013); return; }
       const changed = !battle || b.version !== battle.version || b.sealing !== battle.sealing;
+      if (changed) recent.clear();
       battle = b;
       if (stale) {
         // A pause or awards command raced with our write. Freeze the old
@@ -132,6 +160,7 @@ export function createRoom(c, dispatch, remove) {
       lease = 0;
       members = new Set(players.map(p => p.id));
       for (const id of sequences.keys()) if (!members.has(id)) sequences.delete(id);
+      for (const id of recent.keys()) if (!members.has(id)) recent.delete(id);
       if (!engine) engine = createEngine(b);
       engine.update(b, players.map(p => ({...p, nickname:p.name || p.nickname})));
       lease = start + 5700;
@@ -202,7 +231,8 @@ export function createRoom(c, dispatch, remove) {
           if (!event || event.q <= (seen.get(event.s) || 0)) continue;
           if (!seen.has(event.s) && seen.size >= 12) seen.delete(seen.keys().next().value);
           seen.set(event.s, event.q);
-          engine.input(p.id, event);
+          const accepted = engine.input(p.id, event);
+          hint(p.id, event, raw.hint, accepted);
         }
       }
     };

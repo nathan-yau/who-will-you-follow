@@ -597,6 +597,7 @@ test('a second 20-player TV snapshot reuses ETags and sparse polling never scans
     const reads = [], lists = [];
     const store = {
       list(opts) { lists.push(opts.prefix); return backing.list(opts); },
+      get(key, options) { return backing.get(key, options); },
       getWithMetadata(key) { reads.push(key); return backing.getWithMetadata(key); },
     };
     const service = createWarmup({ game: 'who-will-you-follow', inLobby: meta => meta.phase === 'lobby' });

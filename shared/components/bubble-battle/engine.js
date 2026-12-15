@@ -820,7 +820,7 @@
         });
       }) };
   }
-  function remoteFrame(data) {
+  function remoteFrame(data, project) {
     if (headless || !data || data.mode !== 'classic' || !Array.isArray(data.actors)) return false;
     if (opts.onSound && data.sounds) data.sounds.forEach(function (kind) { opts.onSound(kind); });
     updateField();
@@ -838,6 +838,7 @@
       if (b.celebrateAt > prior && data.t - b.celebrateAt < 650) callout(b, 'star', 'score', 1);
       field.push(b);
     });
+    if (project) project(field);
     // Retain settled pickup nodes so CSS animations survive frame changes.
     var old = items;
     items = data.items.map(function (row) {
