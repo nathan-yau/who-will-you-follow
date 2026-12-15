@@ -2,7 +2,7 @@
    BGM (loops while a team is playing), SFX for 答中 / 跳過, a soft tick in the last 10 s of a turn, a fanfare with the rank page.
    Switches + volume come from the game settings (config.audioMusic / audioSfx / audioVol, sent in the public state as `audio`).
    Browsers keep audio locked until the page has had a click / key press / tap: unlock() runs on the cover's 開始 button (and on the first
-   click anywhere); while it is locked every call fails silently (no errors, no console noise). Files: /games/big-tv/audio/ (CC0, see CREDITS.md). */
+   click anywhere); while it is locked every call fails silently (no errors, no console noise). Audio comes from the active theme. */
 (function () {
   'use strict';
   var BGM_GAIN = 0.45;                       // the music sits well below the effects, so people can still talk
@@ -25,7 +25,7 @@
     }, 50);
   }
   function syncBgm() {
-    var a = el('aBgm'); if (!a) return;
+    var a = el('aBgm'); if (!a || !a.getAttribute('src')) return;
     var play = bgmWant && cfg.music && cfg.vol > 0 && unlocked;
     if (play && !bgmOn) {
       bgmOn = true; safe(function () { a.volume = 0; return a.play(); });
@@ -71,6 +71,17 @@
   function bgm(on) { bgmWant = !!on; syncBgm(); }
 
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { unlock(); }, { once: false, passive: true }); });
+
+  // A changed src stops playback. Resume only if this turn wants music and the user already unlocked it.
+  var lastTrack = '';
+  GameTheme.onChange(function () {
+    var track = GameTheme.asset('audio-bgm');
+    if (track === lastTrack) return;
+    lastTrack = track;
+    clearInterval(fadeT);
+    bgmOn = false;
+    syncBgm();
+  });
 
   window.BT_AUDIO = {
     unlock: unlock, configure: configure, bgm: bgm, sfx: sfx,

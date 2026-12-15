@@ -2,7 +2,15 @@
   "name": "who-will-you-follow",
   "private": true,
   "type": "module",
-  "description": "Who Will You Follow? 你會跟隨誰？ — static game pages + Netlify Functions backend",
+  "description": "同樂場 · 多人互動遊戲平台，支援手機、TV 和主持人控制台",
+  "scripts": {
+    "build": "node tools/register-games.mjs",
+    "games:check": "node tools/register-games.mjs --check",
+    "test": "node --test tests/night.test.mjs tests/themes.test.mjs tests/icon-assets.test.mjs tests/host.test.mjs tests/groups.test.mjs tests/group-games.test.mjs tests/warmup-*.test.mjs tests/lifecycle.test.mjs tests/modules.test.mjs tests/portal.test.mjs",
+    "test:blobs": "node --test tests/groups-blobs.test.mjs",
+    "theme:new": "node tools/new-theme.mjs",
+    "theme:check": "node --test tests/themes.test.mjs"
+  },
   "dependencies": {
     "@netlify/blobs": "^11.1.6"
   }

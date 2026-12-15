@@ -6,10 +6,9 @@
    The role is only put into the DOM after the player taps 揭曉 (POST /api/reveal-ack). */
 (function () {
   'use strict';
-  var V = 6;  // character asset version
   var $ = function (id) { return document.getElementById(id); };
   var me = window.WWYF && WWYF.getPlayer();
-  if (!me) { window.location.replace('../../../characters/'); return; }
+  if (!me) { window.location.replace(GameGroup.url('../../../characters/')); return; }
 
   var app = $('app');
   var roles = {}, leaderLabel = '{name}', names = {};
@@ -39,15 +38,19 @@
   var SUPPORTERS = ['假領袖支持者', '真領袖支持者'];
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  var img = WWYF.charImg;
 
   function setChar(id) {
     if (!id || id === charId) return;
     charId = id;
     $('f1').src = img(id, 'stale1');
     $('f2').src = img(id, 'stale2');
-    $('box').style.setProperty('--sil', 'url("' + img(id, 'stale1') + '")');
-    $('box').style.setProperty('--dx', window.wwyfSpriteDx ? window.wwyfSpriteDx(id) : 0);
+    fitCharacter(id);
+  }
+  WWYF.onIcon(function (node, id) { if (node === $('f1')) fitCharacter(id); });
+  function fitCharacter(id) {
+    $('box').style.setProperty('--sil', 'url("' + img(id, 'stale1').split('#')[0] + '")');
+    $('box').style.setProperty('--dx', WWYF.spriteDx(id));
   }
 
   function fillRole() {
@@ -121,7 +124,7 @@
   function err(msg) { $('err').textContent = msg || ''; }
 
   function gone(e) {
-    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace('../../../characters/?removed=1'); return true; }
+    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace(GameGroup.url('../../../characters/?removed=1')); return true; }
     return false;
   }
 
@@ -130,15 +133,15 @@
     return WWYF.me().then(function (r) {
       setChar(r.player.characterId);
       if (r.player.characterId !== me.characterId) { me.characterId = r.player.characterId; WWYF.setPlayer(me); }
-      if (!r.revealed) { window.location.replace('../lobby/'); return; }
+      if (!r.revealed) { window.location.replace(GameGroup.url('../lobby/')); return; }
       onRound = !!r.round;
       // 私下敲門 / 叩叩 live only on that round's vote page
-      if (r.seen && state !== 'shown' && ((r.knock && r.knock.available) || (r.knocked && r.knocked.length))) { window.location.replace('../vote/'); return; }
+      if (r.seen && state !== 'shown' && ((r.knock && r.knock.available) || (r.knocked && r.knocked.length))) { window.location.replace(GameGroup.url('../vote/')); return; }
       // the TV is on a round screen: the round page (it has the 「前往投票」 button; nothing auto-jumps to the vote).
       // Re-viewing from the round page (#card) shows the card and 知道了 goes back.
-      if (r.seen && r.round && state !== 'shown' && !(review && (state === 'loading'))) { window.location.replace('../round/'); return; }
+      if (r.seen && r.round && state !== 'shown' && !(review && (state === 'loading'))) { window.location.replace(GameGroup.url('../round/')); return; }
       // a vote opened while the TV is not on a round screen: go vote (only once this player has seen their identity)
-      if (r.seen && !r.round && r.vote && r.vote.open && state !== 'shown') { window.location.replace('../vote/'); return; }
+      if (r.seen && !r.round && r.vote && r.vote.open && state !== 'shown') { window.location.replace(GameGroup.url('../vote/')); return; }
       if (ackAt !== ackSeq || busy) return;   // a 揭曉 tap happened meanwhile: its answer wins
       if (!r.seen) {                           // first time, or the host changed this player's role
         role = null; supports = null; helped = false; roleKey = '';
@@ -163,20 +166,22 @@
       if (navigator.vibrate) { try { navigator.vibrate([12, 60, 24]); } catch (e) {} }
     }).catch(function (e) {
       if (gone(e)) return;
-      if (e.status === 409) { window.location.replace('../lobby/'); return; }
+      if (e.status === 409) { window.location.replace(GameGroup.url('../lobby/')); return; }
       err('連線不穩，請再按一次');
     }).then(function () { busy = false; b.classList.remove('is-busy'); });
   });
   $('ok').addEventListener('click', function () {
     if (state !== 'shown') return;
-    if (onRound) { window.location.replace('../round/'); return; }
+    if (onRound) { window.location.replace(GameGroup.url('../round/')); return; }
     setState('wait');
   });
   $('again').addEventListener('click', function () { if (state === 'wait' && role) setState('shown', 'is-pop'); });
 
-  WWYF.roster(true)
-    .then(function (d) { ((d && d.characters) || []).forEach(function (c) { names[c.id] = c; }); if (state === 'shown') fillRole(); })
-    .catch(function () {});
+  WWYF.onRoster(function (d, namesChanged) {
+    if (!namesChanged) return;
+    d.characters.forEach(function (c) { names[c.id] = c; });
+    if (state === 'shown') fillRole();
+  });
   fetch('../data/roles.json?v=4', { cache: 'no-cache' }).then(function (r) { return r.json(); })
     .then(function (d) { roles = (d && d.roles) || {}; if (d && d.leaderLabel) leaderLabel = d.leaderLabel; if (state === 'shown') fillRole(); })
     .catch(function () {});

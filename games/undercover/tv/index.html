@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="neon">
+<html lang="zh-Hant" data-gn-game="undercover" data-gn-role="tv">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -8,16 +8,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../../shared/themes/neon/v1/theme.css?v=1" id="gn-theme" />
-  <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../../../shared/components/bubble-battle/bubble.css?v=1" />
-  <link rel="stylesheet" href="../../../shared/components/waiting/waiting.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=1" />
+  <link rel="stylesheet" href="../../../shared/components/components.css?v=3" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/bubble.css?v=5" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/stage.css?v=5" />
+  <link rel="stylesheet" href="../../../shared/components/waiting/waiting.css?v=3" />
+  <link rel="stylesheet" href="../css/tv.css?v=2" />
+  <script src="../../../platform/js/group.js?v=4"></script>
+  <script src="../../../platform/js/qrcode.js?v=1"></script>
+  <script src="../../../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../../../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
 <body>
-  <main class="tv" id="tv">
+  <main class="tv gn-tv-bg" id="tv">
     <div class="tv-stage" id="stage">
-      <!-- 等候畫面 (shared bubble-battle@v1) is inserted here by GNWaiting -->
+      <span data-tl-name hidden></span>
+      <!-- 等候畫面 (shared bubble-battle@v2) is inserted here by GNWaiting -->
       <section class="gn-howto" id="howto" hidden aria-live="polite"></section>
 
       <section class="uc-game" id="game" hidden>
@@ -47,16 +52,34 @@
       <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
     </div>
   </main>
-  <script src="../../../platform/js/api.js?v=13" data-api="undercover"></script>
-  <script src="../../../platform/js/night.js?v=2" data-game="undercover" data-role="tv"></script>
+  <script src="../../../platform/js/api.js?v=17" data-api="undercover"></script>
+  <script src="../../../platform/js/avatars.js?v=1"></script>
+  <script src="../../../platform/js/catalog.js?v=1"></script>
+  <script src="../../../platform/js/night.js?v=6" data-game="undercover" data-role="tv"></script>
   <script src="../../../shared/components/countdown.js?v=1"></script>
   <script src="../../../shared/components/vote.js?v=1"></script>
   <script src="../../../shared/components/reveal.js?v=1"></script>
   <script src="../../../shared/components/confetti.js?v=1"></script>
   <script src="../../../shared/components/howto.js?v=1"></script>
-  <script src="../../../shared/components/bubble-battle/engine.js?v=1"></script>
-  <script src="../../../shared/components/waiting/waiting.js?v=1"></script>
-  <script src="../js/common.js?v=1"></script>
-  <script src="../js/tv.js?v=1"></script>
+  <script src="../../../platform/js/rt.js?v=4"></script>
+  <script src="../../../platform/js/warmup-lan.js?v=1"></script>
+  <script src="../../../shared/components/waiting/local-rtc.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/catalog.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/facing.js?v=1"></script>
+  <script src="../../../shared/components/bubble-battle/motion.js?v=5"></script>
+  <script src="../../../shared/components/bubble-battle/engine.js?v=8"></script>
+  <script src="../../../shared/components/bubble-battle/party-fields.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/party-survival.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-backdrop.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-art.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/party-tv.js?v=6"></script>
+  <script src="../../../shared/components/bubble-battle/stage.js?v=5"></script>
+  <script src="../../../shared/components/bubble-battle/host.js?v=3"></script>
+  <script src="../../../shared/components/waiting/warmup-tv.js?v=5"></script>
+  <script src="../../../platform/js/warmup.js?v=1"></script>
+  <script src="../../../shared/components/waiting/waiting.js?v=3"></script>
+  <script src="../js/common.js?v=15"></script>
+  <script src="../js/tv.js?v=5"></script>
 </body>
 </html>

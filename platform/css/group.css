@@ -1,0 +1,74 @@
+/* Pending and disabled groups must never reveal a default game behind the notice.
+   Keep the stage dimensions available for the existing TV layout calculations. */
+html[data-tl-status] body {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+html[data-tl-status]::before {
+  content: attr(data-tl-status);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-content: center;
+  padding: 2rem;
+  text-align: center;
+  background: var(--gn-bg, #f2f6ed);
+  color: var(--gn-ink, #393622);
+  font: 700 clamp(18px, 2.5vw, 34px)/1.6 var(--gn-font, system-ui, sans-serif);
+  text-wrap: balance;
+}
+[data-tl-name] {
+  position: absolute;
+  z-index: 8;
+  top: 18px;
+  left: 22px;
+  margin: 0;
+  padding: .32em .9em;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  border-radius: 2em;
+  background: var(--gn-card, #fcf8ef);
+  color: var(--gn-ink, #393622);
+  font: 700 17px/1.45 var(--gn-font, system-ui, sans-serif);
+  box-shadow: 0 2px 7px #0001;
+}
+[data-gn-role="hub"] [data-tl-name] {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 1.6vh);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: clamp(13px, 1.8vh, 18px);
+  max-width: 82vw;
+}
+[data-gn-game="who-will-you-follow"] body:is(.is-started, .is-round) [data-tl-name],
+[data-gn-game="undercover"] .tv-stage:has(.gn-wait[hidden]) [data-tl-name],
+[data-gn-game="big-tv"] .tv-stage:has(.bt-cover[hidden]):has(.bt-lobby[hidden]) [data-tl-name] {
+  display: none;
+}
+
+/* Names may contain up to 32 characters with no spaces. */
+#endThx { overflow-wrap: anywhere; }
+.top h1 .host-group-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--green-d);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.group-keyboard {
+  align-self: end;
+  justify-self: end;
+  padding: 6px 2px;
+  min-height: 38px;
+  color: var(--gn-link);
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  font: 600 14px var(--gn-font, system-ui);
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1296" height="558" viewBox="0 0 1296 558" stroke-linecap="round" stroke-linejoin="round">
+  <title>Round 2 誰是真領袖？</title>
+  <!-- The centre is reserved for the game title or the live reveal content. -->
+  <path d="M38 307Q4 271 14 212L150 244V411L18 447Q1 422 38 351L9 333Z M1258 307Q1292 271 1282 212L1146 244V411L1278 447Q1295 422 1258 351L1287 333Z" fill="#32aeb0" stroke="#1f6069" stroke-width="11"/>
+  <path d="M69 202Q79 94 211 94L1085 94Q1217 94 1227 202L1239 380Q1252 524 1110 536Q645 559 186 536Q44 524 57 380Z" fill="#9bdad0" stroke="#235d67" stroke-width="12"/>
+  <path d="M69 191Q79 84 211 84L1085 84Q1217 84 1227 191L1239 366Q1252 510 1110 522Q645 545 186 522Q44 510 57 366Z" fill="#fff9e9" stroke="#235d67" stroke-width="12"/>
+  <path d="M96 193Q104 111 211 111L1085 111Q1192 111 1200 193L1212 366Q1221 485 1109 495Q648 518 187 495Q75 485 84 366Z" fill="none" stroke="#7bcfc6" stroke-width="7" stroke-dasharray="14 19"/>
+  <g stroke="#1e7980" stroke-width="10.5" fill="none">
+    <path d="M561 47L527 25M556 76L510 68 M735 47L769 25M740 76L786 68"/>
+  </g>
+  <g fill="#fba960">
+    <path d="M186 156Q189 186 214 188Q192 192 186 221Q179 192 157 188Q182 184 186 156Z"/>
+    <path d="M1108 156Q1111 186 1136 188Q1114 192 1108 221Q1101 192 1079 188Q1104 184 1108 156Z"/>
+  </g>
+  <g fill="#a4dfd6">
+    <circle cx="231" cy="160" r="11"/><circle cx="147" cy="224" r="8"/>
+    <circle cx="1065" cy="160" r="11"/><circle cx="1147" cy="224" r="8"/>
+  </g>
+  <g transform="translate(648 61)"><g transform="scale(1.42) rotate(-12)"><g stroke-linejoin="round">
+    <path d="M-4-32Q0-43 5-32L14-12L34-10Q44-9 36-1L20 12L24 31Q25 41 16 35L0 24L-16 35Q-25 41-23 31L-19 12L-35-1Q-44-10-34-11L-13-12Z" fill="#ffbc50" stroke="#97502c" stroke-width="3.5"/>
+    <path d="M0-24L0-10M-25-4L-10 1M25-4L10 1M-15 24L-7 12M15 24L7 12" stroke-dasharray=".5 7" stroke-width="4.5" stroke="#fff0af" stroke-linecap="round"/>
+    <circle r="5.5" cy="4" fill="#f4903b"/>
+  </g></g></g>
+  <g stroke="#38a3a3" stroke-width="9" fill="none">
+    <path d="M196 455q20 19 40 0t40 0t40 0 M980 455q20 19 40 0t40 0t40 0"/>
+  </g>
+  <g font-family="'Arial Rounded MT Bold','Microsoft JhengHei','PingFang TC','Noto Sans CJK TC',sans-serif" font-weight="bold" text-anchor="middle" paint-order="stroke fill">
+    <rect x="431" y="132" width="434" height="100" rx="50" fill="#ffe4a0"/>
+    <text x="648" y="211" fill="#18525c" stroke="#18525c" stroke-width="4" font-size="78" letter-spacing="4">Round 2</text>
+    <text x="648" y="414" text-anchor="middle" font-size="158" letter-spacing="1" fill="#164956" stroke="#164956" stroke-width="7">誰是真領袖？</text>
+  </g>
+</svg>

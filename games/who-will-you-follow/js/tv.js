@@ -1,18 +1,19 @@
-/* TV page — waiting-room "bubble battle".
-   The TV is the only place the physics runs (requestAnimationFrame). Phones only send counters
-   (push / dodge totals) via POST /api/mini/act; the TV polls GET /api/mini/state every 150 ms
-   (never overlapping, paused while the tab is hidden), diffs the counters and turns each new tap
-   into an impulse. Nothing is scored or persisted. Design units: the 1024 x 576 stage. */
+/* TV game screens. The shared warm-up host owns all lobby transport and physics. */
 (function () {
   'use strict';
-  var V = 6;                       // character asset version (same as lobby)
   var W = 1024, H = 576;
-  var POLL_MS = 150, POLL_STARTED_MS = 1000, POLL_QUIZ_MS = 500, POLL_RT_MS = 1000, quizLive = false;   // lobby ~6.7 polls/s (one request in flight at most; a slow reply just delays the next)
+  var POLL_MS = 750, POLL_STARTED_MS = 1000, POLL_QUIZ_MS = 500, quizLive = false;
   var $ = function (id) { return document.getElementById(id); };
   var stage = $('stage'), bubLayer = $('bubbles'), shLayer = $('shadows'), fxLayer = $('fx');
   var countEl = $('count'), emptyEl = $('empty'), connEl = $('conn');
 
-  function img(cid, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(cid, f); return '../../../shared/characters/' + encodeURIComponent(cid) + '/' + f + '.webp?v=' + V; }
+  var img = WWYF.charImg;
+  // Refit visible cards without replaying a reveal, the vote count or confetti.
+  WWYF.onIcon(function (node, id) {
+    var sprite = node.closest('.en-spr, .hw-spr');
+    if (sprite || node.style.getPropertyValue('--dx')) (sprite || node).style.setProperty('--dx', WWYF.spriteDx(id));
+    if (sprite && sprite.classList.contains('en-spr')) sprite.style.setProperty('--t', WWYF.spriteBox(id)[1]);
+  });
 
   /* ---------- fit the 16:9 stage into any screen ---------- */
   function fit() {
@@ -23,38 +24,14 @@
   fit();
 
 
-  /* ---------- bubble battle: shared engine (shared/components/bubble-battle/engine.js) ---------- */
-  var BE = BubbleEngine({ bubLayer: bubLayer, shLayer: shLayer, fxLayer: fxLayer, img: img });
-  var R0 = BE.R0, bubbles = BE.bubbles, slotOf = BE.slotOf, SLOTS = BE.slots, stats = BE.stats;
-  var hash = BE.hash, el = BE.el, now = BE.now, startPos = BE.startPos, assignSlots = BE.assignSlots, setChar = BE.setChar;
-  var makeBubble = BE.makeBubble, removeBubble = BE.removeBubble, respawn = BE.respawn, queueInput = BE.queueInput;
-  var startLoop = BE.startLoop, stopLoop = BE.stopLoop;
-
-
-  /* ---------- network: GET /api/mini/state every 150 ms (1 s once the game has started) ---------- */
-  var phase = 'lobby', inflight = false, lastPoll = 0, failures = 0, joined = -1, gameId = null;
+  var warmup = GNWarmup.tv({ bubLayer: bubLayer, shLayer: shLayer, fxLayer: fxLayer, img: img });
+  var polls = 0;
+  function now() { return performance.now(); }
+  var phase = 'lobby', inflight = false, lastPoll = 0, failures = 0, joined = -1;
 
   function applyState(s) {
-    var t = now();
-    if (s.gameId !== gameId) { gameId = s.gameId; }
-    var list = (s.players || []).slice();
-    BE.order = list.map(function (p) { return p.id; });
-    var seen = {};
-    list.forEach(function (p) { seen[p.id] = 1; });
-    for (var id in bubbles) if (!seen[id]) { removeBubble(bubbles[id]); delete bubbles[id]; delete slotOf[id]; }
-    assignSlots(list);
-    // bubbles shrink a little when the meadow gets crowded (never below 34)
-    var n = Math.max(1, list.length);
-    BE.baseR = Math.max(34, Math.min(R0, Math.sqrt(0.30 * (W * (H - 130)) / (n * Math.PI))));
-    list.forEach(function (p) {
-      var b = bubbles[p.id];
-      if (!b) { b = bubbles[p.id] = makeBubble(p); b.lastPush = p.push || 0; b.lastDodge = p.dodge || 0; return; }
-      if (p.characterId !== b.cid) setChar(b, p.characterId);   // profile edit: keep position
-      var push = p.push || 0, dodge = p.dodge || 0;
-      if (push < b.lastPush || dodge < b.lastDodge) { b.lastPush = push; b.lastDodge = dodge; return; } // counters reset
-      if (phase === 'lobby' && !b.popped) queueInput(b, push - b.lastPush, dodge > b.lastDodge ? 1 : 0, t);
-      b.lastPush = push; b.lastDodge = dodge;
-    });
+    warmup.update(s, lastPoll);
+    var list = s.players || [];
     if (s.joined !== joined) {
       joined = s.joined;
       countEl.textContent = String(joined);
@@ -74,54 +51,6 @@
     renderQuiz(screen === 'r3' && $('tvVote').hidden && s.quiz && (s.quiz.q || (s.quiz.unlocked && s.quiz.clue)) ? s.quiz : null);
     renderSpeak(ROUNDS[screen] && $('tvVote').hidden && $('tvQuiz').hidden && s.speak && s.speak.round === screen && s.speak.state === 'live' ? s.speak : null);
     setPhase(started ? 'started' : 'lobby', list);
-    rtSync(!!s.rt && s.phase === 'lobby', s.gameId);
-  }
-
-  /* ---------- 即時連線 (Ably): lobby taps arrive over the realtime channel instead of via the server ----------
-     Only when mini/state says rt (admin switch on + key on the server + lobby). The TV subscribes, reports
-     'ably' to /api/rt-status (phones then publish instead of calling mini/act) and polls every 1 s for
-     joins / screen changes. Any failure (SDK, token, connect, drop > 4 s, quota) -> back to 150 ms polling,
-     reported with the reason; retried later. Taps that still come via mini/act are counted from the poll as before. */
-  var rt = null, rtState = 'off', rtGame = null, rtRetryAt = 0, rtLast = '', rtBeatT = 0, rtWant = false;
-  function rtReport(state, reason, force) {
-    var k = state + ':' + (reason || '') + ':' + rtGame;
-    if (!force && k === rtLast) return;
-    rtLast = k;
-    WWYF.request('POST', '/rt-status', { state: state, reason: reason || '', gameId: rtGame }).catch(function () { rtLast = ''; });
-  }
-  function rtStop(reason, drain) {
-    var h = rt; rt = null;
-    if (h) { if (drain) setTimeout(function () { h.close(); }, 5000); else h.close(); }   // drain: phones learn within ~3 s
-    var was = rtState; rtState = reason === 'off' || reason === 'started' ? 'off' : 'poll';
-    clearInterval(rtBeatT); rtBeatT = 0;
-    if (was !== 'off' || rtState === 'poll') rtReport('poll', reason);
-    if (was === 'ably') { clearTimeout(pollTimer); schedule(); }
-  }
-  function rtSync(want, gid) {
-    rtWant = want;
-    if (rt && gid !== rtGame) rtStop('off');               // new game = new channel
-    if (!want) { rtRetryAt = 0; if (rt || rtState !== 'off') rtStop(phase === 'started' ? 'started' : 'off', true); return; }   // host toggles off→on = retry now
-    if (rt || !window.WWYF_RT || now() < rtRetryAt) return;
-    rtGame = gid; rtState = 'connecting';
-    var h = rt = WWYF_RT.connect({ tv: true, onMessage: rtInput, onState: function (st, reason) {
-      if (rt !== h) return;
-      if (st === 'ready') {
-        rtState = 'ably'; rtReport('ably', '', true);
-        clearInterval(rtBeatT); rtBeatT = setInterval(function () { if (rtState === 'ably') rtReport('ably', '', true); }, 10000);
-      } else if (st === 'down') {
-        rtRetryAt = now() + (reason === 'quota' ? 120000 : 20000);
-        rtStop(reason || 'connect');
-      }
-    } });
-  }
-  function rtInput(id, d) {
-    var b = bubbles[id], t = now();
-    if (!b || !d || typeof d !== 'object' || phase !== 'lobby') return;
-    var p = Math.max(0, Math.min(1e6, d.p | 0)), dd = Math.max(0, Math.min(1e6, d.d | 0)), sid = String(d.s || '').slice(0, 16);
-    if (b.rtSid !== sid) { b.rtSid = sid; b.rtP = 0; b.rtD = 0; }   // new phone page load: its totals restart at 0
-    if (!b.popped) queueInput(b, p - b.rtP, dd > b.rtD ? 1 : 0, t);   // same caps as the poll path
-    b.rtP = Math.max(b.rtP, p); b.rtD = Math.max(b.rtD, dd);
-    stats.rtMsgs = (stats.rtMsgs || 0) + 1;
   }
 
   /* ---------- round title screens + leader cards ---------- */
@@ -132,9 +61,14 @@
   };
   var SLOTS4 = ['a', 'b', 'c', 'd'];   // internal colour slots only — the card label is the character NAME
   var names = {};
-  WWYF.roster(true)
-    .then(function (d) { ((d && d.characters) || []).forEach(function (c) { names[c.id] = c.name; }); if (ROUNDS[screen]) renderCards(lastLeaders); if (screen === 'final') { finalKey = ''; renderFinal(lastFinal); } })
-    .catch(function () {});
+  WWYF.onRoster(function (d, namesChanged) {
+    if (!namesChanged) return;
+    d.characters.forEach(function (c) { names[c.id] = c.name; });
+    cardsNames = -1; finalKey = ''; endKey = '';
+    if (ROUNDS[screen]) renderCards(lastLeaders);
+    if (screen === 'final') renderFinal(lastFinal);
+    if (screen === 'ending') renderEnding(lastEnding);
+  });
   var lastLeaders = null, cardsNames = -1;
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var screen = 'lobby', cardsKey = '';
@@ -151,7 +85,7 @@
     $('rvBar').style.width = (total ? Math.min(100, Math.round(done / total * 100)) : 0) + '%';
     if (bump) { d.classList.remove('bump'); void d.offsetWidth; d.classList.add('bump'); }
   }
-  function roundImg(r, part) { return '../assets/img/round-' + r + '-' + part + '.webp?v=1'; }
+  function roundAsset(r, part) { return 'round-' + r + '-' + part; }
   function setScreen(sc, leaders, s) {
     if (sc !== screen) {
       screen = sc;
@@ -175,8 +109,9 @@
       var el = $('round');
       if (on) {
         el.dataset.r = sc;
-        $('roundBg').src = roundImg(sc, 'bg');
-        $('roundBanner').src = roundImg(sc, 'banner');
+        $('roundBg').dataset.gnAsset = roundAsset(sc, 'bg');
+        $('roundBanner').dataset.gnAsset = roundAsset(sc, 'banner');
+        GameTheme.sync(el);
         $('roundTitle').textContent = ROUNDS[sc].title;
         // replay the entrance animation on every switch
         el.hidden = true; void el.offsetWidth;
@@ -193,7 +128,7 @@
       renderCards(leaders);
     }
   }
-  var INTRO_KEY = 'wwyf-r1-intro', intro = 'idle', introT = 0, INTRO_MS = 4200;
+  var INTRO_KEY = GameGroup.key('wwyf-r1-intro'), intro = 'idle', introT = 0, INTRO_MS = 4200;
   function introSeen() { try { return localStorage.getItem(INTRO_KEY); } catch (e) { return null; } }
   function startIntro(gid) {
     try { localStorage.setItem(INTRO_KEY, gid); } catch (e) {}
@@ -225,7 +160,7 @@
       var l = SLOTS4[i], nm = cid ? (names[cid] || '') : '';
       return '<div class="lc lc--' + l + (cid ? '' : ' is-empty') + '" data-slot="' + (i + 1) + '" style="--i:' + i + '">' +
         (playing ? '<div class="lc__back" aria-hidden="true"><span lang="en">?</span></div>' + (cid ? FX : '') : '') +
-        '<div class="lc__circle">' + (cid ? '<img alt="" style="--dx:' + (window.wwyfSpriteDx ? window.wwyfSpriteDx(cid) : 0) + '" src="' + img(cid, 'stale1') + '">' : '<span class="lc__q" lang="en">?</span>') + '</div>' +
+        '<div class="lc__circle">' + (cid ? '<img alt="" style="--dx:' + WWYF.spriteDx(cid) + '" src="' + img(cid, 'stale1') + '">' : '<span class="lc__q" lang="en">?</span>') + '</div>' +
         '<p class="lc__pill"><b lang="en">' + (nm ? esc(nm) : '?') + '</b></p></div>';
     }).join('');
   }
@@ -238,7 +173,7 @@
     var cid = c.characterId, nm = names[cid] || '';
     return '<div class="fc" data-slot="' + (i + 1) + '" style="--i:' + i + '">' +
       '<div class="fc__glow" aria-hidden="true"></div>' + CROWN +
-      '<div class="lc lc--' + SLOTS4[i] + '"><div class="lc__circle"><img alt="" style="--dx:' + (window.wwyfSpriteDx ? window.wwyfSpriteDx(cid) : 0) + '" src="' + img(cid, 'stale1') + '"></div>' +
+      '<div class="lc lc--' + SLOTS4[i] + '"><div class="lc__circle"><img alt="" style="--dx:' + WWYF.spriteDx(cid) + '" src="' + img(cid, 'stale1') + '"></div>' +
       '<p class="lc__pill"><b lang="en">' + (nm ? esc(nm) : '?') + '</b></p>' +
       '<span class="fc__q" lang="en" aria-hidden="true">?</span><span class="fc__stamp"></span></div>' +
       '<div class="fc__supp"></div><p class="fc__votes"></p></div>';
@@ -267,7 +202,7 @@
       el.dataset.supp = sk;
       el.classList.toggle('has-supp', !!sup);
       el.querySelector('.fc__supp').innerHTML = sup ? sup.slice(0, 3).map(function (x, k) {
-        return '<span class="fs" style="--k:' + k + '"><span class="fs__c"><img alt="" style="--dx:' + (window.wwyfSpriteDx ? window.wwyfSpriteDx(x.characterId) : 0) + '" src="' + img(x.characterId, 'stale1') + '"></span><b>' + esc(names[x.characterId] || '') + '</b></span>';
+        return '<span class="fs" style="--k:' + k + '"><span class="fs__c"><img alt="" style="--dx:' + WWYF.spriteDx(x.characterId) + '" src="' + img(x.characterId, 'stale1') + '"></span><b>' + esc(names[x.characterId] || '') + '</b></span>';
       }).join('') : '';
       if (sup && anim) { el.classList.remove('anim-supp'); void el.offsetWidth; el.classList.add('anim-supp'); }
     }
@@ -320,7 +255,7 @@
   var endKey = '', lastEnding = null, lastEndingRecv = 0, enTimers = [], enRaf = 0, enStage = '', enCounted = 0;
   function enClear() { enTimers.forEach(clearTimeout); enTimers = []; cancelAnimationFrame(enRaf); enRaf = 0; }
   function enSprite(cid, cls, frames) {
-    var box = window.wwyfSpriteBox ? wwyfSpriteBox(cid) : [0.1, 0.15, 0.9, 0.96], dx = window.wwyfSpriteDx ? wwyfSpriteDx(cid) : 0;
+    var box = WWYF.spriteBox(cid), dx = WWYF.spriteDx(cid);
     return '<div class="en-spr ' + cls + '" data-cid="' + esc(cid) + '" style="--dx:' + dx + ';--t:' + box[1].toFixed(3) + '"><div class="en-spr__in">' +
       frames.map(function (f, k) { return '<img class="en-f' + (k + 1) + '" alt="" draggable="false" src="' + img(cid, f) + '">'; }).join('') + '</div></div>';
   }
@@ -369,10 +304,11 @@
     var sad = $('enScene').querySelector('.en-spr--sad');
     if (sad) sad.insertAdjacentHTML('beforeend', '<svg class="en-drop" viewBox="0 0 20 28"><path d="M10 2C6 10 3 14 3 18a7 7 0 0 0 14 0c0-4-3-8-7-16Z" fill="#9fc7ea" stroke="#5f8fbf" stroke-width="2"/></svg>');
     $('enLambs').innerHTML = e.win ? [40, 150, 260, 700, 810, 900].map(function (x, i) {
-      return '<div class="lamb" style="--i:' + i + ';--x:' + x + 'px;--b:' + (i % 3 === 1 ? 10 : 2) + 'px;--s:' + (i % 3 === 1 ? 0.8 : 0.9) + '"><div class="lamb__bob"><img class="lamb__f1" alt="" draggable="false" src="' + LAMB[0] + '"><img class="lamb__f2" alt="" draggable="false" src="' + LAMB[1] + '"></div></div>';
+      return '<div class="lamb" style="--i:' + i + ';--x:' + x + 'px;--b:' + (i % 3 === 1 ? 10 : 2) + 'px;--s:' + (i % 3 === 1 ? 0.8 : 0.9) + '">' + LAMB_FRAMES + '</div>';
     }).join('') : '';
+    GameTheme.sync($('enLambs'));
     $('enChips').innerHTML = L.map(function (l, k) {
-      var dx = window.wwyfSpriteDx ? wwyfSpriteDx(l.characterId) : 0;
+      var dx = WWYF.spriteDx(l.characterId);
       return '<div class="en-chip is-' + (l.role === 'true' ? 'true' : 'fake') + '" data-cid="' + esc(l.characterId) + '" style="--k:' + k + '"><span class="en-chip__c"><img alt="" src="' + img(l.characterId, 'stale1') + '" style="--dx:' + dx + '"></span>' +
         '<b class="en-chip__n" lang="en">' + esc(names[l.characterId] || '') + '</b><span class="en-chip__r">' + esc(l.role === 'true' ? E('trueTag') : E('fakeTag')) + '</span>' +
         '<span class="en-chip__v"></span></div>';
@@ -524,7 +460,9 @@
 
   /* ---------- lambs easter egg (bottom-right, below the signpost) ----------
      up to LAMB_MAX lambs: one row of ≤ 5 at full size; more = two rows, smaller and closer together */
-  var LAMB = ['../../../shared/components/lamb/lamb-walk1.webp?v=1', '../../../shared/components/lamb/lamb-walk2.webp?v=1'];
+  var LAMB_FRAMES = '<div class="lamb__bob">' +
+    '<img class="lamb__f1" alt="" draggable="false" data-gn-asset="lamb-walk1">' +
+    '<img class="lamb__f2" alt="" draggable="false" data-gn-asset="lamb-walk2"></div>';
   var LAMB_MAX = 20, lambCount = -1;
   function renderLambs(n) {
     n = Math.max(0, Math.min(LAMB_MAX, n | 0));
@@ -539,17 +477,26 @@
       var row = rows === 2 && i >= cols ? 1 : 0, c = row ? i - cols : i;
       // back row sits higher and a half-step over; stagger each lamb so a flock doesn't march in lockstep
       var x = 20 + c * step + (row ? step / 2 : 0), b = rows === 1 ? 52 - i * 4 : (row ? 66 : 30) - c * 2;
-      return '<div class="lamb' + (row ? ' lamb--back' : '') + '" style="--i:' + i + ';--n:' + n + ';--x:' + x.toFixed(1) + 'px;--b:' + b + 'px;--s:' + sc.toFixed(3) + '"><div class="lamb__bob">' +
-        '<img class="lamb__f1" alt="" draggable="false" src="' + LAMB[0] + '">' +
-        '<img class="lamb__f2" alt="" draggable="false" src="' + LAMB[1] + '"></div></div>';
+      return '<div class="lamb' + (row ? ' lamb--back' : '') + '" style="--i:' + i + ';--n:' + n + ';--x:' + x.toFixed(1) + 'px;--b:' + b + 'px;--s:' + sc.toFixed(3) + '">' + LAMB_FRAMES + '</div>';
     }).join('');
+    GameTheme.sync(box);
   }
-  // warm the cache so the first switch to a round is instant
-  setTimeout(function () {
-    Object.keys(ROUNDS).forEach(function (r) { ['bg', 'banner', 'ext'].forEach(function (p) { new Image().src = roundImg(r, p); }); });
-    new Image().src = '../assets/img/banner-blank.webp?v=1';
-    LAMB.forEach(function (u) { new Image().src = u; });
-  }, 2500);
+  // The theme loader refreshes existing nodes without replaying round entrances.
+  // Warm the other screens only after the latest theme has settled.
+  var preloadTimer;
+  GameTheme.onChange(function () {
+    clearTimeout(preloadTimer);
+    preloadTimer = setTimeout(function () {
+      var keys = ['banner-blank', 'lamb-walk1', 'lamb-walk2'];
+      Object.keys(ROUNDS).forEach(function (r) {
+        ['bg', 'banner', 'ext'].forEach(function (p) { keys.push(roundAsset(r, p)); });
+      });
+      keys.forEach(function (key) {
+        var url = GameTheme.asset(key);
+        if (url) new Image().src = url;
+      });
+    }, 2500);
+  });
 
   function setPhase(p, list) {
     if (p === phase && !(p === 'started' && list && list.length !== startedCount)) return;
@@ -559,15 +506,10 @@
     $('sub').textContent = p === 'started' ? '遊戲已開始，請留意主持人的指示！' : '等齊所有玩家，一齊開始遊戲！';
     $('started').hidden = p !== 'started';
     if (p === 'started') {
-      stopLoop();
       startedCount = (list || []).length;
-      $('startedRow').innerHTML = (list || []).map(function (x) {
-        return '<img alt="" src="' + img(x.characterId, 'stale1') + '" style="animation-delay:' + ((hash(x.id) % 16) / 10) + 's">';
+      $('startedRow').innerHTML = (list || []).map(function (x, i) {
+        return '<img alt="" src="' + img(x.characterId, 'stale1') + '" style="animation-delay:' + ((i % 16) / 10) + 's">';
       }).join('');
-    } else {
-      // back to the waiting room: everyone starts fresh from their spot
-      for (var id in bubbles) { var b = bubbles[id]; if (b.popped) respawn(b); else { var st = startPos(id); b.x = st.x; b.y = st.y; b.vx = b.vy = 0; b.scale = 1; b.shown = 1; b.pops = 0; } }
-      startLoop();
     }
   }
   var startedCount = -1;
@@ -576,7 +518,7 @@
   // (or right after it finished if it took longer) — no 50 ms tick quantisation, one request in flight.
   var pollTimer = 0;
   // Round 3 with questions still to come / open: 500 ms, so a 5–10 s question appears and closes on time
-  function interval() { return phase === 'started' ? (quizLive ? POLL_QUIZ_MS : POLL_STARTED_MS) : rtState === 'ably' ? POLL_RT_MS : POLL_MS; }
+  function interval() { return phase === 'started' ? (quizLive ? POLL_QUIZ_MS : POLL_STARTED_MS) : POLL_MS; }
   function schedule() {
     clearTimeout(pollTimer);
     if (document.hidden) return;
@@ -584,7 +526,7 @@
   }
   function poll() {
     if (inflight || document.hidden) return;
-    inflight = true; lastPoll = now(); stats.polls = (stats.polls || 0) + 1;
+    inflight = true; lastPoll = now(); polls++;
     WWYF.miniState().then(function (s) {
       failures = 0; connEl.hidden = true;
       applyState(s);
@@ -592,7 +534,7 @@
       if (++failures >= 3) connEl.hidden = false;
     }).then(function () { inflight = false; schedule(); });
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { BE.resetClock(); if (!inflight) poll(); } else clearTimeout(pollTimer); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (!inflight) poll(); } else clearTimeout(pollTimer); });
   poll();
 
   /* ---------- 玩法說明 (screen 'howto', before 身份揭曉): one slide per page, the host pages through them.
@@ -613,7 +555,7 @@
   var HW_COL = ['a', 'b', 'c', 'd'];   // card colours only — never shown as labels
   function hwCard(i, extra) { return '<div class="lc lc--' + HW_COL[i % 4] + ' hw-lc' + (extra || '') + '" style="--i:' + i + '"><div class="lc__circle"><span class="lc__q">?</span></div><p class="lc__pill"><b>？？？</b></p></div>'; }
   function hwSpr(cid, i) {
-    var dx = window.wwyfSpriteDx ? wwyfSpriteDx(cid) : 0;
+    var dx = WWYF.spriteDx(cid);
     return '<div class="hw-spr" style="--dx:' + dx + ';--i:' + i + '"><img alt="" draggable="false" src="' + img(cid, i % 2 ? 'stale2' : 'stale1') + '"></div>';
   }
   var HW_PHONE = '<svg class="hw-phone" viewBox="0 0 120 190"><rect x="8" y="6" width="104" height="178" rx="22" fill="#fdfaf1" stroke="#6f5a43" stroke-width="5"/>' +
@@ -718,5 +660,14 @@
   }
 
   // read-only hook for automated checks
-  window.WWYF_TV = { bubbles: bubbles, slots: SLOTS, slotOf: slotOf, stats: stats, get rt() { return rtState; }, get phase() { return phase; }, get screen() { return screen; }, get cards() { return cardsKey; }, get intro() { return intro; }, get final() { return lastFinal; }, get ending() { return lastEnding; }, get endingStage() { return enStage; }, get endingCounted() { return enCounted; }, get howto() { return screen === 'howto' ? { page: hwPage, cover: hwPage === 0, title: hwPage === 0 ? $('hwCover').querySelector('h2').getAttribute('aria-label') : $('hwTitle').textContent, auto: !!hwA, prog: hwA ? +hwProj().frac.toFixed(3) : null } : null; }, get lambs() { return lambCount < 0 ? 0 : lambCount; }, get vote() { var e = $('tvVote'); return e.hidden ? null : { tag: $('tvVoteTag').textContent, time: $('tvVoteTime').textContent, voted: +$('tvVoted').textContent, total: +$('tvTotal').textContent, sealed: e.classList.contains('is-sealed') }; }, get speak() { var e = $('tvSpeak'); return e.hidden ? null : { time: $('tvSpeakTime').textContent }; }, renderLambs: renderLambs, get baseR() { return BE.baseR; }, get running() { return BE.running; }, startPos: startPos, queueInput: queueInput };
+  window.WWYF_TV = {
+    get bubbles() { return warmup.engine ? warmup.engine.bubbles : {}; },
+    get slots() { return warmup.engine ? warmup.engine.slots : []; },
+    get slotOf() { return warmup.engine ? warmup.engine.slotOf : {}; },
+    get stats() { var stats = warmup.engine ? warmup.engine.stats : {}; stats.polls = polls; return stats; },
+    get rt() { return warmup.transport; }, get warmup() { return warmup.metrics(); }, get phase() { return phase; }, get screen() { return screen; }, get cards() { return cardsKey; }, get intro() { return intro; }, get final() { return lastFinal; }, get ending() { return lastEnding; }, get endingStage() { return enStage; }, get endingCounted() { return enCounted; }, get howto() { return screen === 'howto' ? { page: hwPage, cover: hwPage === 0, title: hwPage === 0 ? $('hwCover').querySelector('h2').getAttribute('aria-label') : $('hwTitle').textContent, auto: !!hwA, prog: hwA ? +hwProj().frac.toFixed(3) : null } : null; }, get lambs() { return lambCount < 0 ? 0 : lambCount; }, get vote() { var e = $('tvVote'); return e.hidden ? null : { tag: $('tvVoteTag').textContent, time: $('tvVoteTime').textContent, voted: +$('tvVoted').textContent, total: +$('tvTotal').textContent, sealed: e.classList.contains('is-sealed') }; }, get speak() { var e = $('tvSpeak'); return e.hidden ? null : { time: $('tvSpeakTime').textContent }; }, renderLambs: renderLambs, get baseR() { return warmup.engine && warmup.engine.baseR; },
+    get running() { return !!(warmup.engine && warmup.engine.running); },
+    get startPos() { return warmup.engine && warmup.engine.startPos; },
+    get queueInput() { return warmup.engine && warmup.engine.queueInput; }
+  };
 })();

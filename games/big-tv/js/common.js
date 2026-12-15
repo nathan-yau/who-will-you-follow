@@ -1,10 +1,9 @@
-/* 大電視 — helpers shared by this game's pages: the theme from the manifest, mode texts and the how-to slides
-   (same text on the TV and in the admin). TV + host only: there is no phone page and no character picking. */
+/* 大電視 — helpers shared by this game's pages: mode texts and the how-to slides
+   (same text on the TV and in the admin). The platform handles optional team registration. */
 (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  // the TV follows the theme set in the manifest (the admin keeps the plain host look)
-  var theme = window.GameNight && document.documentElement.hasAttribute('data-theme') ? GameNight.manifest('big-tv').then(function (m) { return GameNight.applyTheme(m.theme); }).catch(function () {}) : Promise.resolve();
+  var defaultImages = new URL('../data/img/', document.currentScript.src).href;
   var MODES = {
     normal: { name: '普通', short: '講嘢、做動作都得', rule: '可以用講嘢同動作提示，但唔可以講答案入面嘅任何一個字，亦唔可以講人名。', ruleLines: ['可以用講嘢同動作提示', '但唔可以講答案入面嘅任何一個字，亦唔可以講人名'] }
   };
@@ -15,7 +14,7 @@
     { title: '犯規 = 作廢', body: '<p>講咗答案嘅字、講咗人名，</p><p>或者估字嘅人偷望電視——</p><p>呢條題目<b>作廢</b>，唔計分，換下一條！</p>' },
     { title: '回合同計分', body: '<p>每個回合每隊有自己一份題目，</p><p>題目有唔同類別，<b>隊與隊唔會重複</b>。</p><p>講嘢同動作都得；限時內估中最多條嘅隊伍贏。</p>' }
   ];
-  /* TV scenery (files in games/big-tv/img/bg-<name>.jpg, 1024 x 576 stage coordinates):
+  /* Each theme supplies bg-audience, bg-tvframe and bg-stage on the same 1024 x 576 stage:
      box = [x, y, w, h] where the question (picture on top, text below) and every TV screen is drawn; cat = [centre x, y] of the category label;
      card = a cream rounded card drawn behind the box (the audience scene has an empty sky, so the content gets its own card there) */
   var BGS = {
@@ -24,14 +23,13 @@
     stage: { name: '舞台', box: [130, 44, 764, 392], cat: [512, 444], card: null }
   };
   window.BT = {
-    esc: esc, ready: theme, BGS: BGS, BG_ORDER: ['audience', 'tvframe', 'stage'],
+    esc: esc, ready: Promise.resolve(), BGS: BGS, BG_ORDER: ['audience', 'tvframe', 'stage'],
     zhNum: function (n) { return ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][n] || String(n); },
-    bgUrl: function (k) { return '/games/big-tv/img/bg-' + (BGS[k] ? k : 'audience') + '.jpg'; },
-    /* a picture question's image (served by the game API, long-cached; only the TV and the host ever get its id) */
+    /* a picture question's image (served by the group API; only the TV and the host ever get its id) */
     imgUrl: function (id) {
       if (!id) return '';
       // 'd:<question id>:<hash>' = a picture bundled with the game (static file), anything else = a host upload served by the API
-      if (id.indexOf('d:') === 0) { var p = id.split(':'); return '/games/big-tv/data/img/' + encodeURIComponent(p[1]) + '.webp' + (p[2] ? '?v=' + p[2] : ''); }
+      if (id.indexOf('d:') === 0) { var p = id.split(':'); return defaultImages + encodeURIComponent(p[1]) + '.webp' + (p[2] ? '?v=' + p[2] : ''); }
       return window.WWYF ? WWYF.base + '/img/' + encodeURIComponent(id) : '';
     }, MODES: MODES, ORDER: ORDER, howto: HOWTO,
     modeName: function (m) { return (MODES[m] || {}).name || ''; },

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="meadow">
+<html lang="zh-Hant" data-gn-game="big-tv" data-gn-role="tv">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -8,14 +8,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../../shared/themes/meadow/v1/theme.css?v=1" id="gn-theme" />
-  <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=20" />
+  <link rel="stylesheet" href="../../../shared/components/components.css?v=3" />
+  <link rel="stylesheet" href="../css/tv.css?v=22" />
+  <script src="../../../platform/js/group.js?v=4"></script>
+  <script src="../../../platform/js/qrcode.js?v=1"></script>
+  <script src="../../../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../../../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
 <body>
   <main class="tv" id="tv">
     <div class="tv-stage" id="stage">
+      <span data-tl-name hidden></span>
       <div class="bt-card" id="card" aria-hidden="true"></div>
+      <figure class="bt-team-qr" id="teamQR" hidden>
+        <img data-tl-join-qr alt="遊戲首頁 QR Code" />
+        <figcaption id="teamQRLabel"></figcaption>
+      </figure>
       <!-- 封面: before the admin presses 開始 for the first time -->
       <section class="bt-cover bt-box" id="cover" hidden>
         <h1 class="bt-cover__t">大電視</h1>
@@ -65,18 +73,20 @@
       <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
     </div>
   </main>
-  <script src="../../../platform/js/api.js?v=13" data-api="bigtv"></script>
-  <script src="../../../platform/js/night.js?v=2" data-game="big-tv" data-role="tv"></script>
+  <script src="../../../platform/js/api.js?v=17" data-api="bigtv"></script>
+  <script src="../../../platform/js/avatars.js?v=1"></script>
+  <script src="../../../platform/js/catalog.js?v=1"></script>
+  <script src="../../../platform/js/night.js?v=6" data-game="big-tv" data-role="tv"></script>
   <script src="../../../shared/components/reveal.js?v=1"></script>
   <script src="../../../shared/components/confetti.js?v=1"></script>
   <script src="../../../shared/components/howto.js?v=1"></script>
-  <audio id="aBgm" src="../audio/bgm.mp3" loop preload="auto"></audio>
-  <audio id="aSfx_ok" src="../audio/ok.mp3" preload="auto"></audio>
-  <audio id="aSfx_skip" src="../audio/skip.mp3" preload="auto"></audio>
-  <audio id="aSfx_tick" src="../audio/tick.mp3" preload="auto"></audio>
-  <audio id="aSfx_fanfare" src="../audio/fanfare.mp3" preload="auto"></audio>
-  <script src="../js/common.js?v=18"></script>
-  <script src="../js/audio.js?v=1"></script>
-  <script src="../js/tv.js?v=26"></script>
+  <audio id="aBgm" data-gn-asset="audio-bgm" loop preload="auto"></audio>
+  <audio id="aSfx_ok" data-gn-asset="audio-ok" preload="auto"></audio>
+  <audio id="aSfx_skip" data-gn-asset="audio-skip" preload="auto"></audio>
+  <audio id="aSfx_tick" data-gn-asset="audio-tick" preload="auto"></audio>
+  <audio id="aSfx_fanfare" data-gn-asset="audio-fanfare" preload="auto"></audio>
+  <script src="../js/common.js?v=16"></script>
+  <script src="../js/audio.js?v=2"></script>
+  <script src="../js/tv.js?v=30"></script>
 </body>
 </html>

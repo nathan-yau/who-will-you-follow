@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="209" height="65" viewBox="0 0 209 65" stroke-linecap="round" stroke-linejoin="round">
+  <title>貝殼與海浪</title>
+  <path d="M4 39Q21 56 41 34Q48 27 59 34M149 34Q162 27 170 36Q188 53 205 35" fill="none" stroke="#197783" stroke-width="6"/>
+  <path d="M29 13L36 19M50 5L52 15M164 9L160 18M185 17L176 23" stroke="#ef8356" stroke-width="6"/>
+  <g transform="translate(105 32)"><g stroke="#924632" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-21 13Q-28 33-10 28L0 25L10 28Q28 33 21 13" fill="#ef8964" stroke-width="3"/>
+    <path d="M-6 22Q-41 10-39-5Q-39-13-31-13Q-29-25-17-22Q-11-31 0-26Q13-31 18-21Q32-23 32-12Q40-10 38-2Q36 10 7 22Q0 25-6 22Z" fill="#ffa77d" stroke-width="3.3"/>
+    <path d="M-30-11Q-27 3-10 17M-16-19L-5 15M0-23V15M17-18L5 15M30-10Q27 3 11 17" stroke="#d86d4a" stroke-width="3" fill="none"/>
+    <path d="M-23-14L-20-7M-9-20L-7-12M8-20L7-13M24-13L20-5" fill="none" stroke="#ffdfba" stroke-width="4.4"/>
+  </g></g>
+</svg>

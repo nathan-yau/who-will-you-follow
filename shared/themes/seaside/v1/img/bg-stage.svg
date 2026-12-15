@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576" viewBox="0 0 1024 576" stroke-linecap="round" stroke-linejoin="round">
+  <title>海濱小劇場</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a4e4f1"/><stop offset="1" stop-color="#fffce2"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#46c2c6"/><stop offset="1" stop-color="#b7f4da"/>
+    </linearGradient>
+    <g id="cloud" fill="#fffaf0" opacity=".95">
+      <path d="M0 42Q-6 17 25 20Q43-19 69 0Q79 4 83 23Q121 14 117 43Q108 54 55 51Q-4 51 0 42"/>
+    </g>
+  </defs>
+  <rect width="1024" height="330" fill="url(#sky)"/>
+  <use href="#cloud" x="20" y="95"/>
+  <use href="#cloud" x="894" y="132"/>
+  <path d="M126 183q11-11 18 1q1-10 17-11M139 197q8-8 14 1q2-8 13-8M783 77q15-9 20 3q9-16 27-12" fill="none" stroke="#539295" stroke-width="3.5"/>
+  <rect y="298" width="1024" height="278" fill="#ffe7b2"/>
+  <path d="M0 298H1024V393Q935 419 820 390T605 388T408 395T210 391T0 400Z" fill="url(#sea)"/>
+  <path d="M0 400Q95 360 210 391T408 395T605 388T820 390T1024 393" fill="none" stroke="#fffbed" stroke-width="11"/>
+  <path d="M2 317l72-4m-23 34 36 1m31-22 42 2m30 30 51 1m599-17 31-2m47-30 62 3m-25 45 54-2" stroke="#fff9de" opacity=".8" stroke-width="4"/>
+  <g fill="#d79c5c" opacity=".68">
+    <ellipse cx="170" cy="437" rx="5" ry="3"/><ellipse cx="182" cy="434" rx="3" ry="2"/>
+    <ellipse cx="811" cy="525" rx="6" ry="3"/><ellipse cx="831" cy="533" rx="3" ry="2"/>
+    <ellipse cx="423" cy="554" rx="4" ry="2"/><ellipse cx="414" cy="550" rx="2" ry="2"/>
+    <ellipse cx="978" cy="443" rx="6" ry="3"/><ellipse cx="984" cy="435" rx="3" ry="2"/>
+  </g>
+  <!-- Driftwood projection screen and awning -->
+  <rect x="86" y="12" width="852" height="486" rx="24" fill="#de9c64" stroke="#985539" stroke-width="5"/>
+  <rect x="103" y="25" width="818" height="465" rx="18" fill="#fffaf0" stroke="#235c67" stroke-width="5"/>
+  <path d="M0 479H1024V576H0Z" fill="#f3c38d" stroke="#bd7e4a" stroke-width="4"/>
+  <path d="M0 513H1024M0 551H1024" stroke="#d8945d" stroke-width="3"/>
+  <path d="M182 479L162 513M734 479L751 513M463 513L460 551M899 513L927 551M296 551L281 576M616 551L620 576" stroke="#c27e54" stroke-width="3"/>
+  <path d="M156 501H70M677 536H539M282 534H202M671 490H559M850 497H800M470 562H356" stroke="#ffe2ab" stroke-width="4"/>
+  <path d="M120-14Q318 41 512-6Q703 41 904-14" stroke="#7e5b43" stroke-width="4" fill="none"/>
+  <g>
+    <path d="M-14 0H14L0 23Z" transform="translate(177 0) rotate(10)" fill="#ff785c"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(225 8) rotate(6)" fill="#ffbf47"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(273 13) rotate(3)" fill="#4db6ad"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(321 16) rotate(1)" fill="#ff785c"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(369 15) rotate(-4)" fill="#ffbf47"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(417 10) rotate(-6)" fill="#4db6ad"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(465 4) rotate(-10)" fill="#ff785c"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(847 0) rotate(-10)" fill="#ffbf47"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(799 8) rotate(-6)" fill="#4db6ad"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(751 13) rotate(-3)" fill="#ff785c"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(703 16) rotate(-1)" fill="#ffbf47"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(655 15) rotate(4)" fill="#4db6ad"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(607 10) rotate(6)" fill="#ff785c"/>
+    <path d="M-14 0H14L0 23Z" transform="translate(559 4) rotate(10)" fill="#ffbf47"/>
+  </g>
+  <g id="wing">
+    <rect x="80" y="5" width="22" height="488" rx="9" fill="#d5915d" stroke="#8c543f" stroke-width="4"/>
+    <path d="M89 16V430" stroke="#ffd49b" stroke-width="3.5"/>
+    <!-- Billowing striped curtains gathered with a knotted rope -->
+    <g stroke="#1d636c" stroke-width="4" fill="#53c7bd">
+      <path d="M-6-6H123C114 63 112 206 36 267Q103 370 113 481Q93 502 54 482Q21 506-6 485Z"/>
+      <path d="M-6-6H109Q104 138 34 266Q71 324 73 479Q44 498 23 478Q7 487-6 483Z" fill="#fff9dc"/>
+      <path d="M-6-6H69Q56 172 24 266Q46 369 38 480Q19 494-6 480Z" fill="#53c7bd"/>
+    </g>
+    <path d="M3 20Q24 182 20 242M4 290Q17 380 6 455M46 285Q85 380 93 454" fill="none" stroke="#a2e5d1" stroke-width="7"/>
+    <path d="M0 243Q10 261 41 258M0 255Q11 274 41 271" stroke="#8c5730" stroke-width="14" fill="none"/>
+    <path d="M0 243Q10 261 41 258M0 255Q11 274 41 271" stroke="#ffd280" stroke-width="8" fill="none"/>
+    <g transform="translate(41 265) rotate(-18) scale(.62)"><g stroke-linejoin="round">
+    <path d="M-4-32Q0-43 5-32L14-12L34-10Q44-9 36-1L20 12L24 31Q25 41 16 35L0 24L-16 35Q-25 41-23 31L-19 12L-35-1Q-44-10-34-11L-13-12Z" fill="#ffbc50" stroke="#97502c" stroke-width="3.5"/>
+    <path d="M0-24L0-10M-25-4L-10 1M25-4L10 1M-15 24L-7 12M15 24L7 12" stroke-dasharray=".5 7" stroke-width="4.5" stroke="#fff0af" stroke-linecap="round"/>
+    <circle r="5.5" cy="4" fill="#f4903b"/>
+  </g></g>
+  </g>
+  <use href="#wing" transform="translate(1024 0) scale(-1 1)"/>
+  <!-- A low swell laps against the front of the pier -->
+  <path d="M0 538Q36 524 76 549T164 555T281 554T451 557T611 551T802 557T947 549T1024 539V598H0Z" fill="#62cbc7" stroke="#fff8e0" stroke-width="8"/>
+  <path d="M0 554Q41 539 72 564T163 571T280 570M854 570Q912 583 947 562T1024 556" fill="none" stroke="#299fa4" stroke-width="4"/>
+  <g transform="translate(65 483) scale(.95)"><g transform="rotate(-23)" fill="none">
+    <circle r="44" stroke="#205c66" stroke-width="34"/>
+    <circle r="44" stroke="#fff8e8" stroke-width="26"/>
+    <circle r="44" stroke="#fc7758" stroke-width="26" stroke-dasharray="33 36.11" stroke-linecap="butt"/>
+    <circle r="44" stroke="#fff" opacity=".27" stroke-width="14"/>
+  </g></g>
+  <g transform="translate(132 525) rotate(15) scale(.86)"><g stroke="#924632" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-21 13Q-28 33-10 28L0 25L10 28Q28 33 21 13" fill="#ef8964" stroke-width="3"/>
+    <path d="M-6 22Q-41 10-39-5Q-39-13-31-13Q-29-25-17-22Q-11-31 0-26Q13-31 18-21Q32-23 32-12Q40-10 38-2Q36 10 7 22Q0 25-6 22Z" fill="#ffa77d" stroke-width="3.3"/>
+    <path d="M-30-11Q-27 3-10 17M-16-19L-5 15M0-23V15M17-18L5 15M30-10Q27 3 11 17" stroke="#d86d4a" stroke-width="3" fill="none"/>
+    <path d="M-23-14L-20-7M-9-20L-7-12M8-20L7-13M24-13L20-5" fill="none" stroke="#ffdfba" stroke-width="4.4"/>
+  </g></g>
+  <g transform="translate(932 496) rotate(-20) scale(1.44)"><g stroke="#924632" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-21 13Q-28 33-10 28L0 25L10 28Q28 33 21 13" fill="#ef8964" stroke-width="3"/>
+    <path d="M-6 22Q-41 10-39-5Q-39-13-31-13Q-29-25-17-22Q-11-31 0-26Q13-31 18-21Q32-23 32-12Q40-10 38-2Q36 10 7 22Q0 25-6 22Z" fill="#ffa77d" stroke-width="3.3"/>
+    <path d="M-30-11Q-27 3-10 17M-16-19L-5 15M0-23V15M17-18L5 15M30-10Q27 3 11 17" stroke="#d86d4a" stroke-width="3" fill="none"/>
+    <path d="M-23-14L-20-7M-9-20L-7-12M8-20L7-13M24-13L20-5" fill="none" stroke="#ffdfba" stroke-width="4.4"/>
+  </g></g>
+  <g transform="translate(985 516) rotate(9) scale(.96)"><g stroke-linejoin="round">
+    <path d="M-4-32Q0-43 5-32L14-12L34-10Q44-9 36-1L20 12L24 31Q25 41 16 35L0 24L-16 35Q-25 41-23 31L-19 12L-35-1Q-44-10-34-11L-13-12Z" fill="#ffbc50" stroke="#97502c" stroke-width="3.5"/>
+    <path d="M0-24L0-10M-25-4L-10 1M25-4L10 1M-15 24L-7 12M15 24L7 12" stroke-dasharray=".5 7" stroke-width="4.5" stroke="#fff0af" stroke-linecap="round"/>
+    <circle r="5.5" cy="4" fill="#f4903b"/>
+  </g></g>
+</svg>

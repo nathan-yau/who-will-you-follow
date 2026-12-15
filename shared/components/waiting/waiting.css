@@ -1,4 +1,4 @@
-/* Shared library — waiting screen "bubble-battle@v1" (layout in the 1024 x 576 TV stage; colours from the theme). */
+/* Shared library — waiting screen (layout in the 1024 x 576 TV stage; colours from the theme). */
 .gn-wait { position: absolute; inset: 0; }
 .gn-wait[hidden] { display: none; }
 .gn-wait__banner {
@@ -20,3 +20,24 @@
 .gn-wait__qr figcaption { height: 24px; font: 700 15px/22px var(--gn-font); letter-spacing: 3px; color: #2b1f3c; }
 .gn-wait__empty { position: absolute; left: 0; right: 0; top: 318px; margin: 0; text-align: center; z-index: 1; font: 700 17px var(--gn-font); letter-spacing: 2px; color: var(--gn-muted, rgba(59,42,27,.55)); }
 .gn-wait__empty[hidden] { display: none; }
+
+/* The same character roster fills the field when the host disables warm-up.
+   Keep the QR, game-specific banner and empty-state messages in their places. */
+.tv-field.is-quiet > :is(.tv-shadows, .tv-bubbles, .tv-fx),
+.tv-field:not(.is-quiet) > .gn-quiet-roster { display: none; }
+.gn-quiet-roster {
+  position: absolute; top: 164px; left: 42px; width: 940px; height: 384px;
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px;
+}
+.gn-quiet-roster figure {
+  margin: 0; padding: calc(var(--tile) * .055); box-sizing: border-box;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr);
+  width: var(--tile); height: var(--tile); background: var(--gn-card); color: var(--gn-ink);
+  border: 1px solid var(--gn-line); border-radius: min(var(--gn-radius), 18px);
+  box-shadow: var(--gn-shadow);
+}
+.gn-quiet-roster img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.gn-quiet-roster figcaption {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center;
+  font: 700 clamp(13px, calc(var(--tile) * .16), 21px)/1.4 var(--gn-font);
+}

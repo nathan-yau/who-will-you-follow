@@ -1,5 +1,5 @@
 /* 在座各位都係_ _ — TV. Polls GET /api/undercover/state (public: no words / roles while the game runs, except the
-   role of an eliminated player). Screens: 等候畫面 (shared bubble battle) → 玩法說明 (shared slides) → game
+   role of an eliminated player). Screens: 等候畫面 (group warm-up or character roster) → 玩法說明 (shared slides) → game
    (players + speaking order, 輪流描述 / 投票中) → 投票結果 (elimination reveal) → 遊戲結束 (winner + words). */
 (function () {
   'use strict';
@@ -10,7 +10,7 @@
   window.addEventListener('resize', fit); fit();
 
   var titleHtml = '在座各位都係<span class="ch--blank">_ _</span>';
-  var wait = GNWaiting({ stage: stage, img: function (cid, f) { return UC.img(cid, f); }, qr: '../../../shared/img/join-qr.svg?v=2', titleHtml: titleHtml, sub: '用手機揀好角色加入，等齊人就開始！' });
+  var wait = GNWaiting({ stage: stage, img: function (cid, f) { return UC.img(cid, f); }, qr: GameGroup.joinQR(), titleHtml: titleHtml, sub: '用手機揀好角色加入，等齊人就開始！' });
   stage.insertBefore(wait.el, stage.firstChild);
   var howto = GNHowto($('howto'), UC.howto);
 
@@ -20,7 +20,7 @@
     opts = opts || {};
     return '<div class="uc-card' + (opts.cls ? ' ' + opts.cls : '') + '" data-cid="' + UC.esc(p.characterId) + '">' +
       (opts.n ? '<i class="uc-card__n">' + opts.n + '</i>' : '') +
-      '<img src="' + UC.esc(UC.img(p.characterId)) + '" alt="" draggable="false" /><span>' + UC.esc(UC.name(p.characterId)) + '</span>' +
+      '<img src="' + UC.esc(UC.img(p.characterId)) + '" alt="" draggable="false" />' + UC.nameHtml(p.characterId) +
       (opts.stamp ? '<span class="gn-stamp' + (opts.good ? ' gn-stamp--good' : '') + '">' + opts.stamp + '</span>' : '') + '</div>';
   }
   function sizeGrid(n) {
@@ -62,7 +62,7 @@
     resultKey = key;
     var c = $('resultCard');
     if (r.out) {
-      c.innerHTML = '<img src="' + UC.esc(UC.img(r.out.characterId)) + '" alt="" draggable="false" /><h2>' + UC.esc(UC.name(r.out.characterId)) + ' 出局！</h2><p>佢嘅身份係……</p>';
+      c.innerHTML = '<img src="' + UC.esc(UC.img(r.out.characterId)) + '" alt="" draggable="false" /><h2>' + UC.nameHtml(r.out.characterId) + ' 出局！</h2><p>佢嘅身份係……</p>';
       GNReveal.pop(c);
       setTimeout(function () { if (resultKey === key) GNReveal.stamp(c, UC.ROLE[r.out.role] || '', r.out.role === 'civ' ? 'good' : ''); }, 1400);
     } else {
@@ -70,7 +70,7 @@
       GNReveal.pop(c);
     }
     $('tally').innerHTML = (r.tally || []).map(function (t) {
-      return '<li><img src="' + UC.esc(UC.img(t.characterId)) + '" alt="" />' + UC.esc(UC.name(t.characterId)) + ' <b>' + t.n + '</b> 票</li>';
+      return '<li><img src="' + UC.esc(UC.img(t.characterId)) + '" alt="" />' + UC.nameHtml(t.characterId) + ' <b>' + t.n + '</b> 票</li>';
     }).join('');
   }
   function renderOver(s) {
@@ -84,11 +84,11 @@
     GNConfetti.burst(stage, 90, ['#ff5fa2', '#ffd23f', '#4de1ff', '#4de1a8', '#c9a7e8']);
   }
 
-  function apply(s) {
+  function apply(s, sent) {
     last = s;
     var v = s.screen === 'howto' ? 'howto' : s.phase === 'lobby' ? 'lobby' : 'game';
     wait.show(v === 'lobby');
-    if (v === 'lobby') wait.update(s);
+    if (v === 'lobby') wait.update(s, sent);
     if (v === 'howto') howto.show(s.howto); else howto.hide();
     $('game').hidden = v !== 'game' || (s.phase === 'over' && !!s.over);
     $('result').hidden = !(v === 'game' && s.phase === 'play' && s.step === 'result' && s.result);
@@ -99,14 +99,17 @@
     if (v !== view) { view = v; document.body.setAttribute('data-view', v); }
   }
 
-  var timer = 0, fails = 0;
+  var timer = 0, fails = 0, busy = false;
   function poll() {
-    clearTimeout(timer);
-    WWYF.request('GET', '/state').then(function (s) { fails = 0; $('conn').hidden = true; apply(s); })
+    if (busy || document.hidden) return;
+    clearTimeout(timer); busy = true;
+    var sent = performance.now();
+    WWYF.request('GET', '/state').then(function (s) { fails = 0; $('conn').hidden = true; apply(s, sent); })
       .catch(function () { fails++; if (fails > 2) $('conn').hidden = false; })
       .then(function () {
+        busy = false;
         if (document.hidden) return;
-        timer = setTimeout(poll, last && last.phase === 'lobby' && last.screen === 'lobby' ? 250 : 1000);
+        timer = setTimeout(poll, last && last.phase === 'lobby' && last.screen === 'lobby' ? 700 : 1000);
       });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
@@ -117,6 +120,7 @@
     get grid() { return Array.prototype.map.call(document.querySelectorAll('#grid .uc-card'), function (e) { return { cid: e.getAttribute('data-cid'), out: e.classList.contains('is-out'), n: (e.querySelector('.uc-card__n') || {}).textContent || '' }; }); },
     get result() { return $('result').hidden ? null : $('resultCard').textContent; },
     get over() { return $('over').hidden ? null : { title: $('overTitle').textContent, words: $('overWords').textContent }; },
-    get bubbles() { return Object.keys(wait.engine.bubbles).length; }
+    get rt() { return wait.host.transport; }, get warmup() { return wait.host.metrics(); },
+    get bubbles() { return wait.engine ? Object.keys(wait.engine.bubbles).length : 0; }
   };
 })();

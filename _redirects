@@ -7,30 +7,29 @@
 /data/characters.json  /shared/characters/characters.json    301
 /data/*         /games/who-will-you-follow/data/:splat       301
 /assets/characters/*   /shared/characters/:splat             301
-/assets/tv/*    /shared/components/lamb/:splat               301
+/assets/tv/*    /shared/themes/meadow/v1/img/:splat               301
 /assets/img/join-qr.svg  /shared/img/join-qr.svg             301
-/assets/img/banner-blank.webp  /games/who-will-you-follow/assets/img/banner-blank.webp  301
-/assets/img/round-r1-banner.webp  /games/who-will-you-follow/assets/img/round-r1-banner.webp  301
-/assets/img/round-r1-bg.webp  /games/who-will-you-follow/assets/img/round-r1-bg.webp  301
-/assets/img/round-r1-ext.webp  /games/who-will-you-follow/assets/img/round-r1-ext.webp  301
-/assets/img/round-r2-banner.webp  /games/who-will-you-follow/assets/img/round-r2-banner.webp  301
-/assets/img/round-r2-bg.webp  /games/who-will-you-follow/assets/img/round-r2-bg.webp  301
-/assets/img/round-r2-ext.webp  /games/who-will-you-follow/assets/img/round-r2-ext.webp  301
-/assets/img/round-r3-banner.webp  /games/who-will-you-follow/assets/img/round-r3-banner.webp  301
-/assets/img/round-r3-bg.webp  /games/who-will-you-follow/assets/img/round-r3-bg.webp  301
-/assets/img/round-r3-ext.webp  /games/who-will-you-follow/assets/img/round-r3-ext.webp  301
 /assets/img/*   /shared/themes/meadow/v1/img/:splat          301
 /js/api.js      /platform/js/api.js                          301
 /js/rt.js       /platform/js/rt.js                           301
 /js/sprite-fit.js  /shared/components/sprite-fit.js          301
 /js/characters.js  /platform/js/picker.js                    301
 /js/*           /games/who-will-you-follow/js/:splat         301
-/css/style.css  /shared/themes/meadow/v1/meadow.css          301
+/shared/themes/meadow/v1/meadow.css /shared/themes/layout.css 301
+/css/style.css  /shared/themes/layout.css          301
 /css/characters.css  /platform/css/picker.css                301
 /css/*          /games/who-will-you-follow/css/:splat        301
 /docs/*         /games/who-will-you-follow/docs/:splat       301
-# host-added characters (ids custom_*): no static artwork -> served from the platform API (one picture for every frame).
+# Read-only fallback for legacy custom_* artwork. New characters use the shared preset catalog.
 # Only custom_* paths are rewritten: the old rule matched EVERY /shared/characters/<id>/<frame>, and on the production
 # domain Netlify applied it even though the base artwork exists (no shadowing), so the base character images 404'd.
 # The function receives the ORIGINAL path (/shared/characters/custom_...), see netlify/functions/api.mjs.
 /shared/characters/custom_*   /api/platform/char-img/custom_:splat   200
+
+# Pre-pack bookmarks and cached versions of older game pages.
+/games/who-will-you-follow/assets/img/*  /shared/themes/meadow/v1/img/:splat  301
+/games/big-tv/img/*     /shared/themes/meadow/v1/img/:splat    301
+/games/big-tv/fonts/*   /shared/themes/meadow/v1/fonts/:splat  301
+/games/big-tv/audio/*   /shared/themes/meadow/v1/audio/:splat  301
+/shared/components/lamb/lamb-walk1.webp /shared/themes/meadow/v1/img/lamb-walk1.webp 301
+/shared/components/lamb/lamb-walk2.webp /shared/themes/meadow/v1/img/lamb-walk2.webp 301

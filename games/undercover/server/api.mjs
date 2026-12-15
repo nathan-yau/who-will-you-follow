@@ -1,30 +1,37 @@
 // 在座各位都係_ _ (誰是臥底 / Who is the Undercover) — basic version. Mounted at /api/undercover/*.
-// Players join through the platform (same id + token + character as the game night identity).
+// Players join through the platform (same id + token + character as the event identity).
 // Blob store "game-undercover":
 //   meta            { gameId, screen: 'lobby'|'howto'|'game', phase: 'lobby'|'play'|'over', step: 'describe'|'vote'|'result',
 //                     round, order: [playerId] (speaking order, alive only), vote: { id, round, openedAt, deadline, closedAt },
 //                     result: { round, out, tie, tally: { playerId: n } }, pending: 'civ'|'uc'|null, winner, howto: { page, auto: { on, sec, at } } }
 //   config          { civWord, ucWord, ucCount }                           (kept across games; set in the admin)
-//   players/<id>    { id, tokenHash, characterId, nickname, joinedAt, role: 'civ'|'uc'|null, word, alive, outRound }
-//   claims/<cid>    { playerId, at }       seen/<id> { t }       mini/<id> { push, dodge, seq, pt, dt, t } (lobby bubble battle)
+//   players/<id>    { id, characterId, nickname, joinedAt, role: 'civ'|'uc'|null, word, alive, outRound }
+//   mini/<id>       { gameId, events, ...legacyCounters } (shared warm-up)
 //   ballots/<round>-<voteId>/<playerId> { target, at }                       archive/<ts>-<gameId>
 // Privacy: phones only ever get their OWN word (never their role) while the game runs; the TV gets no words / roles
 // except the role of an eliminated player (public by the rules) and everything once the game is over.
-import { getStore } from '@netlify/blobs';
-import { json, fail, body, update, listKeys, rid, now, cleanText, shuffle, verifyAdmin, validCharacter, platformPlayer, platformKick } from '../../../netlify/lib/core.mjs';
+import { createGameHandler, gameStore, gameWarmup } from '../../../netlify/lib/game-handler.mjs';
+import { fail, body, update, listKeys, rid, now, cleanText, shuffle, platformPlayer, platformStore, syncParticipant } from '../../../netlify/lib/core.mjs';
 
-const store = () => getStore({ name: 'game-undercover', consistency: 'strong' });
+import { enterIndividual } from '../../../netlify/lib/platform.mjs';
+
+const GAME_ID = 'undercover';
+const store = gameStore(GAME_ID, ['config', 'realtime', 'archive/']);
 const ONLINE_MS = 15000;
 const DEFAULT_CONFIG = { civWord: '珍珠奶茶', ucWord: '絲襪奶茶', ucCount: 1 };
 const VOTE_DURATIONS = [0, 20, 30, 45, 60, 90];
 const HOWTO_PAGES = 5, HOWTO_SECS = [6, 10, 15];
-const MINI_MAX_PUSH = 4;
+const inLobby = meta => meta.phase === 'lobby' && meta.screen === 'lobby';
+const warmup = gameWarmup({ game: GAME_ID, getMeta, inLobby });
 
 /* ---------------- state helpers ---------------- */
 async function getMeta(s) {
   let m = await s.get('meta', { type: 'json' });
   if (!m) {
     m = { gameId: rid(6), screen: 'lobby', phase: 'lobby', round: 0, at: now() };
+    const rt = await s.get('realtime', { type: 'json' });
+    if (rt?.off) m.rtOff = true;
+    if (rt?.local) m.rtLocal = rid(12);
     const r = await s.setJSON('meta', m, { onlyIfNew: true });
     if (!r.modified) m = await s.get('meta', { type: 'json' });
   }
@@ -39,10 +46,10 @@ async function allPlayers(s) {
   return (await Promise.all(keys.map((k) => s.get(k, { type: 'json' })))).filter(Boolean).sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
 }
 async function playerFrom(req, s, b = {}) {
-  const pp = await platformPlayer(req, b);   // same token as the game night identity
+  const pp = await platformPlayer(req, b);   // same token as the event identity
   if (!pp) return null;
   const p = await s.get('players/' + pp.id, { type: 'json' });
-  return p && p.tokenHash === pp.tokenHash ? p : null;
+  return p;
 }
 const inGame = (p) => p.role === 'civ' || p.role === 'uc';
 const voteOpen = (v, t = now()) => !!v && !v.closedAt && (!v.deadline || t < v.deadline);
@@ -94,41 +101,25 @@ async function closeVote(s, players0) {
 
 /* ---------------- players ---------------- */
 async function join(req, s) {
-  const b = await body(req);
-  const pp = await platformPlayer(req, b);
-  if (!pp) fail(401, 'join_platform', '請先選擇角色加入遊戲');
-  if (!(await validCharacter(pp.characterId))) fail(400, 'bad_character', '角色不存在');
-  const key = 'claims/' + pp.characterId;
-  const c = await s.get(key, { type: 'json' });
-  if (c && c.playerId !== pp.id) {
-    const owner = await s.get('players/' + c.playerId, { type: 'json' });
-    if (owner && owner.characterId === pp.characterId) fail(409, 'taken', '這個角色已被其他玩家選走了');
-  }
-  await s.setJSON(key, { playerId: pp.id, at: now() });
-  const cur = await s.get('players/' + pp.id, { type: 'json' });
-  if (cur) {
-    if (cur.characterId !== pp.characterId || cur.nickname !== (pp.nickname || '') || cur.tokenHash !== pp.tokenHash) {
-      const old = cur.characterId;
-      await update(s, 'players/' + pp.id, (p) => { p.characterId = pp.characterId; p.nickname = pp.nickname || ''; p.tokenHash = pp.tokenHash; return p; });
-      if (old !== pp.characterId) { const oc = await s.get('claims/' + old, { type: 'json' }); if (oc && oc.playerId === pp.id) await s.delete('claims/' + old); }
-    }
-  } else {
-    // joining while a game runs = watch this game, play the next one
-    await s.setJSON('players/' + pp.id, { id: pp.id, tokenHash: pp.tokenHash, characterId: pp.characterId, nickname: pp.nickname || '', joinedAt: now(), role: null, word: '', alive: false });
-  }
-  await s.setJSON('seen/' + pp.id, { t: now() });
-  return { ok: true, player: { id: pp.id, characterId: pp.characterId } };
+  // Arrivals during a running game spectate until the next deal.
+  return enterIndividual(req, s, GAME_ID, { role: null, word: '', alive: false });
 }
 async function me(req, s) {
+  const start = now();
   const p = await playerFrom(req, s);
   if (!p) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
-  await s.setJSON('seen/' + p.id, { t: now() });
-  let meta = await getMeta(s);
-  const players = await allPlayers(s);
-  meta = await settle(s, meta, players);
-  const fresh = players.find((q) => q.id === p.id) || p;
+  let [meta] = await Promise.all([getMeta(s), platformStore().setJSON('seen/' + p.id, { t: now() })]);
+  // No ballot settlement or other players' cards are needed in the waiting room.
+  const players = meta.phase === 'lobby' ? null : await allPlayers(s);
+  if (players) meta = await settle(s, meta, players);
   const out = { player: { id: p.id, characterId: p.characterId, nickname: p.nickname || '' }, screen: meta.screen, phase: meta.phase, step: meta.step || null, round: meta.round || 0, gameId: meta.gameId };
-  if (meta.phase === 'lobby') return out;
+  if (meta.phase === 'lobby') {
+    out.rt = await warmup.phone(s, meta);
+    out.t = now();
+    out.warmupMs = out.t - start;
+    return out;
+  }
+  const fresh = players.find((q) => q.id === p.id) || p;
   out.inGame = inGame(fresh);
   out.alive = !!fresh.alive;
   if (inGame(fresh)) out.word = fresh.word;          // own word only — never the role
@@ -163,47 +154,36 @@ async function castVote(req, s) {
   if (meta.phase !== 'play' || meta.step !== 'vote' || !voteOpen(v)) fail(409, 'vote_closed', '而家唔係投票時間');
   if (!inGame(p) || !p.alive) fail(403, 'out', '你已出局，唔可以投票');
   if (b.target === p.id) fail(400, 'self', '唔可以投自己');
-  const t = await s.get('players/' + b.target, { type: 'json' });
+  const t = typeof b.target === 'string' && /^[\w-]{1,40}$/.test(b.target)
+    ? await s.get('players/' + b.target, { type: 'json' }) : null;
   if (!t || !inGame(t) || !t.alive) fail(400, 'bad_target', '請揀一位仲喺場嘅玩家');
   const r = await s.setJSON(ballotPrefix(v) + p.id, { target: t.id, at: now() }, { onlyIfNew: true });
   if (!r.modified) fail(409, 'voted', '你已經投咗票');
   await settle(s, await getMeta(s), await allPlayers(s));
   return { ok: true, target: t.id };
 }
-async function miniAct(req, s) {
-  const b = await body(req);
-  const p = await playerFrom(req, s, b);
-  if (!p) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
-  const meta = await getMeta(s);
-  if (meta.screen !== 'lobby') fail(409, 'started', '遊戲已開始');
-  const push = Math.max(0, Math.min(MINI_MAX_PUSH, Math.floor(Number(b.push) || 0)));
-  const dodge = b.dodge ? 1 : 0, seq = Math.floor(Number(b.seq) || 0), t = now();
-  if (!push && !dodge) return { ok: true };
-  const r = await update(s, 'mini/' + p.id, (m) => {
-    m = m || { push: 0, dodge: 0, seq: 0, pt: 0, dt: 0 };
-    if (seq && seq <= m.seq) return m;
-    m.push += push; m.dodge += dodge; if (seq) m.seq = seq;
-    if (push) m.pt = t; if (dodge) m.dt = t; m.t = t;
-    return m;
-  }, true);
-  return { ok: true, push: r.push, dodge: r.dodge };
-}
 
 /* ---------------- TV (public: aggregate only) ---------------- */
 async function tvState(s) {
-  let meta = await getMeta(s);
-  const players = await allPlayers(s);
-  meta = await settle(s, meta, players);
-  const lobby = meta.screen === 'lobby';
-  const minis = lobby ? await Promise.all(players.map((p) => s.get('mini/' + p.id, { type: 'json' }))) : [];
+  const start = now();
+  const { meta: initial, players, actions, realtime, battle } = await warmup.snapshot(s);
+  players.sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
+  const meta = await settle(s, initial, players);
+  const lobby = inLobby(meta);
   const order = meta.order || [];
   const out = { screen: meta.screen, phase: meta.phase, step: meta.step || null, round: meta.round || 0, gameId: meta.gameId, joined: players.length, t: now(),
-    players: players.map((p, i) => {
+    players: players.map((p) => {
       const x = { id: p.id, characterId: p.characterId, nickname: p.nickname || '', joinedAt: p.joinedAt };
-      if (lobby) { const m = minis[i] || {}; x.push = m.push || 0; x.dodge = m.dodge || 0; }
+      if (lobby) Object.assign(x, actions.get(p.id) || { push: 0, dodge: 0, events: [] });
       else { x.inGame = inGame(p); x.alive = !!p.alive; x.order = order.indexOf(p.id) + 1; if (!p.alive && inGame(p) && p.outRound) x.outRole = p.role; }
       return x;
     }) };
+  if (battle) out.battle = battle;
+  if (realtime) {
+    out.rt = true;
+    if (meta.rtLocal) out.local = meta.rtLocal;
+  }
+  if (out.phase === 'lobby') out.warmupMs = out.t - start;
   if (meta.screen === 'howto') out.howto = howtoView(meta);
   if (meta.phase === 'play' && meta.step === 'vote' && meta.vote) {
     const v = meta.vote, alive = players.filter((p) => inGame(p) && p.alive), ids = new Set(alive.map((p) => p.id));
@@ -227,9 +207,10 @@ async function adminState(s) {
   let meta = await getMeta(s);
   const players = await allPlayers(s);
   meta = await settle(s, meta, players);
-  const seen = await Promise.all(players.map((p) => s.get('seen/' + p.id, { type: 'json' })));
+  const seen = await Promise.all(players.map((p) => platformStore().get('seen/' + p.id, { type: 'json' })));
   const t = now();
-  const out = { meta: { screen: meta.screen, phase: meta.phase, step: meta.step || null, round: meta.round || 0, gameId: meta.gameId, pending: meta.pending || null, winner: meta.winner || null, howto: meta.screen === 'howto' ? howtoView(meta) : null },
+  const { rt } = await warmup.admin(s, meta);
+  const out = { rt, meta: { screen: meta.screen, phase: meta.phase, step: meta.step || null, round: meta.round || 0, gameId: meta.gameId, pending: meta.pending || null, winner: meta.winner || null, howto: meta.screen === 'howto' ? howtoView(meta) : null },
     config: await getConfig(s), voteDurations: VOTE_DURATIONS,
     players: players.map((p, i) => ({ id: p.id, characterId: p.characterId, nickname: p.nickname || '', role: p.role, word: p.word || '', alive: !!p.alive, inGame: inGame(p), order: (meta.order || []).indexOf(p.id) + 1, online: !!seen[i] && t - seen[i].t < ONLINE_MS })) };
   if (meta.vote && meta.step === 'vote') {
@@ -263,7 +244,7 @@ async function deal(req, s) {
   })));
   await Promise.all((await listKeys(s, 'ballots/')).map((k) => s.delete(k)));
   const order = shuffle(players.map((p) => p.id));
-  return update(s, 'meta', (m) => ({ gameId: m.gameId, screen: 'game', phase: 'play', step: 'describe', round: 1, order, words: { civWord: c.civWord, ucWord: c.ucWord }, at: now() }))
+  return update(s, 'meta', (m) => ({ gameId: m.gameId, ...(m.rtOff && { rtOff: true }), ...(m.rtLocal && { rtLocal: m.rtLocal }), screen: 'game', phase: 'play', step: 'describe', round: 1, order, words: { civWord: c.civWord, ucWord: c.ucWord }, at: now() }))
     .then(() => ({ ok: true }));
 }
 async function openVote(req, s) {
@@ -297,16 +278,16 @@ async function howto(req, s) {
     if (b.action === 'auto') { const sec = HOWTO_SECS.includes(b.sec) ? b.sec : 10; m.screen = 'howto'; m.howto = { page: cur, auto: b.on === false ? undefined : { on: true, sec, at: t } }; return m; }
     fail(400, 'bad_action', '未知的操作');
   });
-  return { ok: true, howto: howtoView(await getMeta(s)) };
+  const meta = await getMeta(s);
+  if (b.action === 'enter') await warmup.leave(s, meta);
+  return { ok: true, howto: howtoView(meta) };
 }
-async function kick(req, s) {
-  const b = await body(req);
-  const p = await s.get('players/' + b.playerId, { type: 'json' });
-  if (!p) fail(404, 'no_player', '找不到此玩家');
-  await Promise.all(['players/', 'seen/', 'mini/'].map((k) => s.delete(k + p.id)));
-  const c = await s.get('claims/' + p.characterId, { type: 'json' });
-  if (c && c.playerId === p.id) await s.delete('claims/' + p.characterId);
-  await platformKick(p.id);   // 移除 = leaves the whole game night
+export const refreshParticipant = player => syncParticipant(store(), player);
+export async function removeParticipant(id) {
+  const s = store();
+  const p = await s.get('players/' + id, { type: 'json' });
+  if (!p) return;
+  await Promise.all(['players/', 'seen/', 'mini/'].map(prefix => s.delete(prefix + id)));
   await update(s, 'meta', (m) => { if (!(m.order || []).includes(p.id)) return undefined; m.order = m.order.filter((x) => x !== p.id); return m; });
   return { ok: true };
 }
@@ -321,11 +302,13 @@ async function reset(s) {
   await Promise.all(players.map((p) => update(s, 'players/' + p.id, (q) => { q.role = null; q.word = ''; q.alive = false; delete q.outRound; return q; })));
   await Promise.all([...await listKeys(s, 'ballots/'), ...await listKeys(s, 'mini/')].map((k) => s.delete(k)));
   const next = { gameId: rid(6), screen: 'lobby', phase: 'lobby', round: 0, at: now() };
+  if (meta.rtOff) next.rtOff = true;
+  if (meta.rtLocal) next.rtLocal = rid(12);
   await s.setJSON('meta', next);
   return { ok: true, gameId: next.gameId };
 }
 
-/** platform 新的一晚: everybody left the night -> archive a running game, drop every player, back to the waiting screen */
+/** platform 開始新活動: everybody left the event -> archive a running game, drop every player, back to the waiting screen */
 export async function clearNight() {
   const s = store();
   await reset(s);
@@ -339,7 +322,7 @@ const ROUTES = {
   'GET me': me,
   'POST heartbeat': me,
   'POST vote': castVote,
-  'POST mini/act': miniAct,
+  ...warmup.routes,
   'GET state': (req, s) => tvState(s),
   'GET admin/state': (req, s) => adminState(s),
   'POST admin/config': setConfig,
@@ -348,19 +331,7 @@ const ROUTES = {
   'POST admin/vote-end': async (req, s) => { await closeVote(s); return { ok: true }; },
   'POST admin/next': (req, s) => nextStep(s),
   'POST admin/howto': howto,
-  'POST admin/kick': kick,
   'POST admin/reset': (req, s) => reset(s),
 };
 
-export async function handle(req, path) {
-  const route = ROUTES[`${req.method} ${path}`];
-  if (!route) return json(req, 404, { error: 'not_found', message: '找不到此 API' });
-  try {
-    if (path.startsWith('admin/')) verifyAdmin(req);
-    return json(req, 200, await route(req, store()));
-  } catch (e) {
-    if (e && e.status && e.code) return json(req, e.status, { error: e.code, message: e.message });
-    console.error(e);
-    return json(req, 500, { error: 'server_error', message: '伺服器錯誤，請稍後再試' });
-  }
-}
+export const handle = createGameHandler({ id: GAME_ID, routes: ROUTES, store, getMeta });

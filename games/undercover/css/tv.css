@@ -1,9 +1,9 @@
-/* 在座各位都係_ _ — TV (1024 x 576 stage scaled to fit, no scrolling). Colours: the game's theme (neon@v1). */
+/* 在座各位都係_ _ — TV (1024 x 576 stage scaled to fit, no scrolling). Uses the shared TV background. */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--gn-bg, #1b1638); }
 body { font-family: var(--gn-font); color: var(--gn-ink); }
 [hidden] { display: none !important; }
-.tv { position: absolute; inset: 0; overflow: hidden; background: var(--gn-tv-bg, #1b1638); }
+.tv { position: absolute; inset: 0; overflow: hidden; }
 .tv-stage { --k: 1; position: absolute; left: 50%; top: 50%; width: 1024px; height: 576px; transform: translate(-50%, -50%) scale(var(--k)); transform-origin: 50% 50%; }
 .tv-conn { position: absolute; right: 10px; bottom: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--gn-bad); animation: gnpulse 1s infinite; }
 /* the bubble battle shadows are drawn for grass: soften them on the dark stage */
@@ -50,3 +50,8 @@ body { font-family: var(--gn-font); color: var(--gn-ink); }
 .uc-over__lbl { margin: 8px 0 0; font-size: 20px; color: var(--gn-ink2); letter-spacing: 3px; }
 .uc-over__uc { display: flex; gap: 16px; justify-content: center; }
 .uc-over__uc .uc-card { --cw: 150px; --ch: 180px; }
+
+/* The end screen covers the entire stage, including its illustration. */
+:root[data-gn-scheme="light"] .uc-over { background: var(--gn-page-bg); }
+:root[data-gn-scheme="light"] :is(.uc-step, .uc-over__t) { text-shadow: none; }
+:root[data-gn-scheme="light"] .uc-card__n { color: var(--gn-card); }

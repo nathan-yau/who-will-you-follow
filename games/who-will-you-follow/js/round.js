@@ -13,10 +13,9 @@
      questions succeed the final clue replaces the question card (while no question is open). */
 (function () {
   'use strict';
-  var V = 6;  // character asset version
   var $ = function (id) { return document.getElementById(id); };
   var me = window.WWYF && WWYF.getPlayer();
-  if (!me) { window.location.replace('../../../characters/'); return; }
+  if (!me) { window.location.replace(GameGroup.url('../../../characters/')); return; }
 
   var app = $('app'), names = {}, T = null;
   var NUM = ['零', '一', '兩', '三', '四', '五', '六'];
@@ -45,7 +44,12 @@
   var last = null, speakEnd = null, speakState = 'ready', rowKey = '', inflight = false, followKey = '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  var img = WWYF.charImg;
+  WWYF.onIcon(function (node, id) {
+    var sprite = node.closest('.rd-ld__spr');
+    if (sprite) sprite.style.setProperty('--t', Math.max(WWYF.spriteBox(id)[1], 0.17));
+    (sprite || node).style.setProperty('--dx', WWYF.spriteDx(id));
+  });
   function txt() { return T || DEF; }
   function R(k) { var t = txt(); return (t.round && t.round[k]) || DEF.round[k]; }
   function copy(screen) { var t = txt(), d = DEF.rounds[screen] || DEF.rounds.r1, c = (t.rounds && t.rounds[screen]) || {}, o = {}; for (var k in d) o[k] = d[k]; for (k in c) if (c[k]) o[k] = c[k]; return o; }
@@ -56,7 +60,7 @@
   function mmss(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
   function set(id, v) { var e = $(id); if (e && e.textContent !== v) e.textContent = v; }
   function gone(e) {
-    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace('../../../characters/?removed=1'); return true; }
+    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace(GameGroup.url('../../../characters/?removed=1')); return true; }
     return false;
   }
 
@@ -68,8 +72,8 @@
     var pot = $('potTpl').innerHTML;
     var row = $('row');
     row.innerHTML = L.map(function (l) {
-      var id = l.characterId, box = window.wwyfSpriteBox ? wwyfSpriteBox(id) : [0.1, 0.15, 0.9, 0.96];
-      var dx = window.wwyfSpriteDx ? wwyfSpriteDx(id) : 0, t = Math.max(box[1], 0.17);
+      var id = l.characterId, box = WWYF.spriteBox(id);
+      var dx = WWYF.spriteDx(id), t = Math.max(box[1], 0.17);
       return '<div class="rd-ld" data-cid="' + esc(id) + '"><span class="rd-ld__spr" style="--dx:' + dx + ';--t:' + t + '">' +
         '<img class="f1" alt="" draggable="false" src="' + img(id, 'stale1') + '"><img class="f2" alt="" draggable="false" src="' + img(id, 'stale2') + '"></span>' +
         '<span class="rd-pot">' + pot + '</span><p class="rd-ld__name" lang="en">' + esc(names[id] || '') + '</p></div>';
@@ -145,7 +149,7 @@
     var el = $('fin');
     el.className = 'rd-fin abs n' + cards.length;
     el.innerHTML = cards.map(function (c) {
-      var id = c.characterId, dx = window.wwyfSpriteDx ? wwyfSpriteDx(id) : 0, st = c.flipped ? c.role : 'hidden';
+      var id = c.characterId, dx = WWYF.spriteDx(id), st = c.flipped ? c.role : 'hidden';
       var sup = c.supporters && c.supporters.length ? '<p class="rd-fin__sup">' + c.supporters.map(function (x) { return '<b>' + esc(names[x.characterId] || '') + '</b>'; }).join('、') + '</p>' : '';
       return '<div class="rd-fin__row is-' + st + '"><span class="rd-fin__c"><img alt="" src="' + img(id, 'stale1') + '" style="--dx:' + dx + '"></span>' +
         '<p class="rd-fin__n" lang="en">' + esc(names[id] || '') + '</p><span class="rd-fin__st">' + esc(c.flipped ? FT(c.role) : FT('hidden')) + '</span>' +
@@ -155,6 +159,9 @@
 
   // 結局: the public result (win / lose, X / N, %, each leader's count) + this phone's own line
   var endKey = '', endWaitT = 0;
+  if (GameGroup.scoped) GameNight.onChange(function (night) {
+    set('endThx', '多謝參與' + night.group.name + '！');
+  });
   function renderEnding(rd) {
     var e = rd.ending, m = rd.mine || {};
     app.setAttribute('data-r', 'ending');
@@ -181,18 +188,18 @@
     else if (m.voted) { me1 = m.true ? EN('mineTrue') : fill(EN('mineFake'), { name: names[m.voted] || '' }); cid = m.voted; }
     else me1 = EN('mineNone');
     $('endMe').className = 'rd-end__me' + (m.leader ? ' is-leader' : '') + (m.leader ? (m.won ? ' is-good' : ' is-bad') : m.voted ? (m.true ? ' is-good' : ' is-bad') : '');
-    $('endMeC').innerHTML = cid ? '<img alt="" src="' + img(cid, 'stale1') + '" style="--dx:' + (window.wwyfSpriteDx ? wwyfSpriteDx(cid) : 0) + '">' : '';
+    $('endMeC').innerHTML = cid ? '<img alt="" src="' + img(cid, 'stale1') + '" style="--dx:' + WWYF.spriteDx(cid) + '">' : '';
     $('endMeC').hidden = !cid;
     set('endMeText', me1);
     var L = (e.leaders || []).filter(Boolean);
     $('endLs').className = 'rd-end__ls n' + L.length;
     $('endLs').innerHTML = L.map(function (l) {
-      var id = l.characterId, dx = window.wwyfSpriteDx ? wwyfSpriteDx(id) : 0;
+      var id = l.characterId, dx = WWYF.spriteDx(id);
       return '<div class="rd-end__l is-' + (l.role === 'true' ? 'true' : 'fake') + '"><span class="rd-end__lc"><img alt="" src="' + img(id, 'stale1') + '" style="--dx:' + dx + '"></span>' +
         '<p class="rd-end__ln" lang="en">' + esc(names[id] || '') + '</p><span class="rd-end__lr">' + esc(l.role === 'true' ? EN('trueTag') : EN('fakeTag')) + '</span>' +
         '<span class="rd-end__lv">' + esc(fill(EN('votes'), { n: l.votes | 0 })) + '</span></div>';
     }).join('');
-    set('endThx', EN('thanks'));
+    if (!GameGroup.scoped) set('endThx', EN('thanks'));
   }
 
   function renderQuiz(qz, leader) {
@@ -290,9 +297,9 @@
     if (inflight) return Promise.resolve();
     inflight = true;
     return WWYF.me().then(function (r) {
-      if (!r.revealed) { window.location.replace('../lobby/'); return; }
-      if (!r.seen || !r.round) { window.location.replace('../identity/'); return; }   // identity not seen yet, or the TV left the round screens
-      if (knockWaiting(r)) { window.location.replace('../vote/'); return; }   // 私下敲門 / 叩叩 live only on the vote page
+      if (!r.revealed) { window.location.replace(GameGroup.url('../lobby/')); return; }
+      if (!r.seen || !r.round) { window.location.replace(GameGroup.url('../identity/')); return; }   // identity not seen yet, or the TV left the round screens
+      if (knockWaiting(r)) { window.location.replace(GameGroup.url('../vote/')); return; }   // 私下敲門 / 叩叩 live only on the vote page
       var sp = r.round.speak;
       speakEnd = sp && sp.state === 'live' && sp.remain != null ? Date.now() + sp.remain : null;
       last = r;
@@ -306,15 +313,17 @@
 
   $('go').addEventListener('click', function () {
     if (this.disabled) return;
-    window.location.href = '../vote/';
+    window.location.href = GameGroup.url('../vote/');
   });
 
   fetch('../data/texts.json?v=10', { cache: 'no-cache' }).then(function (r) { return r.json(); })
     .then(function (d) { if (d && (d.rounds || d.round)) { T = { rounds: d.rounds || {}, round: {}, quiz: d.quiz || {}, final: d.final || {}, ending: d.ending || {} }; for (var k in DEF.round) T.round[k] = (d.round && d.round[k]) || DEF.round[k]; } render(); })
     .catch(function () {});
-  WWYF.roster(true)
-    .then(function (d) { ((d && d.characters) || []).forEach(function (c) { names[c.id] = c.name; }); rowKey = ''; finKey = ''; endKey = ''; render(); })
-    .catch(function () {});
+  WWYF.onRoster(function (d, namesChanged) {
+    if (!namesChanged) return;
+    d.characters.forEach(function (c) { names[c.id] = c.name; });
+    rowKey = ''; finKey = ''; endKey = ''; render();
+  });
 
   poll();
   (function loop() {

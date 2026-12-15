@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="278" height="260" viewBox="0 0 278 260" stroke-linecap="round" stroke-linejoin="round">
+  <title>小水手綿羊</title>
+  <g stroke="#214651" stroke-width="6" fill="#fffaec">
+    <!-- Far legs and fleece tail -->
+    <g fill="#dcdacb">
+      <g transform="rotate(18 111 211)">
+        <rect x="100" y="190" width="24" height="61" rx="11"/>
+        <path d="M100 238H124V242Q120 258 100 247Z" fill="#5d5957"/>
+      </g>
+      <g transform="rotate(-16 187 211)">
+        <rect x="173" y="191" width="25" height="59" rx="10"/>
+        <path d="M173 237H198V242Q191 256 174 247Z" fill="#5d5957"/>
+      </g>
+    </g>
+    <path d="M235 135Q255 124 260 139Q277 138 273 156Q279 173 258 175Q246 188 232 173Z"/>
+    <g transform="rotate(31 80 215)">
+      <rect x="65" y="189" width="30" height="66" rx="12"/>
+      <path d="M65 240H95V246Q87 263 67 251Z" fill="#836458"/>
+    </g>
+    <g transform="rotate(-24 219 217)">
+      <rect x="204" y="189" width="30" height="65" rx="12"/>
+      <path d="M204 239H234V245Q226 262 206 250Z" fill="#836458"/>
+    </g>
+    <!-- Cloud-shaped fleece and sailor collar -->
+    <path d="M62 149Q60 104 116 110Q132 87 156 104Q178 89 197 111Q225 106 229 128Q253 129 250 154Q265 174 247 189Q257 211 232 218Q219 237 199 225Q181 237 166 225Q149 236 128 224Q103 237 93 220Q65 226 64 202Q46 198 57 178Z"/>
+    <path d="M189 117Q211 121 212 137M222 143Q236 145 234 158" stroke="#f3dfb5" fill="none" stroke-width="8"/>
+    <path d="M64 153L143 130L163 163L129 159Q119 187 77 195Z" fill="#47c5bf"/>
+    <path d="M80 184Q108 177 122 151L151 155" stroke="#fffdf6" fill="none" stroke-width="6"/>
+    <path d="M71 171L46 197L63 194L69 210L78 181Z" fill="#ff8161"/>
+    <circle cx="72" cy="175" r="10" fill="#ff9874"/>
+    <!-- Face, ear, fleece, sailor cap -->
+    <path d="M33 91Q-4 102 6 124Q13 136 40 120" fill="#ffd5af"/>
+    <path d="M32 76Q2 131 26 152C46 171 90 174 115 150Q132 125 113 78Z" fill="#ffdfc0"/>
+    <path d="M17 105Q8 85 28 75Q26 52 52 51Q67 32 86 47Q109 33 122 54Q148 48 151 78Q175 88 165 110Q182 137 153 146Q140 166 119 153Q104 146 109 125Q94 121 92 101Q70 111 57 95Q41 105 32 93Q27 105 17 105Z"/>
+    <path d="M129 92Q158 95 170 122Q177 142 149 137Q126 131 123 109" fill="#ffe1be"/>
+    <path d="M136 106Q149 113 154 122" stroke="#edab8f" stroke-width="7"/>
+    <path d="M34 113V120M82 114V121" stroke-width="11"/>
+    <path d="M47 136Q52 143 58 135Q63 143 69 136M55 129H61L58 133Z" stroke-width="4.5" fill="#274750"/>
+    <path d="M27 134H33M84 135H94" stroke="#fa9c80" stroke-width="9"/>
+    <g transform="rotate(-8 85 40)">
+      <path d="M46 52Q19 14 54 11Q77 1 99 9Q154 8 131 52Z" fill="#fff9eb"/>
+      <path d="M51 44Q87 35 128 45V56Q99 49 55 57Z" fill="#38b6ba"/>
+      <path d="M78 13L82 29M95 13L94 29" stroke="#f8d6a2" stroke-width="5"/>
+    </g>
+  </g>
+</svg>

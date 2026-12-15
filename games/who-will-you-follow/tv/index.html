@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-gn-game="who-will-you-follow" data-gn-role="tv">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -9,16 +9,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="../../../shared/themes/meadow/v1/img/tv-meadow.webp?v=1" />
-  <link rel="stylesheet" href="../../../shared/components/bubble-battle/bubble.css?v=1" />
-  <link rel="stylesheet" href="../css/tv.css?v=23" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/bubble.css?v=5" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/stage.css?v=5" />
+  <link rel="stylesheet" href="../../../shared/components/waiting/waiting.css?v=3" />
+  <link rel="stylesheet" href="../css/tv.css?v=25" />
+  <script src="../../../platform/js/group.js?v=4"></script>
+  <script src="../../../platform/js/qrcode.js?v=1"></script>
+  <script src="../../../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../../../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
 <body>
   <main class="tv" id="tv">
     <!-- 1024 x 576 design stage, scaled to fit (letterbox filled by the extended artwork) -->
     <div class="tv-stage" id="stage">
+      <span data-tl-name hidden></span>
       <div class="tv-ext" aria-hidden="true"></div>
-      <img class="tv-bg" src="../../../shared/themes/meadow/v1/img/tv-meadow.webp?v=1" alt="" draggable="false" />
+      <div class="tv-bg gn-tv-bg" aria-hidden="true"></div>
 
       <div class="tv-field" id="field" aria-hidden="true">
         <div class="tv-shadows" id="shadows"></div>
@@ -27,9 +33,9 @@
       </div>
       <p class="tv-empty" id="empty">用手機選好角色，就會在這裡出現喔！</p>
 
-      <!-- 泡泡大戰 (lobby) only: join QR -> https://game-inventory.netlify.app/ (pre-generated SVG, 4-module white quiet zone; no external API) -->
+      <!-- 泡泡大戰 lobby. The QR links directly to this group. -->
       <figure class="tv-qr" id="joinQr">
-        <img class="tv-qr__img" src="../../../shared/img/join-qr.svg?v=2" alt="加入遊戲 QR code：game-inventory.netlify.app" draggable="false" />
+        <img class="tv-qr__img" data-tl-join-qr alt="加入遊戲 QR Code" draggable="false" />
         <figcaption class="tv-qr__cap">掃碼加入</figcaption>
       </figure>
       <section class="tv-banner" aria-live="polite">
@@ -39,7 +45,7 @@
         </div>
         <i class="tv-divider" aria-hidden="true"></i>
         <div class="tv-banner__r">
-          <p class="tv-joined"><svg class="tv-paw" viewBox="0 0 32 32" aria-hidden="true"><g fill="#86ad79"><ellipse cx="16" cy="21.5" rx="7.6" ry="6.4"/><ellipse cx="7" cy="13.5" rx="3.1" ry="3.9" transform="rotate(-18 7 13.5)"/><ellipse cx="12.4" cy="7.8" rx="3.1" ry="4" transform="rotate(-6 12.4 7.8)"/><ellipse cx="19.6" cy="7.8" rx="3.1" ry="4" transform="rotate(6 19.6 7.8)"/><ellipse cx="25" cy="13.5" rx="3.1" ry="3.9" transform="rotate(18 25 13.5)"/></g></svg>已加入</p>
+          <p class="tv-joined"><svg class="tv-paw" viewBox="0 0 32 32" aria-hidden="true" data-gn-art="tv-mark"></svg>已加入</p>
           <p class="tv-count"><b id="count" lang="en">0</b></p>
         </div>
         <i class="tv-conn" id="conn" title="連線中斷，重試中…" hidden></i>
@@ -90,9 +96,9 @@
       <!-- 身份揭曉 stage (admin → 身份揭曉): banner + calm phone illustration only — never any per-player info -->
       <section class="tv-round tv-reveal" id="reveal" data-r="r2" hidden>
         <div class="tv-round__ext" aria-hidden="true"></div>
-        <img class="tv-round__bg" src="../assets/img/round-r2-bg.webp?v=1" alt="" draggable="false" />
+        <img class="tv-round__bg" data-gn-asset="round-r2-bg" alt="" draggable="false" />
         <div class="rv-banner">
-          <img class="rv-banner__img" src="../assets/img/banner-blank.webp?v=1" alt="" draggable="false" />
+          <img class="rv-banner__img" data-gn-asset="banner-blank" alt="" draggable="false" />
           <p class="rv-banner__pill">秘密身份</p>
           <h1 class="rv-banner__title">身份揭曉</h1>
           <p class="rv-banner__sub">請看你的手機，揭曉你的秘密身份！</p>
@@ -109,9 +115,9 @@
             <circle cx="60" cy="56" r="13" fill="#b8cfa6"/>
             <text x="60" y="128" text-anchor="middle" font-family="Fredoka, system-ui, sans-serif" font-weight="700" font-size="34" fill="#6f9a63">?</text>
           </svg>
-          <svg class="rv-spark rv-spark--1" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#f2c14e"/></svg>
-          <svg class="rv-spark rv-spark--2" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#f5ab9b"/></svg>
-          <svg class="rv-spark rv-spark--3" viewBox="0 0 20 20"><path d="M10 0l2.4 7.6L20 10l-7.6 2.4L10 20l-2.4-7.6L0 10l7.6-2.4z" fill="#9fbedd"/></svg>
+          <svg class="rv-spark rv-spark--1" viewBox="0 0 20 20" data-gn-art="glint"></svg>
+          <svg class="rv-spark rv-spark--2" viewBox="0 0 20 20" data-gn-art="glint"></svg>
+          <svg class="rv-spark rv-spark--3" viewBox="0 0 20 20" data-gn-art="glint"></svg>
         </div>
         <div class="rv-count" id="rvCount" aria-live="polite">
           <p class="rv-count__txt">已揭曉 <b id="rvDone">0</b> / <b id="rvTotal">0</b></p>
@@ -132,8 +138,8 @@
         <div class="fn-title"><h1 id="hwTitle">玩法說明</h1><p id="hwSub"></p></div>
         <!-- page 0 = cover (the 自動播放 loop starts and ends here): the landing-page title art + 遊戲玩法 -->
         <div class="hw-cover" id="hwCover" hidden>
-          <img class="hw-cover__spark hw-cover__spark--l" src="../../../shared/themes/meadow/v1/img/spark-l.png?v=5" alt="" draggable="false" />
-          <img class="hw-cover__spark hw-cover__spark--r" src="../../../shared/themes/meadow/v1/img/spark-r.png?v=5" alt="" draggable="false" />
+          <span class="hw-cover__spark hw-cover__spark--l gn-spark-l" aria-hidden="true"></span>
+          <span class="hw-cover__spark hw-cover__spark--r gn-spark-r" aria-hidden="true"></span>
           <h2 class="hw-cover__title" lang="en" aria-label="Who Will You Follow?">
             <span class="hw-cover__line hw-cover__line--1" aria-hidden="true"><span class="ch" style="--r:-10.9;--dy:17.6">W</span><span class="ch" style="--r:-7.6;--dy:8.5">h</span><span class="ch" style="--r:-5.3;--dy:4.1">o</span><span class="sp"> </span><span class="ch" style="--r:-1.2;--dy:0.2">W</span><span class="ch" style="--r:1.5;--dy:0.3">i</span><span class="ch" style="--r:2.7;--dy:1.1">l</span><span class="ch" style="--r:4.0;--dy:2.4">l</span><span class="sp"> </span><span class="ch" style="--r:6.9;--dy:7.0">Y</span><span class="ch" style="--r:9.4;--dy:13.1">o</span><span class="ch" style="--r:11.7;--dy:20.1">u</span></span>
             <span class="hw-cover__line hw-cover__line--2" aria-hidden="true"><span class="ch" style="--r:-2;--dy:0">F</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch">l</span><span class="ch">l</span><span class="ch" style="--r:0;--dy:-1">o</span><span class="ch" style="--r:2;--dy:1">w</span><span class="ch" style="--r:8;--dy:3">?</span></span>
@@ -177,11 +183,28 @@
       window.addEventListener('scroll', reset, { passive: true });
     })();
   </script>
-  <script src="../../../platform/js/api.js?v=12" data-api="wwyf"></script>
-  <script src="../../../platform/js/night.js?v=1" data-game="who-will-you-follow" data-role="tv"></script>
+  <script src="../../../platform/js/api.js?v=17" data-api="wwyf"></script>
+  <script src="../../../platform/js/avatars.js?v=1"></script>
+  <script src="../../../platform/js/catalog.js?v=1"></script>
+  <script src="../../../platform/js/night.js?v=6" data-game="who-will-you-follow" data-role="tv"></script>
   <script src="../../../shared/components/sprite-fit.js?v=2"></script>
-  <script src="../../../platform/js/rt.js?v=1"></script>
-  <script src="../../../shared/components/bubble-battle/engine.js?v=1"></script>
-  <script src="../js/tv.js?v=24"></script>
+  <script src="../../../platform/js/rt.js?v=4"></script>
+  <script src="../../../platform/js/warmup-lan.js?v=1"></script>
+  <script src="../../../shared/components/waiting/local-rtc.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/catalog.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/facing.js?v=1"></script>
+  <script src="../../../shared/components/bubble-battle/motion.js?v=5"></script>
+  <script src="../../../shared/components/bubble-battle/engine.js?v=8"></script>
+  <script src="../../../shared/components/bubble-battle/party-fields.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/party-survival.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-backdrop.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-art.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/party-tv.js?v=6"></script>
+  <script src="../../../shared/components/bubble-battle/stage.js?v=5"></script>
+  <script src="../../../shared/components/bubble-battle/host.js?v=3"></script>
+  <script src="../../../shared/components/waiting/warmup-tv.js?v=5"></script>
+  <script src="../../../platform/js/warmup.js?v=1"></script>
+  <script src="../js/tv.js?v=29"></script>
 </body>
 </html>

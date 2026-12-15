@@ -1,19 +1,81 @@
 {
-  "_doc": "Shared themes. A game picks one in its manifest as \"<name>@<version>\" (e.g. meadow@v1). A version is frozen once a game uses it: to change a theme, copy it to a new version folder (v2) and point new games at it, so old games never change look. Each version folder has theme.css (CSS variables for the shared pages + a skin for the shared character picker / hub) and its own images.",
+  "default": "meadow@v1",
   "themes": {
     "meadow": {
       "label": "草原 Meadow",
+      "scheme": "light",
       "versions": [
         "v1"
       ],
-      "notes": "The original Who Will You Follow look: warm meadow artwork, cream cards, green buttons. meadow.css = the full base stylesheet the WWYF pages use."
+      "iconStyle": "meadow"
     },
-    "neon": {
-      "label": "夜光派對 Neon party",
+    "seaside": {
+      "label": "海邊假期 Seaside",
+      "scheme": "light",
       "versions": [
         "v1"
       ],
-      "notes": "Dark night-party look: indigo background, neon pink / yellow / cyan. Hides the meadow artwork on the shared pages."
+      "iconStyle": "seaside"
+    },
+    "pixel": {
+      "label": "復古像素 Retro Pixel Art",
+      "scheme": "light",
+      "versions": [
+        "v1"
+      ],
+      "iconStyle": "pixel"
     }
-  }
+  },
+  "requiredAssets": [
+    "scene",
+    "login",
+    "ground",
+    "tv-bg",
+    "tv-ext",
+    "sprout",
+    "spark-l",
+    "spark-r",
+    "lamb-walk1",
+    "lamb-walk2",
+    "banner-blank",
+    "bg-audience",
+    "bg-stage",
+    "bg-tvframe",
+    "round-r1-bg",
+    "round-r1-ext",
+    "round-r1-banner",
+    "round-r2-bg",
+    "round-r2-ext",
+    "round-r2-banner",
+    "round-r3-bg",
+    "round-r3-ext",
+    "round-r3-banner",
+    "mark",
+    "tuft",
+    "name-leaf",
+    "sparkle",
+    "join-sign",
+    "ticks",
+    "star",
+    "dash",
+    "dash-r",
+    "leaves",
+    "wait-sign",
+    "brush",
+    "leaf",
+    "progress-leaf",
+    "hills",
+    "tick",
+    "tick-r",
+    "pot",
+    "tv-mark",
+    "glint",
+    "rays",
+    "font-tv",
+    "audio-bgm",
+    "audio-ok",
+    "audio-skip",
+    "audio-tick",
+    "audio-fanfare"
+  ]
 }

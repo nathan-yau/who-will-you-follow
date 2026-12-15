@@ -1,7 +1,4 @@
-/* Theme meadow@v1 (frozen — make v2 for changes). Variables used by the shared pages and components
-   (hub, character picker, waiting screen, countdown / vote / reveal / how-to components).
-   The character picker and the WWYF pages are drawn in this look by default (meadow.css + picker.css),
-   so this file only declares the variables. */
+@font-face { font-family: "Huninn TV"; src: url("fonts/huninn-subset.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 :root {
   --gn-bg: #e9f2e3; --gn-bg2: #d4e0b8; --gn-ink: #45301e; --gn-ink2: #574d40; --gn-muted: #8d877a;
   --gn-card: #fdfaf1; --gn-card2: #eff3e4; --gn-line: #e6dfcb; --gn-edge: #5e3f26;
@@ -11,6 +8,61 @@
   --gn-font-latin: "Fredoka", system-ui, sans-serif;
   --gn-radius: 22px; --gn-btn-radius: 999px;
   --gn-shadow: 0 6px 22px rgba(86, 110, 66, 0.13);
-  --gn-tv-bg: url("img/tv-meadow.webp") center / 100% 100% no-repeat, #d4e0b8;
+  --gn-tv-bg: var(--gn-asset-tv-bg) center / 100% 100% no-repeat, #d4e0b8;
+  --gn-host-login-y: 40%;
   --gn-page-bg: linear-gradient(#e9f2e3, #d4e0b8);
+  --gn-admin-bg: linear-gradient(#e9f2e380,#f5fbe485), var(--gn-asset-tv-bg) center / cover fixed;
+}
+:root[data-theme][data-gn-role] {
+  --gn-muted: #655c50;
+  --gn-accent: #476b40;
+  --gn-accent-d: #3b5e33;
+  --gn-alert: #943923;
+  --gn-action: var(--gn-accent);
+  --gn-danger: #a5392e;
+  --gn-link: var(--gn-accent-d);
+  --gn-hot: var(--gn-alert);
+  --gn-bad: var(--gn-danger);
+  --gn-good: #367332;
+  --gn-cyan: #296272;
+}
+
+/* ---------- layout ----------
+   "Contain" the original 576 x 1024 composition (title, cat, signpost, path,
+   bottom bushes are always fully visible), and "cover" the rest of the screen
+   with the same artwork extended outward on every side (sky / hills / meadow /
+   bushes continued with content-aware seam insertion; the original pixels are
+   untouched in the middle). Text and buttons are placed on the 576 x 1024 grid.
+   Each extended canvas is pw x 1343 design units: the original sits at
+   y = 159.77 inside it, centred horizontally. The narrowest canvas that still covers the
+   screen width is picked per aspect ratio. */
+:root { --pw: 576; --scene: var(--gn-asset-scene); }
+@media (min-aspect-ratio: 576.01/1024) { :root { --pw: 608; --scene: var(--gn-asset-scene-608); } }
+@media (min-aspect-ratio: 608.01/1024) { :root { --pw: 640; --scene: var(--gn-asset-scene-640); } }
+@media (min-aspect-ratio: 640.01/1024) { :root { --pw: 700; --scene: var(--gn-asset-scene-700); } }
+@media (min-aspect-ratio: 700.01/1024) { :root { --pw: 768; --scene: var(--gn-asset-scene-768); } }
+@media (min-aspect-ratio: 768.01/1024) { :root { --pw: 896; --scene: var(--gn-asset-scene-896); } }
+@media (min-aspect-ratio: 896.01/1024) { :root { --pw: 1024; --scene: var(--gn-asset-scene-1024); } }
+@media (min-aspect-ratio: 1024.01/1024) { :root { --pw: 1180; --scene: var(--gn-asset-scene-1180); } }
+@media (min-aspect-ratio: 1180.01/1024) { :root { --pw: 1365; --scene: var(--gn-asset-scene-1365); } }
+@media (min-aspect-ratio: 1365.01/1024) { :root { --pw: 1580; --scene: var(--gn-asset-scene-1580); } }
+@media (min-aspect-ratio: 1580.01/1024) { :root { --pw: 1820; --scene: var(--gn-asset-scene-1820); } }
+@media (min-aspect-ratio: 1820.01/1024) { :root { --pw: 2048; --scene: var(--gn-asset-scene-2048); } }
+@media (min-aspect-ratio: 2048.01/1024) { :root { --pw: 2400; --scene: var(--gn-asset-scene-2400); } }
+
+/* Background panorama (same extended artwork as page 1). The top layer shows
+   it at 0.68 x page-1 scale, shifted 14 units left, so it needs
+   1506 x aspect + 41 page-1 units of width; pick a panorama with ~27% headroom
+   (the visible height can be smaller than 100vh when Safari's toolbars show). */
+:root { --cs-pw: 768; --cs-scene: var(--gn-asset-scene-768); }
+@media (min-aspect-ratio: 727/1912) { :root { --cs-pw: 896; --cs-scene: var(--gn-asset-scene-896); } }
+@media (min-aspect-ratio: 855/1912) { :root { --cs-pw: 1024; --cs-scene: var(--gn-asset-login); } }
+@media (min-aspect-ratio: 983/1912) { :root { --cs-pw: 1180; --cs-scene: var(--gn-asset-scene-1180); } }
+@media (min-aspect-ratio: 1139/1912) { :root { --cs-pw: 1365; --cs-scene: var(--gn-asset-scene-1365); } }
+@media (min-aspect-ratio: 1324/1912) { :root { --cs-pw: 1580; --cs-scene: var(--gn-asset-scene-1580); } }
+@media (min-aspect-ratio: 1539/1912) { :root { --cs-pw: 1820; --cs-scene: var(--gn-asset-scene-1820); } }
+@media (min-aspect-ratio: 1779/1912) { :root { --cs-pw: 2048; --cs-scene: var(--gn-asset-scene-2048); } }
+@media (min-aspect-ratio: 2007/1912) { :root { --cs-pw: 2400; --cs-scene: var(--gn-asset-scene-2400); } }
+@media (max-aspect-ratio: 4/5) {
+  :root[data-gn-role="admin"] { --gn-admin-bg: linear-gradient(#f4f8e8a8, #f4f8e8a8), var(--gn-asset-scene) center / cover fixed; }
 }

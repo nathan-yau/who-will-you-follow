@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-Hant" data-gn-game="platform" data-gn-role="system">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#e9f2e3" />
+  <meta name="robots" content="noindex" />
+  <title>群組入口 · 同樂場</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
+  <script src="../platform/js/group.js?v=4"></script>
+  <script src="../platform/js/qrcode.js?v=1"></script>
+  <script src="../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
+  <link rel="stylesheet" href="style.css?v=3" />
+</head>
+<body>
+  <header>
+    <a class="brand" href="../" aria-label="返回同樂場首頁"><i data-gn-art="mark" aria-hidden="true"></i>同樂場</a>
+    <button class="quiet" id="openLogin">總管理員登入</button>
+    <button class="quiet" id="systemLogout" hidden>登出總管理員</button>
+  </header>
+  <main>
+    <section class="card hero">
+      <img id="mascot" alt="" />
+      <h1 id="title">開個群組，一起玩！</h1>
+      <p id="subtitle">各組共享遊戲和素材，角色、題庫、主題和進度分開保存。</p>
+      <button class="primary" id="newGroup"><span aria-hidden="true">＋</span> 建立群組</button>
+    </section>
+    <p class="error" id="pageError" role="alert"></p>
+
+    <form class="card" id="entry">
+      <h2>進入群組</h2>
+      <label for="groupCode">輸入主持人提供的群組碼</label>
+      <input id="groupCode" type="text" placeholder="8 位英文字母或數字" autocapitalize="none" autocomplete="off" spellcheck="false" required />
+      <p class="error" id="entryError" role="alert"></p>
+      <div class="row">
+        <button class="primary" value="phone">玩家加入</button>
+        <button value="tv">TV 投影</button>
+        <button value="admin">主持人</button>
+      </div>
+    </form>
+
+    <section class="card" id="directory" hidden>
+      <div class="heading">
+        <h2 id="listTitle">全部群組</h2>
+        <button class="quiet" id="refresh">重新整理</button>
+      </div>
+      <input type="search" id="search" aria-label="搜尋群組名稱或群組碼" placeholder="搜尋群組名稱或群組碼" />
+      <p id="saved" role="status"></p>
+      <div id="groups"></div>
+      <p id="empty" role="status"></p>
+    </section>
+  </main>
+
+  <template id="groupRow">
+    <article>
+      <div class="heading">
+        <h3></h3>
+        <span class="status"></span>
+      </div>
+      <p class="code"></p>
+      <div class="row">
+        <a class="primary" data-action="enter">主持人控制台</a>
+        <button data-action="share">分享</button>
+        <button data-action="edit" aria-expanded="false">管理</button>
+      </div>
+      <div class="row actions" hidden>
+        <button data-action="rename">改名</button>
+        <button data-action="password">重設密碼</button>
+        <button data-action="toggle"></button>
+      </div>
+    </article>
+  </template>
+
+  <dialog id="login" aria-labelledby="loginTitle">
+    <form id="systemLogin">
+      <div class="heading">
+        <h2 id="loginTitle">總管理員登入</h2>
+        <button class="close" type="button" aria-label="關閉">×</button>
+      </div>
+      <p>總管理員可以管理所有群組。群組主持人請用群組碼進入自己的控制台。</p>
+      <label for="systemPassword">總管理員密碼</label>
+      <input type="password" id="systemPassword" autocomplete="current-password" required autofocus />
+      <p class="error" role="alert"></p>
+      <button class="primary wide" id="systemLoginBtn">登入</button>
+    </form>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <form id="settings">
+      <div class="heading">
+        <h2 id="editorTitle">建立群組</h2>
+        <button class="close" type="button" aria-label="關閉">×</button>
+      </div>
+      <p id="editorNote"></p>
+      <div id="nameFields">
+        <label for="groupName">群組名稱</label>
+        <input id="groupName" type="text" placeholder="週五桌遊社" maxlength="32" autocomplete="off" required />
+      </div>
+      <div id="passwordFields">
+        <label for="groupPassword">群組主持人密碼</label>
+        <input id="groupPassword" type="password" placeholder="4 位數字 PIN 或 8 至 64 字密碼" minlength="4" maxlength="64" autocomplete="new-password" required />
+        <label for="groupConfirm">再輸入一次密碼</label>
+        <input id="groupConfirm" type="password" minlength="4" maxlength="64" autocomplete="new-password" required />
+      </div>
+      <p class="error" role="alert"></p>
+      <button class="primary wide" id="saveGroup">建立群組</button>
+    </form>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirmTitle" aria-describedby="confirmNote">
+    <form id="confirmAction">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmNote"></p>
+      <p class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" class="close" autofocus>取消</button>
+        <button id="toggleActive">確定</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="share" aria-labelledby="shareTitle">
+    <div class="heading">
+      <h2 id="shareTitle">分享群組</h2>
+      <button class="close" type="button" aria-label="關閉">×</button>
+    </div>
+    <h3 id="shareName"></h3>
+    <div class="heading">
+      <p id="shareCode" class="code"></p>
+      <button id="copyCode" class="quiet">複製群組碼</button>
+    </div>
+    <p id="shareTip"></p>
+    <img id="qr" alt="玩家加入群組的 QR Code" />
+    <div id="links"></div>
+    <p id="copyStatus" role="status"></p>
+    <input id="manualCopy" type="text" aria-label="選取連結後複製" readonly hidden />
+    <a class="primary wide" id="openAdmin">進入主持人控制台</a>
+  </dialog>
+  <script src="../platform/js/api.js?v=17" data-api="platform"></script>
+  <script src="../platform/js/avatars.js?v=1"></script>
+  <script src="app.js?v=4"></script>
+</body>
+</html>

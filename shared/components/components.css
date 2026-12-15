@@ -48,9 +48,9 @@
 
 /* lamb easter egg */
 .gn-lamb { position: relative; display: inline-block; width: 44px; height: 40px; animation: gnstroll 14s ease-in-out infinite; animation-delay: calc(var(--i) * -0.7s); }
-.gn-lamb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.gn-lamb .f2 { animation: gnwalk 0.5s steps(1) infinite; }
-@keyframes gnwalk { 50% { opacity: 0; } }
+.gn-lamb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: gnwalk 0.5s steps(1) infinite; }
+.gn-lamb .f1 { animation-delay: -0.25s; }
+@keyframes gnwalk { 0% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes gnstroll { 0%, 100% { transform: translateX(0); } 45% { transform: translateX(-14px); } 50% { transform: translateX(-14px) scaleX(-1); } 95% { transform: translateX(0) scaleX(-1); } }
 
 /* how-to slides (TV) */
@@ -66,4 +66,7 @@
 .gn-howto__bar { width: 760px; height: 8px; border-radius: 8px; background: var(--gn-line, #e8d8c1); overflow: hidden; }
 .gn-howto__bar[hidden] { visibility: hidden; display: block; }
 .gn-howto__bar i { display: block; height: 100%; background: var(--gn-accent); transform-origin: 0 50%; transform: scaleX(0); }
-@media (prefers-reduced-motion: reduce) { .gn-pop, .gn-howto.is-in .gn-howto__card, .gn-stamp, .gn-lamb, .gn-lamb .f2 { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  .gn-pop, .gn-howto.is-in .gn-howto__card, .gn-stamp, .gn-lamb, .gn-lamb img { animation: none !important; }
+  .gn-lamb .f2 { opacity: 0; }
+}

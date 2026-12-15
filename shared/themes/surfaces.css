@@ -1,0 +1,59 @@
+/* Shared interfaces. Every image URL comes from the current version of the pack. */
+:root[data-theme] .gn-tv-bg { background: var(--gn-tv-bg); }
+:root[data-theme] .tv-ext { background: var(--gn-asset-tv-ext) center / 100% 100% no-repeat; }
+:root[data-theme] .gn-spark-l { aspect-ratio: 47 / 67; background: var(--gn-asset-spark-l) center / contain no-repeat; }
+:root[data-theme] .gn-spark-r { aspect-ratio: 42 / 66; background: var(--gn-asset-spark-r) center / contain no-repeat; }
+:root[data-theme][data-gn-role] :is(.btn--primary, .cs-join):not(:disabled) { background: var(--gn-accent); color: var(--gn-accent-ink); }
+/* CJK title metrics belong to the title, independently of its artwork. */
+:root[data-theme] .title--zh {
+  font-family: var(--gn-font); font-weight: 700; letter-spacing: calc(6 * var(--u));
+  --t1x: 0; --t2x: 0; --t1s: 70; --t2s: 70; --t1y: 112; --t2y: 192;
+}
+:root[data-theme] .title--zh + .subtitle { --sx: 0; }
+:root[data-theme] .hub__nophone { background: var(--gn-card); color: var(--gn-ink); }
+:root[data-theme] .gn-stamp { background: var(--gn-card); }
+
+/* Both admin layouts use these legacy names. Separate white-on-colour button
+   fills from text links, especially when the accent is bright on a dark card. */
+:root[data-theme][data-gn-role="admin"] {
+  --green: var(--gn-action); --green-d: var(--gn-link); --green-l: var(--gn-soft);
+  --coral: var(--gn-danger); --coral-d: var(--gn-alert);
+  --line: var(--gn-line); --cream: var(--gn-card); --ink: var(--gn-ink);
+  --ink2: var(--gn-ink2); --muted: var(--gn-muted);
+  background: var(--gn-bg);
+}
+:root[data-theme][data-gn-role="admin"] body { background: var(--gn-admin-bg, var(--gn-page-bg)); color: var(--ink); font-family: var(--gn-font); }
+:root[data-theme][data-gn-role="admin"] :is(.top, .card) { background: var(--cream); border-color: var(--line); }
+:root[data-theme][data-gn-role="admin"] .card { border-radius: var(--gn-radius); }
+:root[data-theme][data-gn-role="admin"] .btn--primary { background: var(--gn-accent); color: var(--gn-accent-ink); }
+:root[data-theme][data-gn-role="admin"] :is(.btn, .seg__btn):is(.is-armed, .is-confirm, .btn--danger.is-on) { background: var(--coral); color: white; border-color: var(--coral); }
+:root[data-gn-scheme="dark"][data-gn-role="admin"] :is(.input, .iconbtn, .top__back, .chip, .btn--ghost, .btn--danger, .uc-ghost):not(.is-confirm, .is-armed, .is-on, [aria-pressed="true"]) {
+  background: var(--gn-card2); border-color: var(--line);
+}
+:root[data-gn-scheme="dark"][data-gn-role="admin"] :is(input, textarea, select):focus { border-color: var(--gn-link); }
+:root[data-theme][data-gn-role="admin"] :focus-visible { outline: 2px solid var(--gn-link); }
+:where(:root[data-gn-role="admin"]) :focus-visible { outline-offset: 2px; }
+
+/* Decorative SVG slots retain their original viewBox for layout. */
+[data-gn-art] { background-position: center; background-size: 100% 100%; background-repeat: no-repeat; }
+[data-gn-art="mark"] { background-image: var(--gn-asset-mark); }
+[data-gn-art="tuft"] { background-image: var(--gn-asset-tuft); }
+[data-gn-art="name-leaf"] { background-image: var(--gn-asset-name-leaf); }
+[data-gn-art="sparkle"] { background-image: var(--gn-asset-sparkle); }
+[data-gn-art="join-sign"] { background-image: var(--gn-asset-join-sign); }
+[data-gn-art="ticks"] { background-image: var(--gn-asset-ticks); }
+[data-gn-art="star"] { background-image: var(--gn-asset-star); }
+[data-gn-art="dash"] { background-image: var(--gn-asset-dash); }
+[data-gn-art="dash-r"] { background-image: var(--gn-asset-dash-r); }
+[data-gn-art="leaves"] { background-image: var(--gn-asset-leaves); }
+[data-gn-art="wait-sign"] { background-image: var(--gn-asset-wait-sign); }
+[data-gn-art="brush"] { background-image: var(--gn-asset-brush); }
+[data-gn-art="leaf"] { background-image: var(--gn-asset-leaf); }
+[data-gn-art="progress-leaf"] { background-image: var(--gn-asset-progress-leaf); }
+[data-gn-art="hills"] { background-image: var(--gn-asset-hills); }
+[data-gn-art="tick"] { background-image: var(--gn-asset-tick); }
+[data-gn-art="tick-r"] { background-image: var(--gn-asset-tick-r); }
+[data-gn-art="pot"] { background-image: var(--gn-asset-pot); }
+[data-gn-art="tv-mark"] { background-image: var(--gn-asset-tv-mark); }
+[data-gn-art="glint"] { background-image: var(--gn-asset-glint); }
+[data-gn-art="rays"] { background-image: var(--gn-asset-rays); }

@@ -184,3 +184,10 @@
   color: #8a5a3c;
 }
 .id-desc p.id-rule[hidden] { display: none; }
+
+:root[data-gn-scheme="dark"] :is(.id-pill, .id-hero, .id-desc, .id-again) { background: var(--gn-card2); color: var(--gn-ink); border-color: var(--gn-line); }
+:root[data-gn-scheme="dark"] :is(.id-ground, .id-sil) { background: var(--gn-soft); }
+:root[data-gn-scheme="dark"] :is(.id-sub, .id-desc p, .id-hint) { color: var(--gn-ink2); }
+:root[data-gn-scheme="dark"] :is(.id-wait, .id-desc .id-sup, .id-again) { color: var(--gn-cyan); }
+:root[data-gn-scheme="dark"] .id-desc p.id-rule { color: var(--gn-hot); }
+:root[data-gn-scheme="dark"] .id-err { color: var(--gn-alert); }

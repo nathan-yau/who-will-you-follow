@@ -6,10 +6,9 @@
             ../round/ (TV on a round screen) or ../identity/ after a few seconds. The countdown always comes from the server (remain ms, no clock skew). */
 (function () {
   'use strict';
-  var V = 6;  // character asset version
   var $ = function (id) { return document.getElementById(id); };
   var me = window.WWYF && WWYF.getPlayer();
-  if (!me) { window.location.replace('../../../characters/'); return; }
+  if (!me) { window.location.replace(GameGroup.url('../../../characters/')); return; }
 
   var app = $('app'), names = {};
   var SLOTS = ['a', 'b', 'c', 'd'];
@@ -17,19 +16,18 @@
   var ROUND_TAG = { r1: '<b lang="en">Round 1</b> · 投票', r2: '<b lang="en">Round 2</b> · 投票', r3: '最後投票 · 最終一輪' };
   var POLL_OPEN = 2000, POLL_IDLE = 3000, ENDED_MS = 10000;
   var TICK = '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M9 15.5l4 4 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var TUFT = function (s) { return '<svg class="vt-tuft vt-tuft--' + s + '" viewBox="0 0 24 18" aria-hidden="true"><g fill="#8db07c"><ellipse cx="5.5" cy="12" rx="2.6" ry="5.4" transform="rotate(-28 5.5 12)"/><ellipse cx="12" cy="9.5" rx="2.8" ry="7.5"/><ellipse cx="18.5" cy="12" rx="2.6" ry="5.4" transform="rotate(28 18.5 12)"/></g></svg>'; };
+  var TUFT = function (s) { return '<svg class="vt-tuft vt-tuft--' + s + '" viewBox="0 0 24 18" aria-hidden="true" data-gn-art="tuft"></svg>'; };
 
   var state = 'loading', vote = null, sel = null, mine = null, changing = false, busy = false;
   var deadline = null, endedAt = 0, endT = 0, gridKey = '', myChar = me.characterId;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function dxOf(id) { return window.wwyfSpriteDx ? window.wwyfSpriteDx(id) : 0; }
-  function img(id, f) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, f); return '../../../shared/characters/' + encodeURIComponent(id) + '/' + f + '.webp?v=' + V; }
+  var img = WWYF.charImg;
   function nameOf(id) { return names[id] || ''; }
   function slotOf(cid) { var L = (vote && vote.leaders) || []; for (var i = 0; i < L.length; i++) if (L[i] && L[i].characterId === cid) return SLOTS[i]; return 'a'; }
   function err(m) { $('err').textContent = m || ''; }
   function gone(e) {
-    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace('../../../characters/?removed=1'); return true; }
+    if (e && (e.status === 404 || e.status === 401)) { WWYF.clearPlayer(); window.location.replace(GameGroup.url('../../../characters/?removed=1')); return true; }
     return false;
   }
   var onRound = false;   // the TV is on a round screen -> back to the round page, else the identity page
@@ -38,7 +36,7 @@
   function knockPending() { return !!(window.WWYF_KNOCK && WWYF_KNOCK.pending); }
   function toIdentity() {
     if (knockPending()) { knockHold = true; return; }
-    window.location.replace(onRound ? '../round/' : '../identity/');
+    window.location.replace(GameGroup.url(onRound ? '../round/' : '../identity/'));
   }
 
   function setState(s) {
@@ -60,7 +58,7 @@
         n++;
         var nm = nameOf(l.characterId);
         return '<button type="button" class="vt-lc vt-lc--' + SLOTS[i] + '" role="radio" aria-checked="false" data-cid="' + esc(l.characterId) + '" data-slot="' + (i + 1) + '" aria-label="' + esc(nm || '領袖') + '">' +
-          '<span class="vt-lc__circle"><img alt="" draggable="false" style="--dx:' + dxOf(l.characterId) + '" src="' + img(l.characterId, 'stale1') + '"></span>' + TUFT('l') + TUFT('r') +
+          '<span class="vt-lc__circle"><img alt="" draggable="false" style="--dx:' + WWYF.spriteDx(l.characterId) + '" src="' + img(l.characterId, 'stale1') + '"></span>' + TUFT('l') + TUFT('r') +
           '<span class="vt-lc__pill"><span lang="en">' + esc(nm || '?') + '</span></span><span class="vt-lc__tick">' + TICK + '</span></button>';
       }).join('');
       g.className = 'vt-grid abs n' + n;
@@ -74,14 +72,21 @@
     $('confirmLabel').textContent = changing && mine ? '確認更改' : '確認投票';
   }
 
+  function fitPick(cid) {
+    var bx = WWYF.spriteBox(cid), ps = $('pickSpr').style;
+    ps.setProperty('--bl', bx[0]); ps.setProperty('--bt', bx[1]); ps.setProperty('--br', bx[2]); ps.setProperty('--bb', bx[3]);
+  }
+  WWYF.onIcon(function (node, id) {
+    if (node === $('pf1')) fitPick(id);
+    if (node.closest('.vt-lc')) node.style.setProperty('--dx', WWYF.spriteDx(id));
+  });
   function setPick(cid, own) {
     var p = $('pick'), nm = $('pickName');
     if (cid) {
       if ($('pf1').getAttribute('data-cid') !== cid) {
         $('pf1').setAttribute('data-cid', cid);
         $('pf1').src = img(cid, 'stale1'); $('pf2').src = img(cid, 'stale2');
-        var bx = window.wwyfSpriteBox ? window.wwyfSpriteBox(cid) : [0.1, 0.15, 0.9, 0.96], ps = $('pickSpr').style;
-        ps.setProperty('--bl', bx[0]); ps.setProperty('--bt', bx[1]); ps.setProperty('--br', bx[2]); ps.setProperty('--bb', bx[3]);
+        fitPick(cid);
       }
       p.classList.remove('is-empty');
     } else p.classList.add('is-empty');
@@ -182,9 +187,9 @@
     inflight = true;
     return WWYF.me().then(function (r) {
       if (r.player && r.player.characterId) myChar = r.player.characterId;
-      if (!r.revealed) { window.location.replace('../lobby/'); return; }
+      if (!r.revealed) { window.location.replace(GameGroup.url('../lobby/')); return; }
       onRound = !!r.round;
-      if (!r.seen) { window.location.replace('../identity/'); return; }   // identity not revealed yet (or the host changed this player's role)
+      if (!r.seen) { window.location.replace(GameGroup.url('../identity/')); return; }   // identity not revealed yet (or the host changed this player's role)
       if (window.WWYF_KNOCK) WWYF_KNOCK.update(r);
       if (knockHold && !knockPending()) { knockHold = false; clearTimeout(endT); endT = setTimeout(toIdentity, 4000); }
       if (!r.vote) { if (state !== 'ended') toIdentity(); return; }
@@ -220,9 +225,11 @@
     changing = true; sel = mine ? mine.characterId : null; setState('grid');
   });
 
-  WWYF.roster(true)
-    .then(function (d) { ((d && d.characters) || []).forEach(function (c) { names[c.id] = c.name; }); render(); })
-    .catch(function () {});
+  WWYF.onRoster(function (d, namesChanged) {
+    if (!namesChanged) return;
+    d.characters.forEach(function (c) { names[c.id] = c.name; });
+    gridKey = ''; render();
+  });
   if (window.WWYF_KNOCK) WWYF_KNOCK.init($('knockSlot'));
 
   poll();

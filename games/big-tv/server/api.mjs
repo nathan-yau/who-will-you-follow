@@ -1,16 +1,16 @@
-// 大電視 (超級無敵大電視) — TV + host only: players use no phones. Mounted at /api/bigtv/*.
+// 大電視 (超級無敵大電視) — The host runs play. The platform handles optional team sign-in. Mounted at /api/bigtv/*.
 // 2–8 teams. One teammate gives clues for the word / picture on the big TV, the guesser stands with their back to it.
 // Blob store "game-bigtv":
-//   config  { bg: 'audience'|'tvframe'|'stage' (TV scenery), teams: [name × 2..8], mode, seconds, team, lead, off: [category not in play], perCat, total (0 = perCat × categories),
+//   config  { bg: 'audience'|'tvframe'|'stage' (TV scenery), teams: [name × 2..8], mode, seconds, lead, off: [category not in play], perCat, total (0 = perCat × categories),
 //             effect: 'pixel'|'blur'|'off' (馬賽克 / 模糊 / 唔遮), revealSec (a question's picture is fully clear after this long) }
 //   qdb     the question database { seed (hash of data/questions.json), dirty, cats: [name], qs: [{ id, cat, text, era, hint, img, noDef, hideText }] }
-//           seeded once from data/questions.json; every edit (also deleting a seeded question) lives here, so it sticks.
+//           A group reads the shared data/questions.json until its first edit; only edited banks need a stored copy.
 //           A database nobody has edited follows a newer questions.json by itself; 「還原預設題庫」 re-seeds an edited one.
-//   img/<id> { type, b64 }  an uploaded picture (client-resized): GET /api/bigtv/img/<id>, long-cache, random id, only ever in the TV's state
+//   img/<id> { type, b64 }  an uploaded picture (client-resized): GET /api/bigtv/img/<id>, private, random id, only ever in the TV's state
 //           while that question is on screen (and in the host's admin state). A question without an upload uses its bundled default
 //           picture data/img/<question id>.webp (listed in data/default-images.json by tools/sync-default-images.mjs) unless noDef.
-//   meta    { gameId, screen, howto, phase: 'lobby'|'count'|'play'|'paused'|'end'|'over', round, roundMode, roundTeams: [bool × n],
-//             used: [question id] (shown tonight: never dealt again), adj: [int × n] (host score corrections),
+//   meta    { gameId, team, screen, howto, phase: 'lobby'|'count'|'play'|'paused'|'end'|'over', round, roundMode, roundTeams: [bool × n],
+//             used: [question id] (shown during this event: never dealt again), adj: [int × n] (host score corrections),
 //             deal: { sig, n, at, teams: [[question id]] (each team's own shuffled queue), quota: {cat: n}, dealt: [{cat: n}] },
 //             turn: { n, team, mode, limit (s), goAt, accMs, resumedAt, correct, skipped, voided, key, word, cat, img, hide, qAt, cleared, log, reason },
 //             history: [{ round, team, mode, limit, correct, skipped, voided, ms, reason }], flash, winner }
@@ -18,12 +18,13 @@
 // 估中 / 作廢 use a question up, 跳過 puts it at the back of that team's queue.
 // One mode: 普通 (timed, score = correct answers). Rounds: each team plays its own set per round.
 // The TV shows the current word (the guesser has their back turned), so GET /state is public. The server owns the clock.
-import { getStore } from '@netlify/blobs';
-import { json, cors, fail, body, update, rid, now, cleanText, shuffle, verifyAdmin, sha, listKeys } from '../../../netlify/lib/core.mjs';
+import { createGameHandler, gameStore } from '../../../netlify/lib/game-handler.mjs';
+import { cors, fail, body, update, rid, now, cleanText, shuffle, sha, listKeys } from '../../../netlify/lib/core.mjs';
 import SEED from '../data/questions.json' with { type: 'json' };
 import DEFAULT_IMGS from '../data/default-images.json' with { type: 'json' };
 
-const store = () => getStore({ name: 'game-bigtv', consistency: 'strong' });
+const GAME_ID = 'big-tv';
+const store = gameStore(GAME_ID, ['config', 'qdb', 'img/']);
 export const MODES = {
   normal: { name: '普通', timed: true },
 };
@@ -31,10 +32,10 @@ export const TEAM_NAMES = ['紅隊', '藍隊', '綠隊', '黃隊', '紫隊', '�
 const MIN_TEAMS = 2, MAX_TEAMS = 8;
 const HOWTO_PAGES = 4, HOWTO_SECS = [6, 10, 15];
 const EFFECTS = ['pixel', 'blur', 'off'];
-export const BGS = ['audience', 'tvframe', 'stage'];   // TV scenery: games/big-tv/img/bg-<name>.jpg (default audience)
+export const BGS = ['audience', 'tvframe', 'stage'];   // Layout keys shared by all theme packs.
 const IMG_MAX = 600 * 1024, IMG_TYPES = { 'image/webp': 1, 'image/jpeg': 1, 'image/png': 1 };
 const MAX_Q = 1500, MAX_CATS = 40, L = { cat: 24, text: 40, era: 12, hint: 120 };
-const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 240, team: 0, lead: 3, off: [], perCat: 1, rounds: 1, total: 0, effect: 'pixel', revealSec: 12, bg: 'audience', skipBack: true };
+const DEFAULT_CONFIG = { teams: TEAM_NAMES.slice(0, 2), mode: 'normal', seconds: 240, lead: 3, off: [], perCat: 1, rounds: 1, total: 0, effect: 'pixel', revealSec: 12, bg: 'audience', skipBack: true };
 const numIn = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 10) / 10)) : d; };
 const intIn = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 
@@ -57,10 +58,14 @@ function seedDb() {
   return { seed: SEED_HASH, dirty: false, cats, qs, at: now() };
 }
 const stale = (d) => !d || !Array.isArray(d.qs) || (!d.dirty && d.seed !== SEED_HASH);
+const sharedDb = seedDb();
+sharedDb.qs.forEach(Object.freeze);
+Object.freeze(sharedDb.qs);
+Object.freeze(sharedDb.cats);
+Object.freeze(sharedDb);
 async function getDb(s) {
   const d = await s.get('qdb', { type: 'json' });
-  if (!stale(d)) return d;
-  return (await update(s, 'qdb', (c) => (stale(c) ? seedDb() : undefined), true)) || d || seedDb();
+  return stale(d) ? sharedDb : d;
 }
 /** change the database (the first edit marks it as the host's own) */
 async function mutDb(s, fn) {
@@ -81,11 +86,11 @@ const catsSummary = (db, used = new Set()) => db.cats.map((name) => {
 const catName = (v) => cleanText(v, L.cat);
 
 /* ---------------- state helpers ---------------- */
-const newMeta = (used = [], n = 2) => ({ gameId: rid(6), screen: 'main', phase: 'lobby', round: 0, roundMode: null, roundTeams: Array(n).fill(false), adj: Array(n).fill(0), used, history: [], at: now() });
+const newMeta = (used = [], n = 2) => ({ gameId: rid(6), team: 0, screen: 'main', phase: 'lobby', round: 0, roundMode: null, roundTeams: Array(n).fill(false), adj: Array(n).fill(0), used, history: [], at: now() });
 async function getMeta(s) {
   let m = await s.get('meta', { type: 'json' });
   if (!m) {
-    m = newMeta();
+    m = newMeta([], (await getConfig(s)).teams.length);
     const r = await s.setJSON('meta', m, { onlyIfNew: true });
     if (!r.modified) m = await s.get('meta', { type: 'json' });
   }
@@ -113,6 +118,13 @@ async function getConfig(s) {
     revealSec: intIn(c.revealSec, 1, 60, 12), textDelaySec: intIn(c.textDelaySec, 0, 30, 3), revealMidSec: numIn(c.revealMidSec, 0.5, 59.5, 5), revealMidPct: intIn(c.revealMidPct, 5, 95, 50), revealCurve: c.revealCurve === 'linear' ? 'linear' : 'ease', audioMusic: c.audioMusic !== false, audioSfx: c.audioSfx !== false, audioVol: intIn(c.audioVol, 0, 100, 50), bg: BGS.includes(c.bg) ? c.bg : 'audience', skipBack: c.skipBack !== false,
   };
 }
+// A turn belongs to this activity. Read config.team only for a game in progress before migration.
+function currentTeam(meta, cfg) {
+  const team = meta.team ?? cfg.team;
+  return Number.isInteger(team) && team >= 0 && team < cfg.teams.length ? team : 0;
+}
+// Shared registration reads the same team indices and names as scoring.
+export async function teamNames() { return (await getConfig(store())).teams; }
 const elapsed = (t, at = now()) => (t.accMs || 0) + (t.resumedAt ? Math.max(0, at - t.resumedAt) : 0);
 const timed = (t) => !!MODES[t.mode]?.timed;
 
@@ -349,12 +361,13 @@ function turnView(meta, cfg, host) {
   return v;
 }
 function baseView(meta, cfg, host) {
+  const team = currentTeam(meta, cfg);
   const n = nTeamsOf(cfg), m = fitMeta({ ...meta }, n), st = standings(meta.history, n, m.adj);
   const live = meta.turn && (meta.phase === 'count' || meta.phase === 'play' || meta.phase === 'paused') ? meta.turn : null;
   return {
     t: now(), gameId: meta.gameId, screen: meta.screen, phase: meta.phase, round: meta.round, n, bg: cfg.bg,
-    teams: cfg.teams, setup: { mode: cfg.mode, seconds: cfg.seconds, team: cfg.team, lead: cfg.lead },
-    roundNo: meta.turn && meta.phase !== 'lobby' && meta.phase !== 'over' ? (meta.turn.ri || 0) + 1 : turnRound(m, cfg.team), roundsTotal: (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds,
+    teams: cfg.teams, setup: { mode: cfg.mode, seconds: cfg.seconds, team, lead: cfg.lead },
+    roundNo: meta.turn && meta.phase !== 'lobby' && meta.phase !== 'over' ? (meta.turn.ri || 0) + 1 : turnRound(m, team), roundsTotal: (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds,
     turn: turnView(meta, cfg, host), flash: meta.flash || null, played: meta.history.length,
     audio: { music: cfg.audioMusic, sfx: cfg.audioSfx, vol: cfg.audioVol },
     ...(host ? { totals: totals(meta.history, live, m.adj, n), adj: m.adj, history: meta.history, rounds: roundResults(meta.history, n), roundWins: st.roundWins } : {}),
@@ -390,7 +403,7 @@ async function adminState(s) {
   const meta = await settle(s, m0);
   const used = new Set(meta.used);
   return {
-    ...baseView(meta, cfg, true), config: cfg, usedN: meta.used.length, usedIds: meta.used,
+    ...baseView(meta, cfg, true), config: { ...cfg, team: currentTeam(meta, cfg) }, usedN: meta.used.length, usedIds: meta.used,
     cats: catsSummary(db, used).map((c) => ({ ...c, on: !cfg.off.includes(c.name) })), qN: db.qs.length,
     plan: planDeal(db, cfg, meta.used), deal: dealView(meta, db, cfg), maxTeams: MAX_TEAMS, teamNames: TEAM_NAMES,
     modes: Object.fromEntries(Object.entries(MODES).map(([k, v]) => [k, v.name])),
@@ -401,7 +414,8 @@ async function adminState(s) {
 /* ---------------- game actions ---------------- */
 async function setConfig(req, s) {
   const b = await body(req);
-  const hist = (await getMeta(s)).history.length;
+  let meta = await getMeta(s);
+  const hist = meta.history.length;
   const dbNow = await getDb(s);
   await update(s, 'config', (c) => {
     c = { ...DEFAULT_CONFIG, ...(c || {}) };
@@ -409,11 +423,9 @@ async function setConfig(req, s) {
       const n = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, b.teams.length));
       if (n !== (Array.isArray(c.teams) ? c.teams.length : 2) && hist) fail(409, 'teams_locked', '遊戲進行緊，要先撳「新一場」先可以改隊數');
       c.teams = Array.from({ length: n }, (_, i) => cleanText(b.teams[i], 10) || TEAM_NAMES[i]);
-      if (!(c.team < n)) c.team = 0;
     }
     if (b.mode !== undefined) { if (!MODES[b.mode]) fail(400, 'bad_mode', '未知模式'); c.mode = b.mode; }
     if (b.seconds !== undefined) { const n = Math.round(Number(b.seconds)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.seconds = Math.min(600, Math.max(5, n)); }
-    if (b.team !== undefined) { const t = Math.round(Number(b.team)); c.team = Number.isInteger(t) && t >= 0 && t < (c.teams || []).length ? t : 0; }
     if (b.lead !== undefined) c.lead = [0, 3, 5].includes(Number(b.lead)) ? Number(b.lead) : 3;
     if (Array.isArray(b.off)) c.off = b.off.filter((x) => typeof x === 'string').slice(0, 60);
     if (b.perCat !== undefined) c.perCat = intIn(b.perCat, 1, 40, 1);
@@ -439,7 +451,15 @@ async function setConfig(req, s) {
     if (b.revealSec !== undefined) { const n = Math.round(Number(b.revealSec)); if (!Number.isFinite(n)) fail(400, 'bad_seconds', '時間唔啱'); c.revealSec = Math.min(60, Math.max(1, n)); }
     return c;
   }, true);
-  return { ok: true, config: await getConfig(s) };
+  const cfg = await getConfig(s);
+  if (b.team !== undefined || Array.isArray(b.teams)) {
+    meta = await update(s, 'meta', (m) => {
+      if (b.team !== undefined) m.team = Math.round(Number(b.team));
+      m.team = currentTeam(m, cfg);
+      return m;
+    });
+  }
+  return { ok: true, config: { ...cfg, team: currentTeam(meta, cfg) } };
 }
 /** 重新派題: every team gets a fresh set (not while a team is playing) */
 async function deal(req, s) {
@@ -470,7 +490,7 @@ async function start(req, s) {
     if (!m.deal || !m.deal.rounds || m.deal.rounds[0].length !== n || false /* a prepared deal is kept exactly as dealt; if settings changed the admin shows 「已過時」 and offers 重新派題 */) {
       if (!dealTeams(db, cfg, m).perTeam) { delete m.deal; err = [409, 'bank_empty', '派唔到題：揀返最少一個有題目嘅類別，或者撳「還原預設題庫」']; return undefined; }
     }
-    const team = cfg.team, mode = cfg.mode;
+    const team = currentTeam(m, cfg), mode = cfg.mode;
     const rno = turnRound(m, team);
     if (rno > m.deal.rounds.length) { err = [409, 'rounds_done', '所有 ' + m.deal.rounds.length + ' 個回合都玩晒喇，請撳「公佈結果」（或者喺「隊伍·派題」加回合數再重新派題）']; return undefined; }
     if (rno > m.round && m.round) { m.round = rno; m.roundTeams = Array(n).fill(false); }
@@ -554,13 +574,13 @@ async function next(req, s) {
     settleMeta(m);
     if (m.phase !== 'end') { err = [409, 'not_ended', '呢隊未完（或者已公佈結果）']; return undefined; }
     nextTeam = (m.turn.team + 1) % n;
+    m.team = nextTeam;
     m.phase = 'lobby'; delete m.flash;
     // the last team of the last round just finished: straight to the rank page (the host can still fix scores before tapping 下一隊)
     if (gameDone(m, n, (m.deal && m.deal.rounds && m.deal.rounds.length) || cfg.rounds)) { m.phase = 'over'; m.screen = 'main'; delete m.howto; m.rankSeq = (m.rankSeq || 0) + 1; }
     return m;
   });
   if (err) fail(...err);
-  await update(s, 'config', (c) => ({ ...DEFAULT_CONFIG, ...(c || {}), team: nextTeam }), true);
   return { ok: true, team: nextTeam };
 }
 async function finish(req, s) {
@@ -586,15 +606,14 @@ async function rankReplay(req, s) {
   if (err) fail(...err);
   return { ok: true };
 }
-/** 新一場: scores, rounds and the deal are cleared; questions already shown tonight stay used */
+/** 新一場: scores, rounds and the deal are cleared; questions already shown during this event stay used */
 async function reset(req, s) {
   const [m, cfg] = [await getMeta(s), await getConfig(s)];
   const next = newMeta(m.used || [], cfg.teams.length);
   await s.setJSON('meta', next);
-  await update(s, 'config', (c) => ({ ...DEFAULT_CONFIG, ...(c || {}), team: 0 }), true);
   return { ok: true, gameId: next.gameId };
 }
-/** every question may be dealt again tonight */
+/** every question may be dealt again during this event */
 async function resetWords(req, s) {
   await update(s, 'meta', (m) => { m.used = m.turn && (m.phase === 'play' || m.phase === 'paused' || m.phase === 'count') && m.turn.key ? [m.turn.key] : []; return m; });
   return { ok: true };
@@ -637,7 +656,7 @@ async function dealTeam(req, s) {
   return { ok: true };
 }
 /** 逐隊檢查 / 換題: swap one dealt question of a team that has not played yet for another unused question of the SAME category
- *  (never one that is already dealt to any team or was shown tonight), or reroll that slot at random */
+ *  (never one that is already dealt to any team or was shown during this event), or reroll that slot at random */
 async function dealSwap(req, s, reroll) {
   const b = await body(req), db = await getDb(s);
   const ri = Math.round(Number(b.round === undefined ? 0 : b.round)), team = Math.round(Number(b.team)), index = Math.round(Number(b.index));
@@ -663,7 +682,7 @@ async function dealSwap(req, s, reroll) {
       to = db.qs.find((q) => q.id === b.to);
       if (!to) { err = [404, 'no_question', '搵唔到呢條題目']; return undefined; }
       if (to.cat !== cur.cat) { err = [400, 'other_cat', '只可以換同一類別嘅題目（「' + cur.cat + '」）']; return undefined; }
-      if (taken.has(to.id)) { err = [409, 'taken', '呢條題目已經派咗畀其他隊／回合（或者今晚用過）']; return undefined; }
+      if (taken.has(to.id)) { err = [409, 'taken', '呢條題目已經派咗畀其他隊／回合（或者本次活動用過）']; return undefined; }
     }
     list[index] = to.id; d.swaps = (d.swaps || 0) + 1;
     res = { from: cur.id, to: to.id };
@@ -721,12 +740,12 @@ async function dealExchange(req, s) {
 /** 跳過此回合: this team (or every team that has not played yet in the round) forfeits its turn of the round — no score, nothing shown */
 async function skipTurn(req, s) {
   const b = await body(req), cfg = await getConfig(s), n = cfg.teams.length;
-  let err = null, nextTeam = cfg.team;
+  let err = null, nextTeam = 0;
   await update(s, 'meta', (m) => {
     settleMeta(m);
     if (m.phase !== 'lobby') { err = [409, 'busy_turn', '只可以喺隊與隊之間（未撳「開始」）跳過回合']; return undefined; }
     fitMeta(m, n);
-    const team = cfg.team, rno = turnRound(m, team);
+    const team = currentTeam(m, cfg), rno = turnRound(m, team);
     if (m.deal && m.deal.rounds ? rno > m.deal.rounds.length : rno > cfg.rounds) { err = [409, 'rounds_done', '所有回合都玩晒喇']; return undefined; }
     if (rno > m.round && m.round) { m.round = rno; m.roundTeams = Array(n).fill(false); }
     if (!m.round) m.round = 1;
@@ -735,11 +754,11 @@ async function skipTurn(req, s) {
       for (let k = 0; k < n; k++) { const t = (team + k) % n; if (!m.roundTeams[t]) skipOne(t); }
       nextTeam = 0;
     } else { skipOne(team); nextTeam = (team + 1) % n; }
+    m.team = nextTeam;
     m.turn = null;
     return m;
   });
   if (err) fail(...err);
-  await update(s, 'config', (c) => ({ ...DEFAULT_CONFIG, ...(c || {}), team: nextTeam }), true);
   return { ok: true, team: nextTeam };
 }
 /** 即刻顯示清楚: the picture of the question on screen becomes fully clear now */
@@ -892,7 +911,7 @@ async function restoreDb(req, s) {
   const b = await body(req);
   if (b.confirm !== true) fail(400, 'confirm', '請確認');
   for (const k of await listKeys(s, 'img/')) await s.delete(k);
-  await s.setJSON('qdb', seedDb());
+  await s.delete('qdb');
   await update(s, 'config', (c) => ({ ...DEFAULT_CONFIG, ...(c || {}), off: [] }), true);
   await update(s, 'meta', (m) => { if (m.phase === 'lobby' || m.phase === 'end' || m.phase === 'over') delete m.deal; return m; });
   return { ok: true };
@@ -901,8 +920,8 @@ async function image(req, s, id) {
   if (!/^i[A-Za-z0-9_-]{4,24}$/.test(id || '')) return new Response('not found', { status: 404 });
   const d = await s.get('img/' + id, { type: 'json' });
   if (!d) return new Response('not found', { status: 404 });
-  // ids are random and never reused, so a picture never changes: cache it for good
-  return new Response(Buffer.from(d.b64, 'base64'), { status: 200, headers: { 'Content-Type': d.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', ...cors(req) } });
+  // Only bundled artwork is public and immutable. Uploaded pictures belong to this group.
+  return new Response(Buffer.from(d.b64, 'base64'), { status: 200, headers: { 'Content-Type': d.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...cors(req) } });
 }
 
 
@@ -925,11 +944,10 @@ async function howto(req, s) {
   return { ok: true, howto: howtoView(await getMeta(s)) };
 }
 
-/** platform 新的一晚: a fresh game and every question is available again (the question database is kept) */
+/** platform 開始新活動: a fresh game and every question is available again (the question database is kept) */
 export async function clearNight() {
   const s = store();
-  await s.setJSON('meta', newMeta());
-  await update(s, 'config', (c) => ({ ...DEFAULT_CONFIG, ...(c || {}), teams: (c && c.teams) || DEFAULT_CONFIG.teams, team: 0 }), true);
+  await s.setJSON('meta', newMeta([], (await getConfig(s)).teams.length));
   return { ok: true };
 }
 
@@ -1001,18 +1019,8 @@ const ROUTES = {
   'POST admin/clear-now': withState(clearNow),
 };
 
-export async function handle(req, path) {
+const handleGame = createGameHandler({ id: GAME_ID, routes: ROUTES, store, getMeta, initOnRead: true });
+export function handle(req, path, context) {
   if (req.method === 'GET' && path.startsWith('img/')) return image(req, store(), path.slice(4));
-  const route = ROUTES[`${req.method} ${path}`];
-  if (!route) return json(req, 404, { error: 'not_found', message: '找不到此 API' });
-  try {
-    if (path.startsWith('admin/')) verifyAdmin(req);
-    const s = store();
-    if (path.startsWith('admin/')) await getMeta(s);
-    return json(req, 200, await route(req, s));
-  } catch (e) {
-    if (e && e.status && e.code) return json(req, e.status, { error: e.code, message: e.message });
-    console.error(e);
-    return json(req, 500, { error: 'server_error', message: '伺服器錯誤，請稍後再試' });
-  }
+  return handleGame(req, path, context);
 }

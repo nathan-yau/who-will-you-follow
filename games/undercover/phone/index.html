@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="neon">
+<html lang="zh-Hant" data-gn-game="undercover" data-gn-role="phone">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -8,9 +8,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,500..700&family=Chiron+GoRound+TC:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../../../shared/themes/neon/v1/theme.css?v=1" id="gn-theme" />
-  <link rel="stylesheet" href="../../../shared/components/components.css?v=1" />
-  <link rel="stylesheet" href="../css/phone.css?v=1" />
+  <link rel="stylesheet" href="../../../shared/components/components.css?v=3" />
+  <link rel="stylesheet" href="../css/phone.css?v=4" />
+  <link rel="stylesheet" href="../../../shared/components/bubble-battle/phone.css?v=6" />
+  <script src="../../../platform/js/group.js?v=4"></script>
+  <script src="../../../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../../../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
 <body>
   <main class="ph" id="app">
@@ -19,15 +22,11 @@
       <p class="ph-me"><img id="meImg" alt="" draggable="false" /><span id="meName"></span></p>
     </header>
 
-    <!-- waiting screen: character + bubble battle pad -->
+    <!-- Quiet lobby, how-to or spectator -->
     <section class="ph-sec ph-wait" id="wait">
       <div class="ph-hero"><img id="heroImg" alt="" draggable="false" /></div>
       <p class="ph-big" id="waitText">等待其他玩家加入<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
-      <p class="ph-hint" id="waitHint">喺 TV 泡泡大戰度玩下先！</p>
-      <div class="ph-pad" id="pad">
-        <button type="button" class="gn-btn ph-pad__b" id="dash">衝過去</button>
-        <button type="button" class="gn-btn gn-btn--soft ph-pad__b" id="dodge">避開啊</button>
-      </div>
+      <p class="ph-hint" id="waitHint">已加入遊戲，請留意主持人的指示。</p>
     </section>
 
     <!-- in game -->
@@ -50,14 +49,29 @@
     </section>
     <p class="ph-toast" id="toast" hidden></p>
   </main>
-  <script src="../../../platform/js/api.js?v=13" data-api="undercover"></script>
-  <script src="../../../platform/js/night.js?v=2" data-game="undercover" data-role="phone"></script>
+  <section id="pad" class="bbp" aria-label="泡泡大戰" hidden></section>
+  <script src="../../../platform/js/api.js?v=17" data-api="undercover"></script>
+  <script src="../../../platform/js/avatars.js?v=1"></script>
+  <script src="../../../platform/js/catalog.js?v=1"></script>
+  <script src="../../../platform/js/night.js?v=6" data-game="undercover" data-role="phone"></script>
   <script src="../../../shared/components/countdown.js?v=1"></script>
   <script src="../../../shared/components/vote.js?v=1"></script>
   <script src="../../../shared/components/reveal.js?v=1"></script>
   <script src="../../../shared/components/confetti.js?v=1"></script>
-  <script src="../../../shared/components/bubble-battle/pad.js?v=1"></script>
-  <script src="../js/common.js?v=1"></script>
-  <script src="../js/phone.js?v=1"></script>
+  <script src="../../../platform/js/rt.js?v=4"></script>
+  <script src="../../../platform/js/warmup-lan.js?v=1"></script>
+  <script src="../../../shared/components/waiting/local-rtc.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/catalog.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/facing.js?v=1"></script>
+  <script src="../../../shared/components/bubble-battle/motion.js?v=5"></script>
+  <script src="../../../shared/components/bubble-battle/pad.js?v=7"></script>
+  <script src="../../../shared/components/bubble-battle/adventure.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-backdrop.js?v=2"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-art.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/adventure-view.js?v=3"></script>
+  <script src="../../../shared/components/bubble-battle/phone.js?v=7"></script>
+  <script src="../js/common.js?v=15"></script>
+  <script src="../../../platform/js/warmup.js?v=1"></script>
+  <script src="../js/phone.js?v=7"></script>
 </body>
 </html>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 100 116">
+        <g fill="#8db07c"><ellipse cx="22" cy="95" rx="3" ry="7" transform="rotate(-30 22 95)"/><ellipse cx="28" cy="93" rx="3" ry="8.5"/><ellipse cx="34" cy="95" rx="3" ry="7" transform="rotate(30 34 95)"/><ellipse cx="66" cy="95" rx="3" ry="7" transform="rotate(-30 66 95)"/><ellipse cx="72" cy="93" rx="3" ry="8.5"/><ellipse cx="78" cy="95" rx="3" ry="7" transform="rotate(30 78 95)"/></g>
+        <path d="M14 100h72" stroke="#9cbf8a" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="45" y="56" width="10" height="44" rx="2.5" fill="#b8875a" stroke="#5e3f26" stroke-width="2.4"/>
+        <g transform="rotate(-3 50 46)">
+          <rect x="5" y="31" width="90" height="33" rx="6" fill="#d9a66d" stroke="#5e3f26" stroke-width="2.6"/>
+          <path d="M11 37h16M72 58h16" stroke="#c18e58" stroke-width="1.6" stroke-linecap="round"/>
+          <text x="50" y="53" text-anchor="middle" font-family="'Chiron GoRound TC', 'Noto Sans TC', 'PingFang TC', sans-serif" font-weight="700" font-size="14.5" letter-spacing="0.5" fill="#4f321c">準備好！</text>
+        </g>
+        <!-- chick sitting on the board -->
+        <g class="lb-chick"><g transform="translate(40 33) scale(1.5) translate(-43 -33)">
+          <path d="M33 33c-1.5-9 3.5-17 12.5-17 7.5 0 12 5.5 12 12 0 2.4-.5 4-1.4 5.4Z" fill="#f4c35a" stroke="#5e3f26" stroke-width="2.2" stroke-linejoin="round"/>
+          <path d="M48 26c3.5-.4 6 1.4 6.4 4.4-3.4.7-5.6-.6-6.4-4.4Z" fill="#e9a93f"/>
+          <path d="M45 10.5c.6-3 2.6-4.5 4.4-4M47 11.5c2-2.2 4.6-2.6 6.2-1.6" stroke="#5e3f26" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+          <circle cx="40.5" cy="22.5" r="1.9" fill="#3b2a1b"/>
+          <path d="M33.8 24.3l-5 1.8 4.8 1.8Z" fill="#ef9a4a" stroke="#5e3f26" stroke-width="1.4" stroke-linejoin="round"/>
+          <ellipse cx="43" cy="27" rx="2.3" ry="1.4" fill="#f4a08a" opacity="0.8"/>
+        </g></g>
+        <path d="M80 15l5-6M86 22l7-2.5" stroke="#3b2a1b" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>

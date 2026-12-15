@@ -1,22 +1,25 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="meadow">
+<html lang="zh-Hant" data-gn-game="photo-pick" data-gn-role="app">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#e9f2e3" />
   <meta name="robots" content="noindex" />
-  <title>隨機抽相 · 遊戲之夜</title>
+  <title>隨機抽相 · 同樂場</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..800&display=swap" rel="stylesheet" />
   <!-- the SAME stylesheet as the Who Will You Follow host admin (.btn, .seg) + a thin photo-pick layer on top -->
-  <link rel="stylesheet" href="../who-will-you-follow/css/admin.css?v=29" />
-  <link rel="stylesheet" href="css/pick.css?v=4" />
+  <link rel="stylesheet" href="../who-will-you-follow/css/admin.css?v=30" />
+  <link rel="stylesheet" href="css/pick.css?v=5" />
+  <script src="../../platform/js/group.js?v=4"></script>
+  <script src="../../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
 </head>
 <body>
   <main class="pp" id="pp" data-state="empty">
     <header class="pp-head">
-      <a class="pp-back" href="../../" title="返回遊戲之夜">‹ 遊戲之夜</a>
+      <a class="pp-back" href="../../" title="返回同樂場">‹ 同樂場</a>
       <h1 class="pp-title">隨機抽相</h1>
     </header>
 
@@ -29,8 +32,8 @@
         </div>
         <p class="pp-bad" id="bad" hidden>呢張相喺呢個瀏覽器顯示唔到，再抽一次啦</p>
       </div>
-      <img class="pp-spark pp-spark--l" src="../../shared/themes/meadow/v1/img/spark-l.png?v=5" alt="" aria-hidden="true" />
-      <img class="pp-spark pp-spark--r" src="../../shared/themes/meadow/v1/img/spark-r.png?v=5" alt="" aria-hidden="true" />
+      <img class="pp-spark pp-spark--l" data-gn-asset="spark-l" alt="" aria-hidden="true" />
+      <img class="pp-spark pp-spark--r" data-gn-asset="spark-r" alt="" aria-hidden="true" />
       <img class="pp-char pp-char--l" id="chL" alt="" aria-hidden="true" />
       <img class="pp-char pp-char--r" id="chR" alt="" aria-hidden="true" />
     </section>
@@ -57,6 +60,10 @@
     <input type="file" id="inDir" webkitdirectory multiple hidden />
     <input type="file" id="inFiles" accept="image/*" multiple hidden />
   </main>
+  <script src="../../platform/js/api.js?v=17" data-api="platform"></script>
+  <script src="../../platform/js/avatars.js?v=1"></script>
+  <script src="../../platform/js/catalog.js?v=1"></script>
+  <script src="../../platform/js/night.js?v=6" data-role="app"></script>
   <script src="js/pick.js?v=1"></script>
 </body>
 </html>

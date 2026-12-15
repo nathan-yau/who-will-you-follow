@@ -1,26 +1,13 @@
-/* Who Will You Follow? — page 2: Character Select
+/* Shared character select
    Authored on a 474 x 1024 design grid (the mockup); 1 design unit = var(--U).
    Shares html/body, fonts, title and .btn rules with style.css (page 1). */
-
-/* Background panorama (same extended artwork as page 1). The top layer shows
-   it at 0.68 x page-1 scale, shifted 14 units left, so it needs
-   1506 x aspect + 41 page-1 units of width; pick a panorama with ~27% headroom
-   (the visible height can be smaller than 100vh when Safari's toolbars show). */
-:root { --cs-pw: 768; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-768.webp?v=5"); }
-@media (min-aspect-ratio: 727/1912) { :root { --cs-pw: 896; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-896.webp?v=5"); } }
-@media (min-aspect-ratio: 855/1912) { :root { --cs-pw: 1024; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-1024.webp?v=5"); } }
-@media (min-aspect-ratio: 983/1912) { :root { --cs-pw: 1180; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-1180.webp?v=5"); } }
-@media (min-aspect-ratio: 1139/1912) { :root { --cs-pw: 1365; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-1365.webp?v=5"); } }
-@media (min-aspect-ratio: 1324/1912) { :root { --cs-pw: 1580; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-1580.webp?v=5"); } }
-@media (min-aspect-ratio: 1539/1912) { :root { --cs-pw: 1820; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-1820.webp?v=5"); } }
-@media (min-aspect-ratio: 1779/1912) { :root { --cs-pw: 2048; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-2048.webp?v=5"); } }
-@media (min-aspect-ratio: 2007/1912) { :root { --cs-pw: 2400; --cs-scene: url("../../shared/themes/meadow/v1/img/scene-2400.webp?v=5"); } }
 
 .cs-app {
   --bleed: calc(120px + env(safe-area-inset-bottom, 0px));
   --vis: 100vh;
   --U: min(calc(100vw / 474), calc(var(--vis) / 1024));
   --extra: calc(var(--vis) - 1024 * var(--U));
+  --join-top: calc(253 * var(--U));
   /* how much wider than the mockup the card may grow on wide-ish screens */
   --side: min(max(calc((100vw - 474 * var(--U)) / 2 - 10px), 0px), calc(30 * var(--U)));
   --st: 0.68;   /* top scenery scale (page-1 units -> design units) */
@@ -63,7 +50,6 @@
   width: var(--w);
   height: calc(1343.02 * var(--s) * var(--U));
   top: calc(var(--y0) * var(--U) - 159.77 * var(--s) * var(--U));
-  background: var(--cs-scene) 0 0 / 100% 100% no-repeat;
 }
 .cs-scene--top {
   --s: var(--st); --w: var(--cwt);
@@ -84,7 +70,6 @@
   width: calc(100vw + 4px);
   top: calc((144 + 1183.25 * 0.89 - 0.5) * var(--U));
   height: calc(100lvh + 200px);
-  background: #d0ddb2 url("../../shared/themes/meadow/v1/img/ground.png?v=5") 50% 0 / calc(576 * 0.89 * var(--U)) calc(240 * 0.89 * var(--U)) repeat;
 }
 
 /* page-1 title, scaled down (title rules in style.css use var(--u)) */
@@ -104,7 +89,7 @@
   position: absolute;
   left: calc(14 * var(--U) - var(--side));
   width: calc(445 * var(--U) + 2 * var(--side));
-  top: calc(253 * var(--U));
+  top: var(--join-top);
   height: calc(707 * var(--U));
   background: #fdfaf1;
   border-radius: calc(28 * var(--U));
@@ -307,6 +292,23 @@
 }
 .ready__sign { right: calc(16 * var(--U)); top: calc(18 * var(--U)); width: calc(92 * var(--U)); height: calc(88 * var(--U)); }
 
+/* Same slot as the team instructions. Keep iOS from zooming into the input. */
+.cs-nickname:not([hidden]) {
+  display: grid; grid-template-rows: auto 1fr; gap: calc(6 * var(--U));
+  padding: calc(10 * var(--U)) calc(17 * var(--U)) calc(12 * var(--U));
+  font: 700 max(12px, 18 * var(--U))/1.25 var(--gn-font, system-ui); color: var(--gn-ink);
+}
+.cs-nickname span { display: flex; justify-content: space-between; align-items: baseline; }
+.cs-nickname small { font-size: max(11px, 15 * var(--U)); color: var(--gn-ink2); font-weight: 500; }
+.cs-nickname input {
+  width: 100%; min-width: 0; min-height: 0; padding: 0 calc(14 * var(--U));
+  font: 600 max(16px, 20 * var(--U))/1.2 var(--gn-font, system-ui);
+  border: 1px solid var(--gn-line); border-radius: min(var(--gn-radius), 12px);
+  color: var(--gn-ink); background: var(--gn-card); -webkit-user-select: text; user-select: text;
+}
+.cs-nickname input:focus { outline: 2px solid var(--gn-accent); }
+.cs-nickname input::placeholder { color: var(--gn-muted); font-weight: 500; }
+
 /* join button */
 .cs-join {
   left: calc(37 * var(--U) - var(--side));
@@ -408,12 +410,12 @@
 @keyframes eggbounce { 0%,100% { transform: translateY(0) scale(1,1); } 40% { transform: translateY(-8%) scale(.96,1.04); } 70% { transform: translateY(0) scale(1.05,.95); } }
 @keyframes eggshake { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 
-/* platform: "正在進入遊戲…" while a phone that already joined the game night goes on to the active game */
+/* platform: "正在進入遊戲…" while a phone that already joined the event goes on to the active game */
 .entering { inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: rgba(253, 250, 241, 0.72); }
 .entering[hidden] { display: none; }
 .entering__card { margin: 0; padding: calc(14 * var(--U)) calc(22 * var(--U)); border-radius: 999px; background: #fdfaf1; border: calc(2.5 * var(--U)) solid #5e3f26; font-size: calc(20 * var(--U)); font-weight: 700; color: #4f321c; letter-spacing: calc(2 * var(--U)); }
 
-/* 唔使用手機 notice (games with manifest usesPhones: false, e.g. 大電視): replaces the picker on phones */
+/* 唔使用手機 notice (join mode "none"): replaces the picker on phones */
 .nophone { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; height: 100dvh; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px;
   background: var(--gn-page-bg, linear-gradient(#e9f2e3, #d4e0b8)); color: var(--gn-ink, #3b2a1b); }
 .nophone[hidden] { display: none; }

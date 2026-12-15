@@ -1,40 +1,48 @@
-// The one Netlify Function: routes /api/<namespace>/* to the platform or a game backend.
-//   /api/platform/*     game night, shared player identity, shared character roster  (netlify/lib/platform.mjs)
-//   /api/wwyf/*         Who Will You Follow?                                         (games/who-will-you-follow/server/api.mjs)
-//   /api/undercover/*   在座各位都係_ _ (誰是臥底)                                    (games/undercover/server/api.mjs)
-//   /api/bigtv/*        大電視 (TV + host only, no phones)                          (games/big-tv/server/api.mjs)
-//   /api/<other>        legacy Who Will You Follow paths (before the platform) — kept so old pages / tools keep working
-// Every game response carries X-Night: <active game id>, so pages notice a game switch without extra requests.
-import { cors, getNight } from '../lib/core.mjs';
-import * as platform from '../lib/platform.mjs';
-import * as wwyf from '../../games/who-will-you-follow/server/api.mjs';
-import * as undercover from '../../games/undercover/server/api.mjs';
-import * as bigtv from '../../games/big-tv/server/api.mjs';
+// One Netlify Function. New groups prefix all game and platform routes with
+// /api/groups/<code>/. The group directory only exists under /api/system/.
+import { groupByCode, systemRoute } from '../lib/groups.mjs';
+import { DEFAULT_GROUP, withGroup, scope } from '../lib/scope.mjs';
+import { cors, getNight, json, errorResponse } from '../lib/core.mjs';
+import { resolveRoute, dispatch } from '../lib/lifecycle.mjs';
 
 export const config = { path: '/api/*' };
-const GAMES = { wwyf, undercover, bigtv };
 
 export default async (req, context) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
-  // Host-added character art: _redirects rewrites /shared/characters/custom_* to this function, but the function is
-  // invoked with the ORIGINAL request URL (not the rewrite target), so route that path to the platform char-img handler.
-  const customArt = new URL(req.url).pathname.match(/^\/shared\/characters\/(custom_[A-Za-z0-9_-]{1,20})\/([^/]+)$/);
-  if (customArt && (req.method === 'GET' || req.method === 'HEAD')) return platform.handle(req, 'char-img/' + customArt[1] + '/' + customArt[2], context);
-  const full = new URL(req.url).pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
-  const i = full.indexOf('/'), ns = i < 0 ? full : full.slice(0, i), rest = i < 0 ? '' : full.slice(i + 1);
-  if (ns === 'platform') {
-    const res = await platform.handle(req, rest, context);
-    // 新的一晚: every game drops its players too (otherwise old claims would block the same characters tonight)
-    if (req.method === 'POST' && rest === 'admin/clear' && res.status === 200) {
-      for (const g of Object.values(GAMES)) if (g.clearNight) await g.clearNight();
-    }
-    return res;
-  }
-  const game = GAMES[ns];
-  const res = game ? await game.handle(req, rest, context) : await wwyf.handle(req, full, context);
   try {
-    res.headers.set('X-Night', (await getNight(false)).active);
-    if (res.headers.get('Access-Control-Allow-Origin')) res.headers.set('Access-Control-Expose-Headers', 'X-Night');
-  } catch {}
-  return res;
+    const pathname = new URL(req.url).pathname;
+    // Netlify preserves the original URL on the legacy custom-art rewrite.
+    const art = pathname.match(/^\/shared\/characters\/(custom_[A-Za-z0-9_-]{1,20})\/([^/]+)$/);
+    if (art && (req.method === 'GET' || req.method === 'HEAD'))
+      return await dispatch(req, context, { path: 'char-img/' + art[1] + '/' + art[2] });
+
+    const full = pathname.replace(/^\/api\/?/, '').replace(/\/+$/, '');
+    if (full.startsWith('system/')) return json(req, 200, await systemRoute(req, full.slice(7), context));
+    const parts = full.split('/');
+    const named = parts[0] === 'groups';
+    const group = named ? await groupByCode(parts[1]) : DEFAULT_GROUP;
+    const route = resolveRoute(named ? parts.slice(2).join('/') : full, !named);
+    if (!route) return json(req, 404, { error: 'not_found' });
+    return await withGroup(group, async () => {
+      if (!group.legacy) {
+        // Pin every read/write (including in-flight game actions) to one generation.
+        const night = await getNight(true);
+        scope().generation = night.generation;
+        if (req.method === 'POST' && route.path !== 'admin/login' &&
+            req.headers.get('x-group-generation') !== String(night.generation)) {
+          return json(req, 409, { error: 'generation_changed', message: '已開始新活動，請重新加入', night });
+        }
+      }
+      const res = await dispatch(req, context, route).catch(e => errorResponse(req, e));
+      if (route.game) {
+        // Even a rejected action can tell a stale phone or TV to switch games.
+        const night = await getNight(false);
+        res.headers.set('X-Night', night.active);
+        res.headers.set('X-Night-Revision', String(night.revision));
+      }
+      return res;
+    });
+  } catch (e) {
+    return errorResponse(req, e);
+  }
 };

@@ -1,17 +1,16 @@
 // Who Will You Follow? — game backend (mounted by netlify/functions/api.mjs at /api/wwyf/*; legacy /api/* too).
-// Players join through the platform (shared identity + character, see netlify/lib/core.mjs); one game at a time. State lives in the "wwyf-game" blob store:
+// Players join through the platform (shared identity + character, see netlify/lib/core.mjs); each group runs independently. State lives in the "wwyf-game" blob store:
 //   meta                 { gameId, startedAt, revealed, phase: 'lobby'|'started', phaseAt,
 //                          tvScreen: 'lobby'|'howto'|'r1'|'r2'|'r3'|'reveal'|'final'|'ending' }   (what the TV shows; set by POST admin/screen)
 //                        howto = { page, from: 'lobby'|'started', auto: {on, sec 6|10|15, at} }   玩法說明 slideshow (POST admin/howto), only before 身份揭曉
 //                        revealed = phones may see their own role (turned on by the 身份揭曉 stage, stays on until 新一場);
 //                        tvScreen 'reveal' = the 身份揭曉 stage itself (POST admin/reveal-stage)
 //   config               { roles: { <special role>: max } }   (平民 has no limit)
-//   players/<playerId>   { id, tokenHash, characterId, nickname, joinedAt, role, leader, supports, gameId, revealedAt }
+//   players/<playerId>   { id, characterId, nickname, joinedAt, role, leader, supports, gameId, revealedAt }
 //                        supports = (假領袖支持者 only) player id of the 假領袖 they secretly back — see syncPairs()
 //                        (revealedAt: the player tapped 揭曉 on the phone; cleared when the host changes the role)
-//   claims/<characterId> { playerId, at }      (created with onlyIfNew -> one player per character)
-//   seen/<playerId>      { t }                 (heartbeats; separate key so they never clobber roles)
-//   mini/<playerId>      { push, dodge, seq, pt, dt, t }  waiting-room mini game: cumulative action counters
+//   Character reservations, authentication and presence belong to the platform.
+//   mini/<playerId>      { gameId, events, ...legacyCounters } (shared warm-up)
 //                        (one key per player -> phone writes never contend; the TV diffs the counters)
 //   archive/<ts>-<gameId> previous games (player list + roles)
 //   ballots/<round>/<playerId> { target, characterId, at, pool, li }   one vote per player per round (see "votes")
@@ -20,9 +19,15 @@
 //                        meta.speaks = { r1|r2|r3: { id, startedAt, duration, deadline, endedAt } }   發言 timers (see "speaking")
 //                        meta.quiz = Round 3 問答 state (see "Round 3 問答"); answers/<index>/<playerId> { choice, at, qid }
 //   content              editable game content (Round 2 神秘描述, Round 3 questions / threshold / clue) — kept across games
-import { getStore } from '@netlify/blobs';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { adminLogin as platformLogin, validCharacter, platformPlayer, platformKick } from '../../../netlify/lib/core.mjs';
+import { scope } from '../../../netlify/lib/scope.mjs';
+import { createGameHandler, gameStore, gameWarmup } from '../../../netlify/lib/game-handler.mjs';
+import { randomBytes } from 'node:crypto';
+import {
+  platformPlayer, platformStore, syncParticipant,
+  sha, rid, now, fail, body, shuffle, update, listKeys,
+} from '../../../netlify/lib/core.mjs';
+
+import { enterIndividual } from '../../../netlify/lib/platform.mjs';
 
 const LEADER_ROLES = ['真正領袖', '假領袖'];
 const LEADER_LABELS = ['A', 'B', 'C', 'D'];
@@ -34,9 +39,7 @@ const SPECIAL_ROLES = Object.keys(DEFAULT_ROLES);  // also the priority when the
 const ROLE_ORDER = [...SPECIAL_ROLES, CIVILIAN];
 const isRole = (r) => r === CIVILIAN || SPECIAL_ROLES.includes(r);
 const FAKE_LEADER = '假領袖', FAKE_SUPPORTER = '假領袖支持者', TRUE_SUPPORTER = '真領袖支持者';
-const ALLOWED_ORIGINS = ['https://nathan-yau.github.io'];
 const ONLINE_MS = 15000;
-const SESSION_MS = 12 * 3600 * 1000;
 const LOBBY = 'lobby', STARTED = 'started';
 const phaseOf = (m) => (m && m.phase === STARTED ? STARTED : LOBBY);
 const ROUND_SCREENS = ['r1', 'r2', 'r3'];
@@ -46,202 +49,99 @@ const ENDING = 'ending';   // 結局 (after 最終揭曉: did the group follow t
 const HOWTO = 'howto';    // 玩法說明 slideshow (before 身份揭曉; the host pages through it)
 const HOWTO_PAGES = 8;    // 0 標題頁 (Who Will You Follow? · 遊戲玩法) · 1 玩法說明 (約 15 分鐘) · 2 遊戲目標 · 3 角色 · 4 Round 1 · 5 Round 2 · 6 Round 3 · 7 最終揭曉 — the copy lives in js/tv.js
 const SCREENS = [...ROUND_SCREENS, REVEAL, FINAL, ENDING, HOWTO];
-// round / reveal screens only make sense once the game has started (lobby -> always the bubble battle)
+// round / reveal screens only make sense once the game has started (the lobby may have a warm-up)
 const screenOf = (m) => (phaseOf(m) === STARTED && SCREENS.includes(m.tvScreen) ? m.tvScreen : LOBBY);
-const MINI_MAX_PUSH = 4;   // per request; the phone sends at most every 250 ms and caps taps at 2/s
-
-const store = () => getStore({ name: 'wwyf-game', consistency: 'strong' });
+const GAME_ID = 'who-will-you-follow';
+const store = gameStore(GAME_ID, ['config', 'content', 'realtime', 'archive/']);
+const warmup = gameWarmup({ game: GAME_ID, getMeta, inLobby: m => phaseOf(m) === LOBBY });
 
 /* ---------------- helpers ---------------- */
-const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
-const rid = (n = 9) => randomBytes(n).toString('base64url');
-const now = () => Date.now();
-
-function cors(req) {
-  const o = req.headers.get('origin');
-  const h = { 'Vary': 'Origin' };
-  if (o && ALLOWED_ORIGINS.includes(o)) {
-    h['Access-Control-Allow-Origin'] = o;
-    h['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS';
-    h['Access-Control-Allow-Headers'] = 'Content-Type, X-Player-Id, X-Player-Token, X-Admin-Token';
-    h['Access-Control-Max-Age'] = '7200';   // cache preflights as long as browsers allow (Chrome caps at 2 h)
+// A warm function can serve simultaneous groups and several generations of a group.
+// Bound the number of retained activities. Eviction only causes cache misses.
+const activities = new Map();
+const cacheKey = () => { const { id, generation } = scope(); return JSON.stringify([id, generation]); };
+function activityCache() {
+  const key = cacheKey();
+  let cache = activities.get(key);
+  if (cache) activities.delete(key);
+  else {
+    if (activities.size >= 16) activities.delete(activities.keys().next().value);
+    cache = {
+      roleCache: null, contentCache: null,
+      blobCache: new Map(), followCache: new Map(), ballotListCache: new Map(), tallyCache: new Map(),
+      answerListCache: new Map(), finalVoteCache: new Map(), endingCache: new Map(),
+    };
   }
-  return h;
-}
-const json = (req, status, body) => new Response(JSON.stringify(body), {
-  status,
-  headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...cors(req) },
-});
-class HttpError extends Error { constructor(status, code, msg) { super(msg || code); this.status = status; this.code = code; } }
-const fail = (status, code, msg) => { throw new HttpError(status, code, msg); };
-
-async function body(req) {
-  if (req.method !== 'POST') return {};
-  try { const b = await req.json(); return b && typeof b === 'object' ? b : {}; } catch { return {}; }
-}
-function cleanNick(n) {
-  if (typeof n !== 'string') return '';
-  return n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
-}
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) { const j = randomBytes(4).readUInt32LE() % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
-
-/** read-modify-write a JSON key with an ETag guard (retries on concurrent writes) */
-async function update(s, key, fn) {
-  for (let i = 0; i < 6; i++) {
-    const cur = await s.getWithMetadata(key, { type: 'json' });
-    if (!cur) return null;
-    const next = fn(structuredClone(cur.data));
-    if (next === undefined) return cur.data;
-    const r = await s.setJSON(key, next, { onlyIfMatch: cur.etag });
-    if (r.modified) return next;
-  }
-  fail(409, 'busy', '伺服器忙碌，請再試一次');
+  activities.set(key, cache);
+  return cache;
 }
 
 async function getMeta(s) {
   let m = await s.get('meta', { type: 'json' });
   if (!m) {
     m = { gameId: rid(6), startedAt: now(), revealed: false, phase: LOBBY };
+    const rt = await s.get('realtime', { type: 'json' });
+    if (rt?.off) m.rtOff = true;
+    if (rt?.local) m.rtLocal = rid(12);
     const r = await s.setJSON('meta', m, { onlyIfNew: true });
     if (!r.modified) m = await s.get('meta', { type: 'json' });
   }
   return m;
 }
-let roleCache = null;   // { t, data } — the configured role counts, 3 s in the warm instance (fresh for role edits)
 async function getRoleCounts(s, cached) {
+  const { roleCache } = activityCache();
   if (cached && roleCache && now() - roleCache.t < 3000) return roleCache.data;
   const c = await s.get('config', { type: 'json' });
   const saved = (c && c.roles) || {};
   const out = {};
   for (const r of SPECIAL_ROLES) out[r] = Number.isInteger(saved[r]) ? saved[r] : DEFAULT_ROLES[r];
-  roleCache = { t: now(), data: out };
-  SLOT_N = slotCount(out);
+  activityCache().roleCache = { t: now(), data: out };
   return out;
 }
 /** how many leader cards the TV / phones show = configured 真正領袖 + 假領袖 (1–4, max = LEADER_LABELS) */
 const slotCount = (c) => Math.max(1, Math.min(LEADER_LABELS.length, (c[TRUE_LEADER] || 0) + (c[FAKE_LEADER] || 0)));
-let SLOT_N = LEADER_LABELS.length;   // refreshed (cached) at the start of every request
 /** migrate on read: players stored before "everyone starts as 平民" (role null/unknown) become 平民 */
 function normalize(p) {
   if (p && !isRole(p.role)) { p.role = CIVILIAN; p.leader = null; }
   return p;
 }
 
-async function listKeys(s, prefix) {
-  const out = [];
-  for await (const page of s.list({ prefix, paginate: true })) out.push(...page.blobs.map((b) => b.key));
-  return out;
-}
 async function allPlayers(s) {
   const keys = await listKeys(s, 'players/');
   const ps = await Promise.all(keys.map((k) => s.get(k, { type: 'json' })));
   return ps.filter(Boolean).map(normalize);
 }
-async function takenCharacters(s) {
-  return (await listKeys(s, 'claims/')).map((k) => k.slice(7));
-}
-
-/* ---------------- player auth ---------------- */
 async function playerFrom(req, s, b = {}) {
-  const id = req.headers.get('x-player-id') || b.playerId;
-  const token = req.headers.get('x-player-token') || b.token;
-  if (!id || !token || typeof id !== 'string' || typeof token !== 'string' || id.length > 40) return null;
-  const p = await s.get('players/' + id, { type: 'json' });
-  if (!p) return null;
-  const a = Buffer.from(sha(token)), e = Buffer.from(p.tokenHash);
-  return a.length === e.length && timingSafeEqual(a, e) ? normalize(p) : null;
+  const pp = await platformPlayer(req, b);
+  return pp ? normalize(await s.get('players/' + pp.id, { type: 'json' })) : null;
 }
 const publicPlayer = (p) => ({ id: p.id, characterId: p.characterId, nickname: p.nickname || '', joinedAt: p.joinedAt });
 
-/** claim a character for playerId; returns true on success. Repairs stale claims (owner no longer exists). */
-async function claim(s, characterId, playerId) {
-  const key = 'claims/' + characterId;
-  const r = await s.setJSON(key, { playerId, at: now() }, { onlyIfNew: true });
-  if (r.modified) return true;
-  const cur = await s.getWithMetadata(key, { type: 'json' });
-  if (!cur) return claim(s, characterId, playerId);
-  if (cur.data.playerId === playerId) return true;
-  const owner = await s.get('players/' + cur.data.playerId, { type: 'json' });
-  const stale = !owner || owner.characterId !== characterId;
-  if (stale && now() - (cur.data.at || 0) > 10000) {   // grace period covers an in-flight join
-    const w = await s.setJSON(key, { playerId, at: now() }, { onlyIfMatch: cur.etag });
-    return w.modified;
-  }
-  return false;
-}
-async function release(s, characterId, playerId) {
-  const key = 'claims/' + characterId;
-  const cur = await s.getWithMetadata(key, { type: 'json' });
-  if (cur && cur.data.playerId === playerId) await s.delete(key);
-}
-
-/* ---------------- admin auth ---------------- */
-function sign(payload) {
-  const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const sig = createHmac('sha256', process.env.SESSION_SECRET).update(p).digest('base64url');
-  return p + '.' + sig;
-}
-function verifyAdmin(req) {
-  const t = req.headers.get('x-admin-token') || '';
-  const [p, sig] = t.split('.');
-  if (!p || !sig || !process.env.SESSION_SECRET) fail(401, 'unauthorized', '請重新登入');
-  const exp = createHmac('sha256', process.env.SESSION_SECRET).update(p).digest('base64url');
-  const a = Buffer.from(sig), e = Buffer.from(exp);
-  if (a.length !== e.length || !timingSafeEqual(a, e)) fail(401, 'unauthorized', '請重新登入');
-  let data; try { data = JSON.parse(Buffer.from(p, 'base64url').toString()); } catch { fail(401, 'unauthorized'); }
-  if (!data.exp || data.exp < now()) fail(401, 'expired', '登入已過期，請重新登入');
-}
-
-/* ---------------- routes ---------------- */
 async function lobby(s) {
-  const [taken, meta, players] = await Promise.all([takenCharacters(s), getMeta(s), listKeys(s, 'players/')]);
-  return { gameId: meta.gameId, taken, joined: players.length, phase: phaseOf(meta) };
+  const [keys, meta, players] = await Promise.all([listKeys(platformStore(), 'claims/'), getMeta(s), listKeys(s, 'players/')]);
+  return { gameId: meta.gameId, taken: keys.map(k => k.slice(7)), joined: players.length, phase: phaseOf(meta) };
 }
 
 async function join(req, s) {
-  const b = await body(req);
-  const characterId = b.characterId;
-  if (!(await validCharacter(characterId))) fail(400, 'bad_character', '角色不存在');   // shared roster (removed / unknown ids refused)
-  const nickname = cleanNick(b.nickname);
   const meta = await getMeta(s);
-  const existing = await playerFrom(req, s, b);
-  if (existing) {
-    // reconnect (same character) or switch to another free character
-    if (existing.characterId !== characterId) {
-      if (!(await claim(s, characterId, existing.id))) fail(409, 'taken', '這個角色已被其他玩家選走了');
-      const old = existing.characterId;
-      await update(s, 'players/' + existing.id, (p) => { p.characterId = characterId; if (b.nickname !== undefined) p.nickname = nickname; return p; });
-      await release(s, old, existing.id);
-    } else if (b.nickname !== undefined && nickname !== existing.nickname) {
-      await update(s, 'players/' + existing.id, (p) => { p.nickname = nickname; return p; });
-    }
-    await s.setJSON('seen/' + existing.id, { t: now() });
-    const p = await s.get('players/' + existing.id, { type: 'json' });
-    return { player: publicPlayer(p), token: b.token || req.headers.get('x-player-token'), rejoined: true };
-  }
-  // joined the game night already (platform identity): this game's player gets the same id + token
-  const pp = await platformPlayer(req, b);
-  const id = pp ? pp.id : rid(9), token = pp ? (req.headers.get('x-player-token') || b.token) : rid(24);
-  if (!(await claim(s, characterId, id))) fail(409, 'taken', '這個角色已被其他玩家選走了');
-  const p = { id, tokenHash: pp ? pp.tokenHash : sha(token), characterId, nickname: pp && b.nickname === undefined ? pp.nickname || '' : nickname, joinedAt: now(), role: CIVILIAN, leader: null, gameId: meta.gameId };
-  await s.setJSON('players/' + id, p);
-  await s.setJSON('seen/' + id, { t: now() });
-  return { player: publicPlayer(p), token, rejoined: false };
+  return enterIndividual(req, s, GAME_ID, { role: CIVILIAN, leader: null, gameId: meta.gameId }, true);
 }
 
 async function me(req, s, heartbeatOnly) {
+  const start = now();
   const p = await playerFrom(req, s);
   if (!p) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
-  await s.setJSON('seen/' + p.id, { t: now() });
-  if (heartbeatOnly) return { ok: true };
-  const [meta, info] = await Promise.all([getMeta(s), lobby(s)]);
-  // everyone holds 平民 from the start, so "assigned" only becomes meaningful once the host reveals roles
-  const out = { player: publicPlayer(p), assigned: false, revealed: !!meta.revealed, joined: info.joined, gameId: meta.gameId, phase: phaseOf(meta), screen: screenOf(meta) };
-  // 即時連線: phones publish taps over Ably only while the TV reports a live Ably connection for this game
-  if (out.phase === LOBBY && !meta.revealed && rtWanted(meta)) out.rt = { active: rtActive(meta, await rtTv(s)) };
+  const seen = platformStore().setJSON('seen/' + p.id, { t: now() });
+  if (heartbeatOnly) { await seen; return { ok: true }; }
+  // Only a player count is needed here. Character claims belong to the picker.
+  const [meta, members] = await Promise.all([getMeta(s), listKeys(s, 'players/'), seen]);
+  const out = { player: publicPlayer(p), assigned: false, revealed: !!meta.revealed, joined: members.length, gameId: meta.gameId, phase: phaseOf(meta), screen: screenOf(meta) };
+  if (out.phase === LOBBY && !meta.revealed) {
+    out.rt = await warmup.phone(s, meta);
+    out.t = now();
+    out.warmupMs = out.t - start;
+    return out;
+  }
   // a phone only ever gets its OWN role, and only once the host has started the 身份揭曉 stage
   if (meta.revealed) {
     out.seen = !!p.revealedAt;
@@ -254,7 +154,7 @@ async function me(req, s, heartbeatOnly) {
   if (meta.revealed && ROUND_SCREENS.includes(out.screen)) {
     const pl = await listWithEtags(s, 'players/');   // etag-cached gets: a poll only re-reads players that changed
     const ps = (await cachedGet(s, pl)).filter(Boolean).map(normalize);
-    out.round = { screen: out.screen, leaders: leaderCards(ps), speak: speakView(meta, out.screen) };
+    out.round = { screen: out.screen, leaders: await leaderCards(s, ps), speak: speakView(meta, out.screen) };
     const me1 = normalize(p);
     if (out.screen === 'r2') {
       // Round 2 (誰是真領袖？, undercover style): leaders get ONLY their own word (never the description / another word);
@@ -275,7 +175,7 @@ async function me(req, s, heartbeatOnly) {
   if (meta.revealed && out.screen === FINAL) {
     // phones on 最終揭曉: 「請看 TV」 + what has been revealed so far (same public data as the TV)
     const ps = (await cachedGet(s, await listWithEtags(s, 'players/'))).filter(Boolean).map(normalize);
-    out.round = { screen: FINAL, leaders: leaderCards(ps), final: await finalView(s, meta, ps) };
+    out.round = { screen: FINAL, leaders: await leaderCards(s, ps), final: await finalView(s, meta, ps) };
   }
   if (meta.revealed && out.screen === ENDING) {
     // 結局: the public result (same as the TV) + this phone's OWN line (who it followed / its own leader result)
@@ -284,8 +184,8 @@ async function me(req, s, heartbeatOnly) {
     const ending = endingView(meta, await getContent(s), ps, tally);
     // phones get NOTHING about the result until the TV has finished counting (resultAt) — only how long to wait
     const wait = ending ? ending.resultAt - now() : 0;
-    out.round = wait > 0 || !ending ? { screen: ENDING, leaders: leaderCards(ps), ending: null, mine: null, wait: { in: Math.max(0, wait) } }
-      : { screen: ENDING, leaders: leaderCards(ps), ending: phoneEnding(ending), mine: endingMine(normalize(p), ps, tally, ending) };
+    out.round = wait > 0 || !ending ? { screen: ENDING, leaders: await leaderCards(s, ps), ending: null, mine: null, wait: { in: Math.max(0, wait) } }
+      : { screen: ENDING, leaders: await leaderCards(s, ps), ending: phoneEnding(ending), mine: endingMine(normalize(p), ps, tally, ending) };
   }
   if (meta.revealed) {
     const kv = knockView(meta, normalize(p));
@@ -371,7 +271,7 @@ async function revealAck(req, s) {
 
 async function adminState(s) {
   const [players, counts, meta] = await Promise.all([allPlayers(s), getRoleCounts(s), getMeta(s)]);
-  const seen = await Promise.all(players.map((p) => s.get('seen/' + p.id, { type: 'json' })));
+  const seen = await Promise.all(players.map((p) => platformStore().get('seen/' + p.id, { type: 'json' })));
   const t = now();
   const list = players.map((p, i) => ({
     id: p.id, characterId: p.characterId, nickname: p.nickname || '', joinedAt: p.joinedAt,
@@ -391,7 +291,7 @@ async function adminState(s) {
   const fakeWords = fakeOrder(players.map(normalize)).slice(0, FAKE_WORDS).map((q) => q.characterId);
   const hv = sc === HOWTO ? await howtoView(s, meta) : null;
   const howto = { on: sc === HOWTO, allowed: !meta.revealed, page: hv ? hv.page : 0, pages: HOWTO_PAGES, auto: hv ? hv.auto : howtoAuto({ auto: { sec: meta.howto && meta.howto.auto && meta.howto.auto.sec } }, t) };
-  const rt = rtStatus(meta, await rtTv(s, true));
+  const { rt } = await warmup.admin(s, meta);
   return { meta, votes, quiz, final, howto, rt, fakeWords, voteDurations: VOTE_DURATIONS, speak, speakDurations: SPEAK_DURATIONS, roles: counts, civilian: CIVILIAN, roleOrder: ROLE_ORDER, leaderRoles: LEADER_ROLES, leaderLabels: LEADER_LABELS.slice(0, slotCount(counts)), leaderSlots: slotCount(counts), maxLeaders: LEADER_LABELS.length, fakeWordSlots: FAKE_WORDS, assigned, players: list, reveal, archive, serverTime: t };
 }
 
@@ -480,15 +380,12 @@ async function clearRoles(s) {
   return { ok: true };
 }
 
-async function kick(req, s) {
-  const b = await body(req);
-  const p = await s.get('players/' + b.playerId, { type: 'json' });
-  if (!p) fail(404, 'no_player', '找不到此玩家');
-  await s.delete('players/' + p.id);
-  await s.delete('seen/' + p.id);
-  await s.delete('mini/' + p.id);
-  await release(s, p.characterId, p.id);
-  await platformKick(p.id);   // 移除 = leaves the whole game night (identity + character), not just this game
+export const refreshParticipant = player => syncParticipant(store(), player);
+export async function removeParticipant(id) {
+  const s = store();
+  const p = await s.get('players/' + id, { type: 'json' });
+  if (!p) return;
+  await Promise.all(['players/', 'seen/', 'mini/'].map(prefix => s.delete(prefix + id)));
   if (p.role === FAKE_LEADER || p.role === FAKE_SUPPORTER) await syncPairs(s);   // re-pair around the removed player
   return { ok: true };
 }
@@ -506,12 +403,14 @@ async function reset(s) {
   const keys = [...await listKeys(s, 'players/'), ...await listKeys(s, 'claims/'), ...await listKeys(s, 'seen/'), ...await listKeys(s, 'mini/'), ...await listKeys(s, 'ballots/'), ...await listKeys(s, 'answers/')];
   await Promise.all(keys.map((k) => s.delete(k)));
   const next = { gameId: rid(6), startedAt: t, revealed: false, phase: LOBBY, phaseAt: t };
+  if (meta.rtLocal) next.rtLocal = rid(12);
   if (meta.rtOff) next.rtOff = true;               // the 即時連線 switch survives a new game
   await s.setJSON('meta', next);
+  activities.delete(cacheKey());
   return { ok: true, archived: players.length, gameId: next.gameId };
 }
 
-/** platform 新的一晚: everybody left the night -> same as 新一場 (players, claims and votes cleared, game archived) */
+/** platform 開始新活動: everybody left the event -> same as 新一場 (players, claims and votes cleared, game archived) */
 export async function clearNight() { return reset(store()); }
 
 async function setConfig(req, s) {
@@ -526,7 +425,7 @@ async function setConfig(req, s) {
   if (roles[TRUE_LEADER] + roles[FAKE_LEADER] > LEADER_LABELS.length) fail(400, 'bad_count', `領袖（真正領袖 + 假領袖）最多 ${LEADER_LABELS.length} 位`);
   if (roles[TRUE_LEADER] + roles[FAKE_LEADER] < 1) fail(400, 'bad_count', '最少要有 1 位領袖');
   await s.setJSON('config', { roles });
-  roleCache = { t: now(), data: roles }; SLOT_N = slotCount(roles);
+  activityCache().roleCache = { t: now(), data: roles };
   return { ok: true, roles };
 }
 
@@ -676,7 +575,7 @@ async function openVote(req, s) {
   const meta0 = await getMeta(s);
   if (phaseOf(meta0) !== STARTED || !meta0.revealed) fail(409, 'not_started', '請先完成身份揭曉再開始投票');
   const players = await allPlayers(s);
-  const leaders = leaderSlots(players).map((p) => (p ? { id: p.id, characterId: p.characterId } : null));
+  const leaders = (await leaderSlots(s, players)).map((p) => (p ? { id: p.id, characterId: p.characterId } : null));
   if (!leaders.some(Boolean)) fail(409, 'no_leaders', '還沒有領袖，無法投票');
   // (re)starting a round is a fresh vote: that round's earlier ballots are cleared (a 私下敲門 stays once per round)
   if (meta0.votes && meta0.votes[b.round]) await Promise.all((await ballotKeys(s, b.round)).map((k) => s.delete(k)));
@@ -711,8 +610,8 @@ const LEADER_TEXT = {
 };
 /** a leader's own follower count for a round: { state: 'none' (no vote yet) | 'open' | 'closed', count (closed only) }.
     Closed votes never change -> cached per vote id + leader (+ player set) in the warm instance. */
-const followCache = new Map();
 async function followersOf(s, meta, p, round, players) {
+  const { followCache } = activityCache();
   const v = meta.votes && meta.votes[round];
   if (!v) return { state: 'none', count: null };
   if (voteOpen(v)) return { state: 'open', count: null };
@@ -902,159 +801,39 @@ async function knockAck(req, s) {
   return { ok: true };
 }
 
-/* ---------------- waiting-room mini game ----------------
-   All physics runs on the TV page; phones only send batched inputs. */
-async function miniAct(req, s) {
-  const b = await body(req);
-  const pid = req.headers.get('x-player-id') || b.playerId;
-  const key = 'mini/' + (typeof pid === 'string' && pid.length <= 40 ? pid : '_');
-  // latency: auth, phase and the current counters are read in ONE parallel round, then one write
-  // (was: auth+meta, then read counters, then write = 3 sequential blob round trips)
-  const [p, meta, cur] = await Promise.all([playerFrom(req, s, b), getMeta(s), s.getWithMetadata(key, { type: 'json' })]);
-  if (!p) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
-  const id = p.id;
-  if (phaseOf(meta) === STARTED) fail(409, 'started', '遊戲已開始');
-  const push = Math.max(0, Math.min(MINI_MAX_PUSH, Math.floor(Number(b.push) || 0)));
-  const dodge = b.dodge ? 1 : 0;
-  const seq = Math.floor(Number(b.seq) || 0);   // phone uses a time-based increasing seq (survives reloads)
-  if (!push && !dodge) return { ok: true, phase: LOBBY };
-  const t = now();
-  const apply = (m) => {
-    m = m || { push: 0, dodge: 0, seq: 0, pt: 0, dt: 0 };
-    if (seq && seq <= m.seq) return m;          // duplicate / retried batch (rewrites the same value)
-    m.push += push; m.dodge += dodge; if (seq) m.seq = seq;
-    if (push) m.pt = t; if (dodge) m.dt = t;
-    m.t = t;
-    return m;
-  };
-  let r = apply(cur ? structuredClone(cur.data) : null);
-  const w = await s.setJSON('mini/' + id, r, cur ? { onlyIfMatch: cur.etag } : { onlyIfNew: true });
-  if (!w.modified) r = await upsert(s, 'mini/' + id, apply);   // rare: two writes from the same phone raced
-  if (!r) fail(409, 'busy', '伺服器忙碌，請再試一次');
-  return { ok: true, phase: LOBBY, push: r.push, dodge: r.dodge };
-}
-
-/* TV poll (~6-7x/s): list players/ and m* (meta + mini/*) once each, then fetch only the blobs whose
-   etag changed since this warm function instance last saw them. */
-const blobCache = new Map();   // key -> { etag, data }
+/* Private round snapshots only need player blobs whose ETag changed. */
 async function listWithEtags(s, prefix) {
   const out = [];
   for await (const page of s.list({ prefix, paginate: true })) out.push(...page.blobs);
   return out;
 }
 async function cachedGet(s, blobs) {
+  const { blobCache } = activityCache();
+  const live = new Set(blobs.map(b => b.key));
+  for (const k of blobCache.keys()) if (!live.has(k)) blobCache.delete(k);
   return Promise.all(blobs.map(async ({ key, etag }) => {
     const c = blobCache.get(key);
     if (c && etag && c.etag === etag) return c.data;
-    if (c && c.spec) { c.spec = false; return c.data; }   // fetched speculatively in this poll: same or newer
     const r = await s.getWithMetadata(key, { type: 'json' });
     if (r) blobCache.set(key, { etag: r.etag || etag, data: r.data });
     return r ? r.data : null;
   }));
 }
-// Players who tapped recently: their mini/<id> blob is fetched speculatively IN PARALLEL with the
-// list calls, so a tap usually reaches the TV in one blob round trip instead of two (list -> get).
-// Only while the cached meta says LOBBY (taps only change mini/* there) and only for taps in the last 3 s:
-// after a player stops tapping the TV stops re-reading their blob almost at once (was 20 s of wasted gets).
-const ACTIVE_MS = 3000, ACTIVE_MAX = 8;
-function activeMiniKeys() {
-  const t = now(), out = [], mc = blobCache.get('meta');
-  if (mc && mc.data && phaseOf(mc.data) !== LOBBY) return out;
-  for (const [k, c] of blobCache) if (k.startsWith('mini/') && c.data && t - (c.data.t || 0) < ACTIVE_MS) out.push([k, c.data.t]);
-  return out.sort((a, b) => b[1] - a[1]).slice(0, ACTIVE_MAX).map((x) => x[0]);
-}
-/* ---------------- 即時連線 (Ably) for the lobby bubble battle ----------------
-   ABLY_API_KEY ("<appId>.<keyId>:<secret>") stays on the server: we only hand out signed Ably TokenRequests
-   (HMAC-SHA256, same format as the Ably SDK's createTokenRequest), each limited to this game's lobby channel:
-   a phone may only PUBLISH, as clientId = its player id; the TV may only SUBSCRIBE. The TV keeps the tally.
-   Admin switch: meta.rtOff (default on). Anything wrong -> everyone falls back to the polling path. */
-const RT_FRESH_MS = 25000;            // the TV re-reports 'ably' every 10 s; older than this = not connected
-const RT_TTL_MS = 60 * 60 * 1000;
-const RT_REASONS = ['off', 'started', 'token', 'connect', 'drop', 'quota', 'sdk'];
-function rtKey() {
-  const k = process.env.ABLY_API_KEY || '', i = k.indexOf(':');
-  return i > 0 && k.slice(0, i).includes('.') && i < k.length - 1 ? { name: k.slice(0, i), secret: k.slice(i + 1) } : null;
-}
-const rtWanted = (meta) => !meta.rtOff && !!rtKey();
-const rtChannel = (meta) => `wwyf:${meta.gameId}:lobby`;
-let rtTvCache = null;
-async function rtTv(s, fresh) {
-  if (!fresh && rtTvCache && now() - rtTvCache.t < 2000) return rtTvCache.data;
-  const data = await s.get('rt/tv', { type: 'json' }).catch(() => null);
-  rtTvCache = { t: now(), data };
-  return data;
-}
-const rtActive = (meta, tv) => rtWanted(meta) && phaseOf(meta) === LOBBY && !!tv && tv.state === 'ably' && tv.gameId === meta.gameId && now() - tv.at < RT_FRESH_MS;
-function rtStatus(meta, tv) {
-  const out = { on: !meta.rtOff, hasKey: !!rtKey(), active: rtActive(meta, tv), reason: '' };
-  if (!out.hasKey) out.reason = 'no_key';
-  else if (!out.on) out.reason = 'off';
-  else if (phaseOf(meta) !== LOBBY) out.reason = 'started';
-  else if (!out.active) out.reason = tv && tv.gameId === meta.gameId && tv.state === 'poll' && now() - tv.at < 10 * 60 * 1000 ? tv.reason : 'no_tv';
-  return out;
-}
-function tokenRequest(k, clientId, capability) {
-  const tr = { keyName: k.name, ttl: RT_TTL_MS, capability: JSON.stringify(capability), timestamp: now(), nonce: randomBytes(16).toString('hex') };
-  if (clientId) tr.clientId = clientId;
-  const text = [tr.keyName, tr.ttl, tr.capability, tr.clientId || '', tr.timestamp, tr.nonce, ''].join('\n');
-  tr.mac = createHmac('sha256', k.secret).update(text).digest('base64');
-  return tr;
-}
-/** GET /api/rt-token (phone: player headers) or /api/rt-token?as=tv -> { channel, tokenRequest } */
-async function rtToken(req, s) {
-  const k = rtKey();
-  if (!k) fail(503, 'rt_no_key', '未設定即時連線');
-  const meta = await getMeta(s);
-  if (meta.rtOff) fail(409, 'rt_off', '即時連線已關閉');
-  if (phaseOf(meta) !== LOBBY) fail(409, 'started', '遊戲已開始');
-  const channel = rtChannel(meta);
-  if (new URL(req.url).searchParams.get('as') === 'tv') return { channel, tokenRequest: tokenRequest(k, null, { [channel]: ['subscribe'] }) };
-  const p = await playerFrom(req, s);
-  if (!p) fail(404, 'not_joined', '尚未加入或已被移出遊戲');
-  return { channel, tokenRequest: tokenRequest(k, p.id, { [channel]: ['publish'] }) };
-}
-/** POST /api/rt-status { state: 'ably'|'poll', reason, gameId } — the TV says whether its Ably link is live */
-async function rtReport(req, s) {
-  const b = await body(req);
-  const state = b.state === 'ably' ? 'ably' : 'poll';
-  const reason = state === 'poll' && RT_REASONS.includes(b.reason) ? b.reason : '';
-  const meta = await getMeta(s);
-  if (b.gameId !== meta.gameId) return { ok: false };
-  const data = { state, reason, gameId: meta.gameId, at: now() };
-  await s.setJSON('rt/tv', data);
-  rtTvCache = { t: now(), data };
-  return { ok: true };
-}
-/** POST /api/admin/realtime { on } — the host's 即時連線 (Ably) switch */
-async function setRealtime(req, s) {
-  const b = await body(req);
-  const on = b.on !== false;
-  await update(s, 'meta', (m) => { if (!m.rtOff === on) return undefined; if (on) delete m.rtOff; else m.rtOff = true; return m; });
-  const meta = await getMeta(s);
-  return { ok: true, rt: rtStatus(meta, await rtTv(s, true)) };
-}
 
 async function miniState(s) {
-  const spec = activeMiniKeys();
-  const [pl, ml, ...sp] = await Promise.all([listWithEtags(s, 'players/'), listWithEtags(s, 'm'),
-    ...spec.map((k) => s.getWithMetadata(k, { type: 'json' }).catch(() => null))]);
-  spec.forEach((k, i) => { if (sp[i]) blobCache.set(k, { etag: sp[i].etag, data: sp[i].data, spec: true }); });
-  const live = new Set([...pl, ...ml].map((b) => b.key));
-  for (const k of blobCache.keys()) if (!live.has(k)) blobCache.delete(k);
-  const metaBlob = ml.filter((b) => b.key === 'meta');
-  const miniBlobs = ml.filter((b) => b.key.startsWith('mini/'));
-  const [players, minis, metas] = await Promise.all([cachedGet(s, pl), cachedGet(s, miniBlobs), cachedGet(s, metaBlob)]);
-  const meta = metas[0] || (await getMeta(s));
-  const mini = new Map(miniBlobs.map((b, i) => [b.key.slice(5), minis[i]]));
-  const list = players.filter(Boolean).map((p) => {
-    const m = mini.get(p.id) || {};
-    // no per-player reveal info here: this endpoint is public (TV) and must not say WHO has looked (only the aggregate out.reveal)
-    return { id: p.id, characterId: p.characterId, nickname: p.nickname || '', joinedAt: p.joinedAt, push: m.push || 0, dodge: m.dodge || 0, pt: m.pt || 0, dt: m.dt || 0 };
-  }).sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
+  const start = now();
+  const { players, meta, actions, realtime, battle } = await warmup.snapshot(s);
+  const list = players.map(p => ({
+    ...publicPlayer(p), ...(actions.get(p.id) || { push: 0, dodge: 0, pt: 0, dt: 0, events: [] }),
+  })).sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
   const screen = screenOf(meta);
   const out = { phase: phaseOf(meta), screen, gameId: meta.gameId, joined: list.length, players: list, t: now() };
-  // 即時連線 (Ably): the TV should try realtime for the lobby bubble battle (switch on + key set + still in the lobby)
-  if (phaseOf(meta) === LOBBY && rtWanted(meta)) out.rt = true;
+  if (battle) out.battle = battle;
+  if (realtime) {
+    out.rt = true;
+    if (meta.rtLocal) out.local = meta.rtLocal;
+  }
+  if (out.phase === 'lobby') out.warmupMs = out.t - start;
   // 身份揭曉 screen: aggregate count ONLY (how many have looked) — never per-player flags, never roles
   if (screen === REVEAL) out.reveal = { revealed: players.filter((p) => p && p.revealedAt).length, total: list.length };
   // 玩法說明: the page + the configured numbers the slides quote (thresholds etc.) — general rules only, nothing per player
@@ -1062,7 +841,7 @@ async function miniState(s) {
   // round screens: the 4 leader cards (character only, in stable slot order — no letter, never the true/fake role)
   if (ROUND_SCREENS.includes(screen)) {
     const ps = players.filter(Boolean).map(normalize);
-    out.leaders = leaderCards(ps);
+    out.leaders = await leaderCards(s, ps);
     // lambs easter egg: r1 = 1; r2 / r3 = how many voted for the 真正領袖 in the previous round's (closed) vote — one integer, nothing else
     out.lambs = screen === 'r1' ? 1 : await trueVotes(s, meta, screen === 'r2' ? 'r1' : 'r2', ps);
     out.speak = speakView(meta, screen);   // 發言 timer: state + countdown only
@@ -1087,8 +866,8 @@ async function miniState(s) {
   return out;
 }
 // open vote count for the TV: list ballots/<round>/ at most once a second per warm instance (the TV polls up to ~7x/s)
-const ballotListCache = new Map();   // round -> { t, keys }
 async function cachedBallotKeys(s, r) {
+  const { ballotListCache } = activityCache();
   const c = ballotListCache.get(r);
   if (c && now() - c.t < 1000) return c.keys;
   const keys = await ballotKeys(s, r.split(':')[0]);
@@ -1097,8 +876,8 @@ async function cachedBallotKeys(s, r) {
   return keys;
 }
 // closed votes never change: their 真正領袖 count is cached per vote id (+ who the true leader is now)
-const tallyCache = new Map();
 async function trueVotes(s, meta, r, players) {
+  const { tallyCache } = activityCache();
   const v = meta.votes && meta.votes[r];
   if (!v || voteOpen(v)) return 0;
   const tl = players.filter((p) => p.role === TRUE_LEADER).map((p) => p.id).sort().join(',');
@@ -1114,7 +893,7 @@ async function trueVotes(s, meta, r, players) {
     never displayed), so the same leader keeps the same position/colour on every round screen. The TV
     labels each card with the character name. Leaders without a slot fill free ones in join order;
     empty slots are null (the TV shows a '?' card). */
-function leaderSlots(players) {
+function orderedLeaders(players) {
   const slots = LEADER_LABELS.map(() => null);
   const leaders = players.filter((p) => LEADER_ROLES.includes(p.role)).sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
   const rest = [];
@@ -1123,14 +902,18 @@ function leaderSlots(players) {
     if (i >= 0 && !slots[i]) slots[i] = p; else rest.push(p);
   }
   for (const p of rest) { const i = slots.indexOf(null); if (i < 0) break; slots[i] = p; }
+  return slots;
+}
+async function leaderSlots(s, players) {
+  const slots = orderedLeaders(players);
   // only as many cards as configured leaders (or assigned ones, if more): drop empty slots from the end first
-  const n = Math.max(SLOT_N, leaders.length);
+  const n = Math.max(slotCount(await getRoleCounts(s, true)), slots.filter(Boolean).length);
   for (let i = slots.length - 1; slots.length > n && i >= 0; i--) if (!slots[i]) slots.splice(i, 1);
   return slots;
 }
-const leaderCards = (players) => leaderSlots(players).map((p) => (p ? { characterId: p.characterId } : null));
+const leaderCards = async (s, players) => (await leaderSlots(s, players)).map((p) => (p ? { characterId: p.characterId } : null));
 /* Phase + TV screen. 開始遊戲 (admin/start) -> started, TV shows the "Let's play!" screen;
-   回到等候 (admin/lobby) -> lobby + bubble battle (mini counters cleared);
+   回到等候 (admin/lobby) -> lobby + optional warm-up (mini counters cleared);
    admin/screen r1|r2|r3 -> started (implies 開始遊戲, the mini game stops) + that round's title screen;
    admin/screen lobby -> same as 回到等候; admin/screen reveal -> same as admin/reveal-stage {on:true}. */
 async function setPhase(s, phase, screen) {
@@ -1155,7 +938,6 @@ async function setScreen(req, s) {
   return setPhase(s, STARTED, b.screen);
 }
 
-/* host login lives in netlify/lib/core.mjs (one PIN + rate limit for the whole platform) */
 async function upsert(s, key, fn) {
   for (let i = 0; i < 6; i++) {
     const cur = await s.getWithMetadata(key, { type: 'json' });
@@ -1236,19 +1018,19 @@ function cleanContent(b, base) {
   }
   return out;
 }
-let contentCache = null;   // { t, data } — 3 s in the warm instance (phones poll /me every 2–3 s)
 async function getContent(s, fresh) {
+  const { contentCache } = activityCache();
   if (!fresh && contentCache && now() - contentCache.t < 3000) return contentCache.data;
   const c = (await s.get('content', { type: 'json' })) || {};
   const data = { r2: { mystery: migrateR2((c.r2 && c.r2.mystery) || {}) }, r3: { ...DEFAULT_CONTENT.r3, ...(c.r3 || {}) }, end: { ...DEFAULT_CONTENT.end, ...(c.end || {}) } };
-  contentCache = { t: now(), data };
+  activityCache().contentCache = { t: now(), data };
   return data;
 }
 async function saveContent(req, s) {
   const b = await body(req);
   const next = cleanContent(b, await getContent(s, true));
   await s.setJSON('content', next);
-  contentCache = { t: now(), data: next };
+  activityCache().contentCache = { t: now(), data: next };
   return { ok: true, content: next, examples: { r2: DEFAULT_CONTENT.r2.mystery } };
 }
 const WORD_MAX = 20, FAKE_WORDS = 3;
@@ -1263,7 +1045,7 @@ function migrateR2(m) {
   return { all, true: w(m.true, D.true), fakes: [w(m.fake, D.fakes[0]), D.fakes[1], D.fakes[2]] };
 }
 /** the fake leaders in TV slot order -> 假領袖詞語 1, 2, 3 (a 4th+ fake leader, or an empty word -> 詞語 1) */
-const fakeOrder = (players) => leaderSlots(players).filter((q) => q && q.role === FAKE_LEADER);
+const fakeOrder = (players) => orderedLeaders(players).filter((q) => q && q.role === FAKE_LEADER);
 /** Round 2: a leader's OWN word (true -> 真領袖詞語; fake -> its own 假領袖詞語). Served by /api/me to that leader only —
     never the description, never another leader's word, never to civilians / supporters / the TV. */
 function wordFor(c, p, players) {
@@ -1349,8 +1131,8 @@ async function quizForPhone(s, meta, c, p) {
   }
   return out;
 }
-const answerListCache = new Map();
 async function quizForTv(s, meta, c, eligible) {
+  const { answerListCache } = activityCache();
   const out = quizSummary(meta, c), q = quizQuestion(meta);
   if (q) {
     const key = q.index + ':' + q.id;
@@ -1454,9 +1236,9 @@ function supportersOf(leader, players) {
   if (leader.role === TRUE_LEADER) return players.filter((p) => p.role === TRUE_SUPPORTER);
   return [];
 }
-const finalVoteCache = new Map();
 /** final-vote (r3, closed) follower count per player id — only when the host turned 顯示最後投票結果 on */
 async function finalVotes(s, meta, players) {
+  const { finalVoteCache } = activityCache();
   const v = meta.votes && meta.votes.r3;
   if (!v || voteOpen(v)) return null;
   const key = `${meta.gameId}:${v.id}:${v.closedAt || v.deadline}:${players.length}`;
@@ -1470,7 +1252,7 @@ async function finalVotes(s, meta, players) {
 async function finalView(s, meta, players) {
   const f = meta.final || {}, fl = f.flipped || {}, sp = f.supp || {};
   const votes = f.votes ? await finalVotes(s, meta, players) : null;
-  const cards = leaderSlots(players).map((p) => {
+  const cards = (await leaderSlots(s, players)).map((p) => {
     if (!p) return null;
     const c = { characterId: p.characterId, flipped: !!fl[p.id] };
     if (c.flipped) {
@@ -1486,14 +1268,15 @@ async function finalView(s, meta, players) {
 async function adminFinal(s, meta, players) {
   const f = meta.final || {}, fl = f.flipped || {}, sp = f.supp || {};
   const v = meta.votes && meta.votes.r3;
-  const tl = leaderSlots(players).filter((p) => p && p.role === TRUE_LEADER);
+  const slots = await leaderSlots(s, players);
+  const tl = slots.filter((p) => p && p.role === TRUE_LEADER);
   const ready = !!v && !voteOpen(v);
   return {
     on: screenOf(meta) === FINAL, votes: !!f.votes, voteReady: ready,
     // 結局 (host preview of the result; the TV / phones only get it once the host shows the ending)
     ending: { on: screenOf(meta) === ENDING, ready, trueFlipped: tl.length > 0 && tl.every((p) => !!fl[p.id]),
       result: ready ? endingView(meta, await getContent(s), players, await endingTally(s, meta, players)) : null, t: now() },
-    leaders: leaderSlots(players).map((p) => p && {
+    leaders: slots.map((p) => p && {
       id: p.id, characterId: p.characterId, nickname: p.nickname || '', role: p.role, flipped: !!fl[p.id], suppRevealed: !!sp[p.id],
       supporters: supportersOf(p, players).map((q) => ({ id: q.id, characterId: q.characterId, nickname: q.nickname || '', role: q.role })),
     }),
@@ -1502,8 +1285,8 @@ async function adminFinal(s, meta, players) {
 /* ---------------- 結局 (TV screen 'ending', after 最終揭曉) ----------------
    Win rule: the group wins if >= content.end.threshold % (default 70) of the voters in the FINAL vote (r3, closed;
    non-leaders who voted) chose the 真正領袖. Public view = X / N, %, win, per-leader counts (character only). */
-const endingCache = new Map();
 async function endingTally(s, meta, players) {
+  const { endingCache } = activityCache();
   const v = meta.votes && meta.votes.r3;
   if (!v || voteOpen(v)) return null;
   const key = `${meta.gameId}:${v.id}:${v.closedAt || v.deadline}:` + sha(players.map((p) => p.id + '=' + p.role).sort().join(','));
@@ -1549,7 +1332,7 @@ function endingPlan(order, trueCid, thr) {
 function endingView(meta, content, players, tally) {
   if (!tally) return null;
   const thr = (content.end && content.end.threshold) || 70, { x, n } = tally;
-  const leaders = leaderSlots(players).filter(Boolean).map((p) => ({ characterId: p.characterId, role: p.role === TRUE_LEADER ? 'true' : 'fake', votes: tally.per[p.id] || 0 }));
+  const leaders = orderedLeaders(players).filter(Boolean).map((p) => ({ characterId: p.characterId, role: p.role === TRUE_LEADER ? 'true' : 'fake', votes: tally.per[p.id] || 0 }));
   const tl = leaders.find((l) => l.role === 'true'), plan = endingPlan(tally.order, tl && tl.characterId, thr);
   return {
     win: n > 0 && x * 100 >= thr * n, x, n, pct: n ? Math.round((x * 100) / n) : 0, threshold: thr, leaders,
@@ -1571,7 +1354,7 @@ async function finalAction(s, b) {
   const meta = await getMeta(s);
   if (phaseOf(meta) !== STARTED || !meta.revealed) fail(409, 'not_started', '請先完成身份揭曉');
   const players = (await allPlayers(s)).map(normalize);
-  const leaders = leaderSlots(players).filter(Boolean);
+  const leaders = orderedLeaders(players).filter(Boolean);
   const lp = a === 'flip' || a === 'supporter' ? leaders.find((p) => p.id === b.playerId) : null;
   if ((a === 'flip' || a === 'supporter') && !lp) fail(400, 'bad_leader', '找不到這位領袖');
   if (a === 'supporter' && !supportersOf(lp, players).length) fail(409, 'no_supporter', '這位領袖沒有支持者');
@@ -1662,6 +1445,7 @@ async function howtoAction(s, b) {
     return m;
   });
   const mm = m || (await getMeta(s));
+  if (a === 'enter') await warmup.leave(s, mm);
   return { ok: true, screen: screenOf(mm), howto: await howtoView(s, mm) };
 }
 
@@ -1670,27 +1454,22 @@ const ROUTES = {
   'POST join': join,
   'GET me': (req, s) => me(req, s, false),
   'POST heartbeat': (req, s) => me(req, s, true),
-  'POST mini/act': miniAct,
+  ...warmup.routes,
   'POST reveal-ack': revealAck,
   'POST vote': castVote,
   'POST knock': knock,
   'POST knock-ack': knockAck,
   'GET mini/state': (req, s) => miniState(s),
-  'GET rt-token': rtToken,
-  'POST rt-status': rtReport,
-  'POST admin/realtime': setRealtime,
-  'POST admin/login': (req, s, context) => platformLogin(req, context),   // one host PIN for the platform
   'GET admin/state': (req, s) => adminState(s),
   'GET admin/archive': async (req, s) => {
     const key = new URL(req.url).searchParams.get('key') || '';
-    if (!key.startsWith('archive/')) fail(400, 'bad_key');
+    if (!/^archive\/\d+-[\w-]+$/.test(key)) fail(400, 'bad_key');
     return (await s.get(key, { type: 'json' })) || fail(404, 'not_found');
   },
   'POST admin/role': setRole,
   'POST admin/supports': setSupports,
   'POST admin/random': (req, s) => randomAssign(s),
   'POST admin/clear-roles': (req, s) => clearRoles(s),
-  'POST admin/kick': kick,
   'POST admin/reset': (req, s) => reset(s),
   'POST admin/config': setConfig,
   'POST admin/reveal': setRevealed,
@@ -1713,18 +1492,4 @@ const ROUTES = {
 };
 
 /** called by the platform router with the path below /api/wwyf/ (or legacy /api/) */
-export async function handle(req, path, context) {
-  const route = ROUTES[`${req.method} ${path}`];
-  if (!route) return json(req, 404, { error: 'not_found', message: '找不到此 API' });
-  try {
-    if (path.startsWith('admin/') && path !== 'admin/login') verifyAdmin(req);
-    const st = store();
-    await getRoleCounts(st, true);   // keeps SLOT_N (number of leader cards) current — one cached read per 3 s
-    return json(req, 200, await route(req, st, context));
-  } catch (e) {
-    // recognise our HTTP errors by their shape, not instanceof: adminLogin (core.mjs) throws core's own HttpError class, which is a different class object after bundling
-    if (e && Number.isInteger(e.status) && e.status >= 400 && e.status < 600 && typeof e.code === 'string') return json(req, e.status, { error: e.code, message: e.message });
-    console.error(e);
-    return json(req, 500, { error: 'server_error', message: '伺服器錯誤，請稍後再試' });
-  }
-}
+export const handle = createGameHandler({ id: GAME_ID, routes: ROUTES, store, getMeta });

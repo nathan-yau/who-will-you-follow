@@ -1,8 +1,6 @@
 /* Host dashboard: login, live player list (poll every 2 s), role assignment. */
 (function () {
   'use strict';
-  var V = 6;
-  var AKEY = 'wwyf.admin';
   var $ = function (id) { return document.getElementById(id); };
   var SHORT = { '真正領袖': '真領袖', '假領袖': '假領袖', '真領袖支持者': '真支持', '假領袖支持者': '假支持', '平民': '平民' };
   var CIV = '平民';
@@ -14,10 +12,9 @@
   var lastSig = '';
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function img(id) { if (window.WWYF && WWYF.charImg) return WWYF.charImg(id, 'stale1'); return '../../../shared/characters/' + encodeURIComponent(id) + '/stale1.webp?v=' + V; }
+  var img = WWYF.charImg, nameRevision = 0;
   function charName(id) { return (chars[id] && chars[id].name) || id; }
-  function token() { try { return localStorage.getItem(AKEY); } catch (e) { return null; } }
-  function setToken(t) { try { if (t) localStorage.setItem(AKEY, t); else localStorage.removeItem(AKEY); } catch (e) {} }
+  var token = GameGroup.adminToken, setToken = GameGroup.setAdminToken;
 
   var tt = 0;
   function toast(msg, bad) {
@@ -37,16 +34,7 @@
     setTimeout(function () { $('pw').focus(); }, 50);
   }
   function logout(msg) { setToken(null); state = null; lastSig = ''; showLogin(msg); }
-  $('loginForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var btn = $('loginBtn'); btn.disabled = true; $('loginErr').textContent = '';
-    WWYF.request('POST', '/admin/login', { password: $('pw').value }).then(function (r) {
-      setToken(r.token); $('pw').value = ''; start();
-    }).catch(function (err) {
-      $('loginErr').textContent = err.status === 401 ? '密碼錯誤，請再試一次' : (err.message || '登入失敗');
-      $('pw').select();
-    }).then(function () { btn.disabled = false; });
-  });
+  HostUI.bindLogin(start);
   $('logout').addEventListener('click', function () { logout(''); });
 
   /* ---------- polling ---------- */
@@ -61,6 +49,7 @@
     });
   }
   function start() {
+    lastScreen = null;
     setLocked(true);
     if (typeof loadContent === 'function') setTimeout(loadContent, 0);
     $('login').hidden = true; $('dash').hidden = false; $('topRight').hidden = false;
@@ -90,6 +79,8 @@
     $('sumLeaders').textContent = sum(L, s.assigned); $('sumLeadersMax').textContent = sum(L, s.roles);
     $('sumSup').textContent = sum(S, s.assigned); $('sumSupMax').textContent = sum(S, s.roles);
 
+    $('prepStatus').textContent = s.players.length ? s.players.length + ' 位玩家已加入' : '等候玩家加入';
+    $('prepSummary').textContent = '領袖 ' + sum(L, s.assigned) + '/' + sum(L, s.roles) + ' · 支持者 ' + sum(S, s.assigned) + '/' + sum(S, s.roles);
     renderRoleCfg();
     renderGrid();
     renderFsPick();
@@ -127,15 +118,33 @@
   });
 
   /* ---------- TV／遊戲 section ---------- */
+  var warmupTitle = '', warmupCatalog;
+  function updateWaitingMode(night) {
+    if (!night || !warmupCatalog) return;
+    var id = night.warmups[document.documentElement.dataset.gnGame];
+    warmupTitle = warmupCatalog[id]?.label || '';
+    $('rtSeg').hidden = $('rtNote').hidden = !warmupTitle;
+    if (state) renderPhase();
+  }
+  function confirmLobby() {
+    var note = warmupTitle ? 'TV 會重新顯示' + warmupTitle + '，手機按鈕會重新啟用。' : 'TV 會顯示已加入的玩家和 QR Code。';
+    return confirm('回到等候狀態？\n\n' + note);
+  }
   function renderPhase() {
     var started = !!(state && state.meta && state.meta.phase === 'started');
     var sc = curScreen(), rnd = SCREEN_NAMES[sc] && sc !== 'lobby' ? SCREEN_NAMES[sc] : '';
-    $('phaseText').textContent = started ? '遊戲已開始' + (rnd ? ' · ' + rnd : '') : '等候中 · 泡泡大戰進行中';
+    var phase = started ? rnd || '遊戲開始' : '等候中 · ' + (warmupTitle || '靜態等候');
+    if ($('phaseText').textContent !== phase) $('phaseText').textContent = phase;
+    followScreen(sc);
+    $('startGame').hidden = started;
+    $('hwEnter').classList.toggle('btn--primary', started);
+    $('hwEnter').classList.toggle('btn--ghost', !started);
+    $('toLobby').hidden = !started;
     $('phaseDot').classList.toggle('on', !started);
     $('phaseDot').classList.toggle('live', started);
-    $('tvNote').textContent = started
-      ? '遊戲已開始：TV 顯示' + (sc === 'reveal' ? '「身份揭曉」畫面' : sc === 'howto' ? '「玩法說明」' : sc === 'final' ? '「最終揭曉」畫面' : sc === 'ending' ? '「結局」畫面' : rnd ? '「' + rnd + '」標題畫面（含' + leaderNum() + '位領袖卡）' : '「遊戲開始」') + '，手機按鈕已停用。'
-      : '等候中：玩家可在手機按「避開啊／衝過去」玩 TV 上的泡泡大戰。';
+    $('tvNote').textContent = warmupTitle
+      ? (started ? '回到等候畫面可重新參與' + warmupTitle + '。' : '玩家可在手機操作 TV 上的' + warmupTitle + '。開始遊戲後會暫停熱身。')
+      : (started ? '回到等候畫面會顯示玩家名單和 QR Code。' : 'TV 顯示已加入的玩家和 QR Code，等齊人就可以開始。');
     $('startGame').disabled = started;
     if (started) disarm();
     $('toLobby').disabled = !started;
@@ -168,7 +177,7 @@
     b.classList.toggle('is-armed', !ready && r1Arm);
     b.removeAttribute('aria-disabled');   // locked is still tappable (arms the override), so not disabled for AT
     b.disabled = total === 0;
-    b.textContent = ready ? '開始 Round 1' : r1Arm ? '仍然開始' : done + ' / ' + total + ' 已揭曉';
+    b.textContent = ready ? '開始 Round 1' : r1Arm ? '仍然開始' : '提早開始 Round 1';
     b.title = ready ? '所有玩家都已揭曉身份：TV 切換到 Round 1，首次公開領袖' : '還有玩家未揭曉：按一下再按「仍然開始」可強制開始';
   }
   $('goR1').addEventListener('click', function () {
@@ -208,7 +217,7 @@
     if (sc === cur) { segDisarm(); return; }
     if (sc === 'lobby') {
       segDisarm();
-      if (!confirm('回到等候狀態？\n\nTV 會重新顯示泡泡大戰，手機按鈕會重新啟用。')) return;
+      if (!confirmLobby()) return;
     } else if (cur === 'lobby' && segArm !== sc) {   // a round from the waiting room also starts the game: two taps
       segArm = sc; clearTimeout(segArmT); segArmT = setTimeout(segDisarm, 3000); renderSeg();
       return;
@@ -235,7 +244,7 @@
     act(b, function () { return WWYF.admin('POST', 'start').then(function () { toast('遊戲已開始！'); }); }).then(renderPhase);
   });
   $('toLobby').addEventListener('click', function () {
-    if (!confirm('回到等候狀態？\n\nTV 會重新顯示泡泡大戰，手機按鈕會重新啟用。')) return;
+    if (!confirmLobby()) return;
     act(this, function () { return WWYF.admin('POST', 'lobby').then(function () { toast('已回到等候'); }); }).then(renderPhase);
   });
 
@@ -244,7 +253,7 @@
      remembered on this device. 開始投票 = one tap (restarting a round that already has votes asks first: its ballots are
      cleared); 結束投票 = two taps. Live: 投票中 · 剩 mm:ss · 已投票 X / N, then 已封票 (everyone voted) / 已結束. */
   var VROUNDS = ['r1', 'r2', 'r3'], VLABEL = { r1: 'Round 1', r2: 'Round 2', r3: '最後投票' };
-  var VDUR_KEY = 'wwyf.admin.voteDur', voteDur = 45, votePick = null, votePickScreen = '', fetchedAt = 0;
+  var VDUR_KEY = GameGroup.key('wwyf.admin.voteDur'), voteDur = 45, votePick = null, votePickScreen = '', fetchedAt = 0;
   try { var vd = localStorage.getItem(VDUR_KEY); if (vd != null && [30, 45, 60, 90, 0].indexOf(+vd) >= 0) voteDur = +vd; } catch (e) {}
   var vEndArm = false, vEndArmT = 0, vBusy = false;
   function durText(d) { return d ? '時限 ' + d + ' 秒' : '時限 無限'; }
@@ -294,7 +303,7 @@
     if (v && !V[r]) r = state.meta.vote;
     if (!v) { el.hidden = true; tallySig = ''; return; }
     var T = v.tally || {};
-    var sig = JSON.stringify([r, v.open, v.sealed, T, v.leaders, !!chars.__ok]);
+    var sig = JSON.stringify([r, v.open, v.sealed, T, v.leaders, nameRevision]);
     el.hidden = false;
     if (sig === tallySig) return;
     tallySig = sig;
@@ -306,7 +315,7 @@
   }
 
   /* 發言 timer (the round on the TV): tap the chip to cycle 30/60/90/120/不限; 開始發言 / 結束發言 */
-  var SDUR_KEY = 'wwyf.admin.speakDur', speakDur = 60, sBusy = false;
+  var SDUR_KEY = GameGroup.key('wwyf.admin.speakDur'), speakDur = 60, sBusy = false;
   try { var sd = localStorage.getItem(SDUR_KEY); if (sd != null && [30, 60, 90, 120, 0].indexOf(+sd) >= 0) speakDur = +sd; } catch (e) {}
   function speakNow() {
     var sp = state && state.speak;
@@ -389,7 +398,7 @@
     var rounds = VROUNDS.filter(function (r) { return V[r]; });
     var cur = s.meta && s.meta.vote;
     $('vrSum').textContent = rounds.length ? rounds.map(function (r) { return VLABEL[r] + ' ' + V[r].voted + '/' + V[r].total + (V[r].open ? '（投票中）' : V[r].sealed ? '（封票）' : ''); }).join(' · ') : '尚未投票';
-    var sig = JSON.stringify([V, K, !!chars.__ok, s.players.map(function (p) { return [p.id, p.characterId]; })].map(function (x) { return x; }), function (k, v) { return k === 'remain' ? undefined : v; });
+    var sig = JSON.stringify([V, K, nameRevision, s.players.map(function (p) { return [p.id, p.characterId]; })].map(function (x) { return x; }), function (k, v) { return k === 'remain' ? undefined : v; });
     if (sig === vrSig) return;
     vrSig = sig;
     function who(id, cid) { var p = byId[id]; cid = cid || (p && p.characterId); return '<span class="vr__who"><img alt="" src="' + img(cid) + '">' + esc(charName(cid)) + '</span>'; }
@@ -442,14 +451,15 @@
     $('rvDot').classList.toggle('on', !r.stage && r.revealed);
     $('rvBar').style.width = (r.total ? Math.round(100 * r.done / r.total) : 0) + '%';
     $('rvNote').textContent = r.stage
-      ? '揭曉中：玩家在手機按「揭曉我的身份」（已揭曉 ' + r.done + ' / ' + r.total + '，只有主持人看得到）。TV 只顯示「請看你的手機」，不會顯示任何玩家資料。'
-      : r.revealed
-        ? '身份已揭曉：玩家可隨時在手機「再看一次身份」。如有改動身分，該玩家的手機會重新顯示「揭曉」。'
-        : '開始後，每位玩家的手機會顯示「揭曉我的身份」，TV 只顯示「請看你的手機」（不會顯示任何玩家資料或進度）。請先在上方分配好身分。';
+      ? '玩家請在手機揭曉身份。只有主持人可見進度。'
+      : r.revealed ? '玩家可隨時重看身份。更改身份後，該玩家需要再次揭曉。'
+        : '先到「玩家」分配身份。開始後，玩家在手機查看自己的身份，TV 只顯示提示。';
+    b.hidden = r.stage;
+    $('rvEnd').hidden = !r.stage;
     if (!b.classList.contains('is-armed')) b.textContent = r.stage ? '揭曉進行中' : r.revealed ? '再次開始揭曉' : '開始身份揭曉';
     b.disabled = r.stage;
     $('rvEnd').disabled = !r.stage;
-    var sig = JSON.stringify([state.players.map(function (p) { return [p.id, p.characterId, p.seen]; }), !!chars.__ok]);
+    var sig = JSON.stringify([state.players.map(function (p) { return [p.id, p.characterId, p.seen]; }), nameRevision]);
     if (sig === rvSig) return;
     rvSig = sig;
     $('rvList').innerHTML = state.players.map(function (p) {
@@ -485,7 +495,7 @@
   function renderGrid() {
     var s = state;
     $('empty').hidden = s.players.length > 0;
-    var sig = JSON.stringify([s.players.map(function (p) { return [p.id, p.characterId, p.nickname, p.role, p.leader, p.online, p.supports]; }), s.roles, !!chars.__ok]);
+    var sig = JSON.stringify([s.players.map(function (p) { return [p.id, p.characterId, p.nickname, p.role, p.leader, p.online, p.supports]; }), s.roles, nameRevision]);
     if (sig === lastSig) return;
     lastSig = sig;
     var html = '';
@@ -504,6 +514,7 @@
         '</div>';
     });
     $('grid').innerHTML = html;
+    filterPlayers();
   }
 
   /* ---------- 假領袖支持者 → 假領袖: the host picks who each fake supporter backs (server default = automatic pairing) ---------- */
@@ -514,7 +525,8 @@
     var sups = s.players.filter(function (p) { return p.role === '假領袖支持者'; });
     var revealed = !!(s.meta && s.meta.revealed);
     box.hidden = !sups.length || !fakes.length;
-    var sig = JSON.stringify([fakes.map(function (p) { return [p.id, p.characterId, p.leader]; }), sups.map(function (p) { return [p.id, p.characterId, p.supports]; }), revealed, !!chars.__ok]);
+    $('pairEmpty').hidden = !box.hidden;
+    var sig = JSON.stringify([fakes.map(function (p) { return [p.id, p.characterId, p.leader]; }), sups.map(function (p) { return [p.id, p.characterId, p.supports]; }), revealed, nameRevision]);
     if (box.hidden || sig === fsSig) return;
     fsSig = sig;
     box.classList.toggle('is-done', revealed);
@@ -688,7 +700,7 @@
 
   /* ---------- Round 3 問答: live control (admin/quiz-open · quiz-close · quiz-reset) ---------- */
   var QDURS = [0, 5, 8, 10, 20, 30, 45, 60, 90];   // per-question answer time (0 = 不限時); default 10 s
-  var QDUR_KEY = 'wwyf.admin.quizDur', qzCloseArm = false, qzCloseT = 0, quizDur = 10, qzPick = null, qzWasOpen = null, qzNext = false, qzBusy = false, qzResetArm = false, qzResetT = 0;
+  var QDUR_KEY = GameGroup.key('wwyf.admin.quizDur'), qzCloseArm = false, qzCloseT = 0, quizDur = 10, qzPick = null, qzWasOpen = null, qzNext = false, qzBusy = false, qzResetArm = false, qzResetT = 0;
   try { var qd = localStorage.getItem(QDUR_KEY); if (qd != null && QDURS.indexOf(+qd) >= 0) quizDur = +qd; } catch (e) {}
   var ABCD = 'ABCD';
   function quizOpenNow() {
@@ -705,6 +717,7 @@
   // after a question closes by itself (everyone answered / timer ran out) keep its result on screen,
   // but aim 開始 at the next unplayed question so a tap never silently becomes 重新開始 (which wipes that result)
   function qzGoIdx(z) { return qzNext && qzPick != null && z.states && z.states[qzPick] !== 'none' ? qzDefaultPick(z) : qzPick; }
+  var qzLastButtons = '';
   function renderQuiz() {
     var z = state && state.quiz;
     if (!z) return;
@@ -715,12 +728,13 @@
     if (open) qzPick = open.q.index;
     if (qzPick == null || qzPick >= N) qzPick = qzDefaultPick(z);
     var st = z.states || [], res = z.results || {};
-    $('qzDots').innerHTML = st.map(function (x, i) {
-      var r = res[i], lab = x === 'ok' ? '成功' : x === 'fail' ? '未達標' : x === 'open' || x === 'closing' ? '作答中' : '未開始';
-      return '<span class="qz-dot ' + x + (i === qzPick ? ' is-pick' : '') + '"><b>' + (i + 1) + '</b>' + lab + (r ? ' ' + r.pct + '%' : '') + '</span>';
+    var segH = st.map(function (x, i) {
+      var result = res[i], label = x === 'ok' ? '成功' : x === 'fail' ? '未達標' : x === 'open' || x === 'closing' ? '作答中' : '未開始';
+      return '<button type="button" class="qz-dot ' + x + (i === qzPick ? ' is-pick' : '') + '" data-i="' + i + '" aria-pressed="' + (i === qzPick) + '"' +
+        (open || qzBusy ? ' disabled' : '') + '><b>' + (i + 1) + '</b>' + label + (result ? '<br>' + result.pct + '%' : '') + '</button>';
     }).join('');
-    var segH = st.map(function (x, i) { return '<button type="button" class="seg__btn" data-i="' + i + '" aria-pressed="' + (i === qzPick) + '"' + (open || qzBusy ? ' disabled' : '') + '>第 ' + (i + 1) + ' 題</button>'; }).join('');
-    if ($('qzSegBtns').innerHTML !== segH) $('qzSegBtns').innerHTML = segH;
+    // Do not replace controls under the host's finger on every timer tick.
+    if (segH !== qzLastButtons) { $('qzSegBtns').innerHTML = segH; qzLastButtons = segH; }
     // the question shown: the live / last one if it is the pick, otherwise a preview from the saved content
     var q = z.q && z.q.index === qzPick ? z.q : null, html = '';
     var pv = !q && content && content.r3 && content.r3.questions[qzPick];
@@ -762,12 +776,12 @@
     $('qzLiveDot').className = 'dot' + (dot ? ' v-' + dot : '');
     $('qzSum').textContent = open ? '第 ' + (open.q.index + 1) + ' 題作答中' : z.unlocked ? '已解鎖 · 成功 ' + z.solved + ' 題' : st.some(function (x) { return x !== 'none'; }) ? '成功 ' + z.solved + ' / ' + z.need : '未開始';
     $('qzDot').className = 'dot' + (open ? ' v-live' : z.unlocked ? ' on' : '');
-    $('qzNote').textContent = '門檻：每題至少 ' + z.threshold + '% 玩家答對（以所有非領袖玩家計算）；成功 ' + z.need + ' 題即解鎖最後的線索。' + (on ? '' : '（TV 目前不是 Round 3）');
+    $('qzNote').textContent = (on ? '' : '先在「回合」切到 Round 3。') + '非領袖玩家答對率達 ' + z.threshold + '% 即過關，成功 ' + z.need + ' 題解鎖線索。';
     $('qzReset').textContent = qzResetArm ? '再按一次確認重設' : '重設問答進度';
     $('qzReset').classList.toggle('is-armed', qzResetArm);
   }
   $('qzSegBtns').addEventListener('click', function (e) {
-    var b = e.target.closest('.seg__btn'); if (!b || b.disabled) return;
+    var b = e.target.closest('[data-i]'); if (!b || b.disabled) return;
     qzPick = +b.dataset.i; qzNext = false; renderQuiz();
   });
   $('qzDur').addEventListener('click', function () {
@@ -813,7 +827,11 @@
     if (!h) return;
     var on = !!h.on, n = h.pages || 8, a = h.auto || {}, auto = on && !!a.on, lv = hwLive(h), pg = lv.page;
     $('hwEnter').disabled = hwBusy || on || !h.allowed;
-    $('hwEnter').textContent = on ? 'TV 顯示玩法說明中' : '開始玩法說明';
+    $('HowtoTitle').textContent = on ? '玩法說明' : '遊戲準備';
+    $('hwEnter').hidden = on || !h.allowed;
+    $('hwExit').hidden = !on;
+    $('slideControls').hidden = !on;
+    $('prepPlayers').hidden = on;
     $('hwExit').disabled = hwBusy || !on;
     $('hwPrev').disabled = hwBusy || !on || pg <= 0;
     $('hwNext').disabled = hwBusy || !on || (pg >= n - 1 && !auto);
@@ -824,9 +842,11 @@
     [].forEach.call(document.querySelectorAll('#hwAuto [data-sec]'), function (b) { b.setAttribute('aria-pressed', String(+b.dataset.sec === (a.sec || 10))); b.disabled = hwBusy || !on; });
     $('hwBar').hidden = !auto;
     $('hwBarFill').style.width = auto ? (lv.frac * 100).toFixed(1) + '%' : '0';
-    $('hwNote').textContent = !h.allowed ? '身份已揭曉：玩法說明只可在身份揭曉之前顯示。'
-      : auto ? 'TV 自動播放中：每 ' + a.sec + ' 秒換頁，播完最後一頁會返回第 1 頁（標題頁）。按上一頁／下一頁會由該頁重新計時。'
-      : on ? 'TV 正顯示玩法說明，手機顯示「請睇 TV 玩法說明」。按「結束」返回之前的畫面。' : '身份揭曉之前，可在 TV 逐頁講解玩法（約 15 分鐘的遊戲流程）。';
+    $('hwNote').textContent = !h.allowed ? '玩法說明只可在身份揭曉之前播放。'
+      : auto ? '每 ' + a.sec + ' 秒自動換頁，播完會循環播放。'
+      : on ? '正在 TV 播放。結束說明後會返回上一個畫面。'
+      : curScreen() === 'lobby' ? (warmupTitle ? '開始遊戲會暫停熱身。' : '') + '可以先在 TV 播放玩法說明。'
+      : '可在 TV 播放玩法說明，或直接前往身份揭曉。';
   }
   function hwDo(action, msg, extra) {
     hwBusy = true; renderHowto();
@@ -861,7 +881,7 @@
     var on = curScreen() === 'final', started = state.meta && state.meta.phase === 'started' && state.meta.revealed;
     var L = (f.leaders || []).filter(Boolean), nf = L.filter(function (l) { return l.flipped; }).length;
     $('fnEnter').disabled = fnBusy || on || !started;
-    $('fnEnter').textContent = on ? 'TV 顯示最終揭曉中' : '進入最終揭曉';
+    $('fnEnter').hidden = on || curScreen() === 'ending';
     $('fnVotes').setAttribute('aria-pressed', String(!!f.votes));
     $('fnVotes').textContent = (f.votes ? '✓ ' : '') + '顯示最後投票結果';
     $('fnVotes').disabled = fnBusy || !started;
@@ -895,6 +915,8 @@
     $('fnEnding').classList.toggle('is-armed', fnArm === 'ending');
     $('fnBack').hidden = !endOn; $('fnBack').disabled = fnBusy;
     $('fnEnd').classList.toggle('is-on', endOn);
+    $('fnTiles').hidden = endOn;
+    $('fnAll').hidden = endOn;
     var rh = !en.ready ? '最後投票（Round 3）結束後才可顯示結局。'
       : res ? (endOn ? 'TV 及手機正顯示：' : '預覽（只限主持人）：') + '<b>' + res.x + ' / ' + res.n + '</b> 人（約 ' + res.pct + '%）跟隨真正領袖 → <b class="' + (res.win ? 'is-win">勝利' : 'is-lose">假領袖勝出') + '</b>（門檻 ' + res.threshold + '%）' +
         (!en.trueFlipped && !endOn ? '<br>真正領袖的卡未翻開：顯示結局需按兩次。' : '') +
@@ -902,7 +924,10 @@
     if ($('fnEndRes').innerHTML !== rh) $('fnEndRes').innerHTML = rh;
     if (endOn && res) $('fnSum').textContent = '結局：' + (res.win ? '勝利' : '假領袖勝出');
     if (endOn) $('fnDot').className = 'dot v-live';
-    $('fnNote').textContent = !started ? '請先完成身份揭曉。' : endOn ? 'TV 正顯示結局（勝利／假領袖勝出）。按「返回揭曉」可回到領袖卡。' : on ? 'TV 正顯示所有領袖卡（身份以「?」隱藏）。任何次序翻卡；翻開後可「揭曉支持者」。' : '最後投票後按「進入最終揭曉」，再逐張翻卡（任何次序都可以）。';
+    $('fnNote').textContent = !started ? '請先完成身份揭曉。'
+      : endOn ? '按「返回揭曉」可回到領袖卡。'
+      : on ? '可任意翻開領袖卡，再揭曉該領袖的支持者。'
+      : '最後投票後，按「進入最終揭曉」再逐張翻卡。';
   }
   function fnDo(body, msg) {
     fnBusy = true; renderFinal();
@@ -942,10 +967,13 @@
         '<input class="ct__in" data-f="q" maxlength="90" placeholder="題目" aria-label="第 ' + (i + 1) + ' 題題目" />' +
         '<div class="ct-q__opts">' + [0, 1, 2, 3].map(function (j) {
           return '<div class="ct-opt"><label><input type="radio" name="ans' + i + '" value="' + j + '" aria-label="第 ' + (i + 1) + ' 題正確答案 ' + ABCD[j] + '" />' + ABCD[j] + '</label>' +
-            '<input class="ct__in" data-o="' + j + '" maxlength="30" placeholder="選項 ' + ABCD[j] + '" /></div>';
+            '<input class="ct__in" data-o="' + j + '" maxlength="30" aria-label="選項 ' + ABCD[j] + '" placeholder="選項 ' + ABCD[j] + '" /></div>';
         }).join('') + '</div></div>';
     }
     $('ctQs').innerHTML = h;
+    $('ctQuestionNav').innerHTML = Array.from($('ctQs').children, function (_, i) {
+      return '<button type="button" data-pane="' + i + '" aria-label="第 ' + (i + 1) + ' 題">' + (i + 1) + '</button>';
+    }).join('');
   }
   function ctMarkAns() {
     [].forEach.call(document.querySelectorAll('.ct-q'), function (qe) {
@@ -967,7 +995,7 @@
       var r = qe.querySelector('input[type=radio][value="' + q.answer + '"]'); if (r) r.checked = true;
     });
     ctMarkAns(); ctSetDirty(false); $('ctErr').textContent = '';
-    $('ctSum').textContent = 'Round 3：門檻 ' + c.r3.threshold + '% · 成功 ' + c.r3.need + ' 題 · 結局 ' + ((c.end && c.end.threshold) || 70) + '%';
+    $('ctSum').textContent = '答對率 ' + c.r3.threshold + '% · 成功 ' + c.r3.need + ' 題 · 勝利門檻 ' + ((c.end && c.end.threshold) || 70) + '%';
   }
   // 「例子」 tags: a Round 2 field still holding the built-in example text
   var ctExamples = null;
@@ -1034,39 +1062,112 @@
   ctQs();
   $('ctForm').addEventListener('input', function () { ctSetDirty(true); ctMarkAns(); ctMarkEx(); });
   $('ctForm').addEventListener('change', ctMarkAns);
+  $('ctForm').addEventListener('invalid', function (e) {
+    var panel = e.target.closest('[data-editor]');
+    if (panel) showEditor(panel.dataset.editor);
+  }, true);
   $('ctUndo').addEventListener('click', function () { if (content) ctFill(content); });
   $('ctForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var b = $('ctSave'), body = ctRead(), bad = '';
-    body.r3.questions.forEach(function (q, i) { if (!bad && (!q.q || q.options.some(function (o) { return !o; }))) bad = '第 ' + (i + 1) + ' 題的題目或選項未填'; if (!bad && q.answer < 0) bad = '第 ' + (i + 1) + ' 題未選正確答案'; });
-    if (!bad && !body.r2.mystery.all) bad = '神秘描述不可留空';
-    if (!bad && !body.r2.mystery.true) bad = '真領袖詞語不可留空';
-    if (!bad && !body.r2.mystery.fakes[0]) bad = '假領袖詞語 1 不可留空';
-    if (!bad && !(body.end.threshold >= 1 && body.end.threshold <= 100)) bad = '結局門檻需為 1–100%';
-    if (bad) { $('ctErr').textContent = bad; return; }
+    var b = $('ctSave'), body = ctRead();
+    // Save the whole form. Surface any error in its actual pane, including
+    // edits made in a previous question before the host switched pages.
+    function invalid(id, label) {
+      showEditor('words'); $(id).focus();
+      $('ctErr').textContent = label + '不可留空';
+    }
+    if (!body.r2.mystery.all) return invalid('ctMyst', '神秘描述');
+    if (!body.r2.mystery.true) return invalid('ctMystT', '真領袖詞語');
+    if (!body.r2.mystery.fakes[0]) return invalid('ctMystF1', '假領袖詞語 1');
+    for (var i = 0; i < body.r3.questions.length; i++) {
+      var q = body.r3.questions[i], missing = q.options.indexOf('');
+      if (q.q && missing < 0 && q.answer >= 0) continue;
+      showEditor('questions'); showQuestion(String(i));
+      var selector = !q.q ? '[data-f=q]' : missing >= 0 ? '[data-o="' + missing + '"]' : '[type=radio]';
+      $('ctQs').children[i].querySelector(selector).focus();
+      $('ctErr').textContent = '第 ' + (i + 1) + ' 題' + (!q.q || missing >= 0 ? '的題目或選項未填' : '未選正確答案');
+      return;
+    }
     b.disabled = true;
     WWYF.admin('POST', 'content', body).then(function (r) { if (r.examples) ctExamples = r.examples.r2; ctFill(r.content); toast('遊戲內容已儲存'); renderQuiz(); })
       .catch(function (err) { $('ctErr').textContent = err.message || '儲存失敗'; fail(err); }).then(function () { b.disabled = false; });
   });
 
-  /* ---------- collapsible sections: any .acc[data-acc] gets toggle + remembered state ---------- */
-  var ACC_KEY = 'wwyf.admin.acc.';
-  function initAcc(sec) {
-    var id = sec.getAttribute('data-acc'), btn = sec.querySelector('.acc__toggle');
-    function set(open, save) {
-      sec.classList.toggle('is-closed', !open);
-      btn.setAttribute('aria-expanded', String(open));
-      if (save) try { localStorage.setItem(ACC_KEY + id, open ? '1' : '0'); } catch (e) {}
+  /* Navigation is strictly local. A new TV phase selects a useful control
+     panel, but repeated state polls never undo the host's manual selection. */
+  var host = HostUI.mount({
+    root: 'dash', defaultTab: 'live',
+    tabs: [
+      { id: 'live', label: '現場', icon: 'play' },
+      { id: 'players', label: '玩家', icon: 'users' },
+      { id: 'content', label: '內容', icon: 'book' },
+      { id: 'votes', label: '票況', icon: 'chart' }
+    ]
+  });
+  function panes(id, attribute, initial) {
+    var group = $(id);
+    var panels = $('dash').querySelectorAll('[' + attribute + ']');
+    function select(key) {
+      panels.forEach(function (p) { p.hidden = p.getAttribute(attribute) !== key; });
+      group.querySelectorAll('[data-pane]').forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.dataset.pane === key));
+      });
     }
-    var saved = null; try { saved = localStorage.getItem(ACC_KEY + id); } catch (e) {}
-    set(saved !== '0', false);
-    btn.addEventListener('click', function () { set(sec.classList.contains('is-closed'), true); });
+    group.addEventListener('click', function (e) {
+      var button = e.target.closest('[data-pane]');
+      if (button) select(button.dataset.pane);
+    });
+    select(initial);
+    return select;
   }
-  Array.prototype.forEach.call(document.querySelectorAll('.acc[data-acc]'), initAcc);
+  var showStage = panes('stageNav', 'data-stage', 'howto');
+  panes('playerNav', 'data-player-pane', 'roster');
+  var showEditor = panes('contentNav', 'data-editor', 'words');
+  var showQuestion = panes('ctQuestionNav', 'data-q', '0');
+  $('dash').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ww-link]');
+    if (!b) return;
+    host.go('live');
+    showStage(b.dataset.wwLink);
+    $('stageNav').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+  });
+  var lastScreen;
+  function followScreen(sc) {
+    if (lastScreen === sc) return;
+    lastScreen = sc;
+    $('stageArt').dataset.screen = sc;
+    var stage = 'howto';
+    if (sc === 'reveal' || (sc === 'start' && state.meta.revealed)) stage = 'reveal';
+    if (sc === 'r1' || sc === 'r2' || sc === 'r3') stage = 'tv';
+    if (sc === 'r3' && !openVote()) stage = 'quiz';
+    if (sc === 'ending' || sc === 'final') stage = 'final';
+    showStage(stage);
+  }
+  function filterPlayers() {
+    if (!state) return;
+    var query = $('playerSearch').value.trim().toLowerCase(), count = 0;
+    var rows = $('grid').children;
+    state.players.forEach(function (p, i) {
+      var match = [charName(p.characterId), p.nickname, short(p.role), p.role].join(' ').toLowerCase().includes(query);
+      rows[i].hidden = !match;
+      if (match) count++;
+    });
+    $('noneFound').hidden = !state.players.length || count > 0;
+  }
+  $('playerSearch').addEventListener('input', filterPlayers);
 
   /* ---------- boot ---------- */
-  WWYF.roster(true)
-    .then(function (d) { (d.characters || []).forEach(function (c) { chars[c.id] = c; }); chars.__ok = 1; lastSig = ''; render(); })
-    .catch(function () {});
+  WWYF.onRoster(function (d, namesChanged) {
+    if (!namesChanged) return;
+    d.characters.forEach(function (c) { chars[c.id] = c; });
+    nameRevision++; lastSig = ''; render();
+  });
+  GameNight.onChange(function (night) {
+    if (warmupCatalog) updateWaitingMode(night);
+    else GameCatalog.registry().then(function (registry) {
+      warmupCatalog = registry.warmupCatalog;
+      updateWaitingMode(GameNight.current);
+    }).catch(function () { /* Game controls remain usable without the display label. */ });
+  });
   if (token()) start(); else showLogin('');
 })();

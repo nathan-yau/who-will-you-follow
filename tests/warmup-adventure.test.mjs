@@ -1,0 +1,603 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const window = {};
+runInNewContext(readFileSync(new URL('../shared/components/bubble-battle/adventure.js', import.meta.url), 'utf8'), { window });
+const { course, worlds, bosses, chats, items, foeX } = window.GNAdventure;
+const dt = 1 / 60;
+
+// Advance the same public simulation as the TV, without a renderer or a clock.
+// Place actors at features of the generated course to isolate each challenge.
+function game(count = 2, settings = {}, seed = 5821) {
+  const players = [], awards = [];
+  const g = {
+    time: 0, seed, players, settings: { mode: 'adventure', ...settings },
+    score(p, points, label) {
+      assert.ok(!p.resting);
+      p.score += points;
+      awards.push({ id: p.id, points, label });
+    },
+  };
+  const mode = window.GNPartyModes.adventure(g);
+  let seq = 0;
+  function join() {
+    const id = ++seq;
+    const p = { id: 'id' + id, name: '玩家' + id, dx: 0, dy: 0, score: 0, resting: false };
+    players.push(p);
+    mode.join(p);
+    return p;
+  }
+  function leave(p) {
+    mode.leave(p);
+    players.splice(players.indexOf(p), 1);
+  }
+  function advance(seconds = dt) {
+    for (let i = 0; i < Math.round(seconds / dt); i++) {
+      g.time += dt;
+      mode.step(dt);
+    }
+  }
+  function act(p, key, x = 0) { return mode.control(p, key, { x, y: 0 }); }
+  for (let i = 0; i < count; i++) join();
+  advance();
+  return { ...mode, join, leave, advance, act, players, awards, g };
+}
+
+function at(p, x, y, ground = -1) {
+  Object.assign(p, { x, y, ground, dx: 0, dy: 0, vx: 0, vy: 0 });
+}
+
+function finish(p, { scene }) {
+  const { blocks, end } = scene().map;
+  at(p, end + 10, blocks.at(-1).y, blocks.length - 1);
+}
+
+test('the phone can reconstruct each world and its moving terrain from the full TV snapshot', () => {
+  for (const world of Object.keys(worlds)) {
+    const { players, scene, snapshot, advance } = game(20, { world, difficulty: 'hard' });
+    assert.equal(new Set(players.map(p => p.x + '/' + p.y)).size, 20);
+    const full = snapshot(true), compact = snapshot(false);
+    assert.equal(full.world, world);
+    assert.deepEqual(course(full.seed, full.zone, full.world, full.level, full.bid), scene().map);
+    assert.ok(compact.q > full.q);
+    assert.equal(compact.actors.length, players.length);
+    compact.actors.forEach((row, i) => assert.deepEqual(row, full.actors[i].slice(0, row.length)));
+    assert.ok(JSON.stringify(compact).length < JSON.stringify(full).length);
+    assert.doesNotMatch(JSON.stringify(full), /玩家/);
+    advance(.8);
+    assert.ok(players.every(p => Number.isFinite(p.x + p.y) && !p.bubble));
+    assert.ok(players.every(p => p.score === 0), 'no free coins on spawn');
+  }
+  assert.notDeepEqual(course(13, 1, 'forest', 1), course(42, 1, 'forest', 1));
+});
+
+test('random biome rotation visits every world per cycle without changing phone terrain', () => {
+  for(const seed of [0, 64, 515, 13245]) {
+    const visited = new Set();
+    for(let zone=1; zone<=16; zone++) {
+      const level = course(seed, zone, 'random', 1, 0);
+      assert.deepEqual(level, course(seed, zone, level.world, 1, 0));
+      visited.add(level.world);
+      if(zone%8===0) { assert.equal(visited.size, 8); visited.clear(); }
+    }
+  }
+});
+
+test('TV name visibility follows live configuration without changing the course', () => {
+  const { draw, configure, scene } = game();
+  const camera = scene().camera, map = scene().map;
+  const options = [];
+  window.GNAdventureArt = (_, state, config) => {
+    assert.equal(state.map, map);
+    assert.equal(config.left, camera);
+    options.push(config.names);
+  };
+  try {
+    const c = { save() {}, translate() {}, restore() {} };
+    draw(c);
+    configure({ tvNames: 'off' });
+    draw(c);
+    assert.deepEqual(options, ['all', 'off']);
+  } finally { delete window.GNAdventureArt; }
+});
+
+test('staggered arrivals, a replacement and a returning player keep distinct starting spots', () => {
+  const { advance, players, join, leave, act } = game(1);
+  const spots = () => new Set(players.map(p => Math.round(p.x) + '/' + Math.round(p.y))).size;
+  while (players.length < 20) { join(); advance(.5); }
+  assert.equal(spots(), 20);
+  const original = [players[1].x, players[1].y];
+  leave(players[1]);
+  const replacement = join();
+  advance();
+  assert.deepEqual([replacement.x, replacement.y], original);
+  assert.equal(spots(), 20);
+  replacement.resting = true;
+  advance();
+  replacement.resting = false;
+  act(replacement, 'move');
+  advance();
+  assert.equal(spots(), 20);
+});
+
+test('a solo player cannot fall behind the camera on solid ground at the start', () => {
+  const { advance, players: [p], scene } = game(1);
+  p.dx = -1;
+  advance(2);
+  assert.equal(scene().camera, 0);
+  assert.equal(p.ground, 0);
+  assert.ok(!p.behind && !p.bubble);
+});
+
+test('a long A press jumps higher than a tap; a lost release cannot latch a later jump', () => {
+  function jump(tap) {
+    const { players: [p], act, advance } = game(1);
+    const start = p.y;
+    assert.ok(act(p, 'a'));
+    if (tap) act(p, 'upA');
+    let top = p.y;
+    for (let i = 0; i < 75; i++) {
+      advance();
+      top = Math.min(top, p.y);
+    }
+    assert.equal(p.y, start);
+    assert.ok(!p.downA);
+    assert.ok(act(p, 'a'));
+    advance();
+    assert.ok(p.vy < 0);
+    return start - top;
+  }
+  const low = jump(true), high = jump(false);
+  assert.ok(low > 0 && high > low);
+});
+
+test('one complete hard course is traversable from spawn with ordinary run, jump and attack inputs', () => {
+  const { players: [p], act, scene, advance } = game(1, { world: 'forest', difficulty: 'hard' }, 0);
+  const { map } = scene();
+  const walls = map.blocks.filter(b => b.type === 'wall');
+  for (let frame = 0; frame < 90 * 60 && scene().phase === 'race'; frame++) {
+    p.dx = 1;
+    const ground = map.blocks[p.ground];
+    const edge = ground && ['land', 'lift', 'belt', 'spring', 'bridge'].includes(ground.type) &&
+      ground.x + ground.w - p.x <= 13;
+    const wall = walls.some(b => b.x > p.x && b.x - p.x < 75 && p.y > b.y);
+    if (ground && !p.bubble && (edge || wall)) {
+      act(p, 'upA');
+      act(p, 'a');
+    }
+    if (frame % 45 === 0 && act(p, 'b')) act(p, 'upB');
+    advance();
+    assert.ok(Number.isFinite(p.x + p.y));
+  }
+  assert.equal(scene().phase, 'show', 'stalled at x=' + Math.round(p.x));
+  assert.equal(scene().show.first, p.name);
+});
+
+function neighbours(prank = 'party') {
+  const stage = game(2, { prank });
+  stage.advance(2); // wait out spawn protection
+  const [p, q] = stage.players;
+  at(p, 200, 352, 0);
+  at(q, 240, 352, 0);
+  return { ...stage, p, q };
+}
+
+test('each world has its own six-section path and a reachable finish across all three difficulties', () => {
+  const routes = new Set();
+  for (const world of Object.keys(worlds)) {
+    for (const difficulty of ['easy','normal','hard']) {
+      // Two playing styles: stay low when possible, or jump off every
+      // platform. A fixed seed makes the challenge reproducible.
+      const reachable = [false, true].some(high => {
+        const { players:[p], act, scene, advance } = game(1, {world, difficulty}, 0);
+        const m = scene().map;
+        assert.equal(m.sections.length, 6);
+        routes.add(m.sections.map(s => s.kind).join('/'));
+        assert.equal(m.flags.length, 3);
+        assert.ok(m.gifts.length<=5);
+        const walls = m.blocks.filter(b => b.type==='wall');
+        for (let f=0; f<60*100 && scene().phase==='race'; f++) {
+          p.dx=1;
+          const b=m.blocks[p.ground];
+          const wall=walls.some(b=>b.x>p.x && b.x-p.x<75 && p.y>b.y);
+          if (b && !p.bubble && (high || ['land','belt','bridge','spring'].includes(b.type)) &&
+            (b.x+b.w-p.x<16 || wall)) {
+            act(p,'upA');act(p,'a');
+          }
+          if (f%30===0 && act(p,'b')) act(p,'upB');
+          advance();
+        }
+        return scene().phase==='show';
+      });
+      assert.ok(reachable, world+' '+difficulty);
+    }
+  }
+  assert.equal(routes.size, Object.keys(worlds).length);
+});
+
+test('hitting a hanging bell from below spends it once on both screens', () => {
+  const {players:[p],act,scene,snapshot,advance,awards} = game(1, {world:'forest'});
+  const {blocks} = scene().map;
+  const i=blocks.findIndex(b=>b.type==='bell'), b=blocks[i];
+  const ground=blocks.findIndex(g=>g.type==='land' && g.x<b.x && g.x+g.w>b.x+b.w);
+  for(let attempt=0;attempt<2;attempt++){
+    at(p,b.x+23,blocks[ground].y,ground);
+    act(p,'upA');act(p,'a');advance(1.1);
+    assert.ok(snapshot(true).off.includes('r'+i));
+  }
+  assert.equal(awards.filter(a=>a.label==='響鈴 +3').length,1);
+});
+
+test('game events select the same new poses on TV and in the phone snapshot', () => {
+  const {p,q,act,advance,snapshot,g}=neighbours();
+  function check(player,action){
+    advance();
+    const row=snapshot(true).actors.find(r=>r[0]===player.id);
+    assert.equal(row[9],player.facing);
+    assert.equal(window.GNAdventure.poses[row[10]],action);
+    assert.equal(player.pose,action);
+    assert.ok(Number.isFinite(row[11]));
+  }
+  assert.ok(act(p,'chat',3));check(p,'wave');
+  p.pack=2;assert.ok(act(p,'item'));check(p,'use');
+  advance(.65);assert.ok(act(p,'c'));check(p,'carry');check(q,'carried');
+  assert.ok(act(q,'a'));check(q,'escape');
+  act(q,'a');act(q,'a');advance(.8);
+  at(q,p.x+14,352);q.bubble=true;q.fell=g.time-1;
+  check(p,'rescue');assert.equal(q.bubble,false);
+  advance(.6);p.dx=1;assert.ok(act(p,'b'));check(p,'charge');
+  p.dx=-1;assert.ok(act(p,'upB'));p.dx=1;check(p,'push');assert.equal(p.facing,-1);
+});
+
+test('B charges before release, auto-releases if interrupted and respects cooperative play', () => {
+  function push(duration, prank) {
+    const { act, advance, p, q } = neighbours(prank);
+    assert.ok(act(p, 'b'));
+    advance(duration);
+    assert.equal(q.vx, 0);
+    assert.ok(act(p, 'upB'));
+    assert.equal(act(p, 'upB'), false);
+    return q.vx;
+  }
+  const tap = push(.05), held = push(.85);
+  assert.ok(tap > 0 && held > tap);
+  assert.equal(push(.85, 'coop'), 0);
+  assert.ok(push(.85, 'chaos') > held);
+  const { act, advance, p, q } = neighbours();
+  act(p, 'b');
+  advance(1.5);
+  assert.ok(q.x > 240);
+  assert.equal(act(p, 'upB'), false);
+});
+
+test('C puts a rider down safely without direction, or throws in the aimed direction', () => {
+  for (const dx of [0, -1, 1]) {
+    const { act, p, q, advance } = neighbours();
+    assert.ok(act(p, 'c'));
+    advance(.3);
+    assert.ok(q.lifted === p && p.rider === q && q.y < p.y);
+    assert.equal(act(q, 'b'), false);
+    p.dx = dx;
+    assert.ok(act(p, 'c'));
+    assert.ok(!p.rider && !q.lifted);
+    assert.equal(Math.sign(q.vx), dx);
+    if (dx) assert.ok(q.vy < 0);
+    else {
+      advance(.5);
+      assert.ok(q.ground >= 0 && !q.bubble);
+    }
+  }
+});
+
+test('a neutral put-down and a rescue on an upper ledge keep teammates together', () => {
+  const { p, q, advance, act, scene } = neighbours();
+  const ledge = scene().map.blocks[2];
+  at(p, ledge.x + 60, ledge.y, 2);
+  at(q, p.x + 40, ledge.y, 2);
+  assert.ok(act(p, 'c'));
+  advance(.3);
+  assert.ok(act(p, 'c'));
+  advance(.4);
+  assert.equal(q.ground, p.ground);
+  assert.equal(q.y, ledge.y);
+
+  at(q, p.x, 500);
+  advance();
+  assert.ok(q.bubble);
+  assert.ok(act(q, 'a'));
+  advance(2.5);
+  assert.ok(!q.bubble);
+  assert.equal(q.ground, p.ground);
+  assert.equal(q.y, ledge.y);
+});
+
+test('three A presses, leaving, resting, timeout and switching to cooperative rules free both actors', () => {
+  for (const reason of ['escape', 'leave', 'rest', 'timeout', 'configure']) {
+    const { act, p, q, advance, leave, configure } = neighbours();
+    assert.ok(act(p, 'c'));
+    advance(.3);
+    if (reason === 'escape') {
+      for (let i = 0; i < 3; i++) {
+        act(q, 'a'); act(q, 'upA');
+        if (i < 2) assert.ok(q.lifted);
+      }
+    } else if (reason === 'leave') leave(q);
+    else if (reason === 'rest') p.resting = true;
+    else if (reason === 'timeout') advance(3);
+    else configure({ prank: 'coop' });
+    advance();
+    assert.ok(!p.rider && !q.lifted, reason);
+  }
+});
+
+test('only the opt-in chat allows cooperative carrying, and consent expires', () => {
+  for (const wait of [.25, 6]) {
+    const { act, advance, p, q, snapshot } = neighbours('coop');
+    assert.equal(act(p, 'c'), false);
+    assert.equal(act(q, 'chat', 0), false);
+    assert.equal(act(q, 'chat', chats.length), false);
+    assert.ok(act(q, 'chat', chats.indexOf('拋我上去！')));
+    assert.equal(act(q, 'chat', 1), false);
+    advance(.1);
+    assert.equal(snapshot(false).actors[1][3], 4);
+    advance(wait);
+    assert.equal(act(p, 'c'), wait < 1);
+    advance(3);
+    assert.equal(snapshot(false).actors[1][3], 0);
+  }
+});
+
+test('a bystander cannot block a willing teammate in a crowd', () => {
+  const { p, q, act, join, advance } = neighbours('coop');
+  const bystander = join();
+  advance(2);
+  at(bystander, 210, 352, 0);
+  assert.ok(act(q, 'chat', 4));
+  assert.ok(act(p, 'c'));
+  assert.equal(p.rider, q);
+  assert.ok(!bystander.lifted);
+});
+
+test('falling becomes a rescue bubble; A and B help it return and the rescuer earns credit', () => {
+  const { players: [p, friend], act, advance, snapshot } = game();
+  at(p, 458, 480);
+  advance();
+  assert.ok(p.bubble);
+  assert.ok(act(p, 'b'));
+  assert.ok(act(p, 'a'));
+  advance();
+  assert.equal(snapshot(false).actors[0][3], 1);
+  advance(2);
+  assert.ok(!p.bubble && p.ground >= 0);
+  assert.ok(friend.score > 0 && p.score === 0);
+});
+
+test('a team wipe returns everyone to safe ground without free scores, even after a late join', () => {
+  const { players, advance, join, awards } = game(19);
+  join();
+  const before = awards.length;
+  players.forEach((p, i) => at(p, 100 + 17 * i, 500));
+  advance();
+  assert.ok(players.every(p => p.bubble));
+  advance(2);
+  assert.ok(players.every(p => !p.bubble && p.ground >= 0));
+  assert.equal(awards.length, before);
+});
+
+test('the furthest flag reached survives a wipe even before the camera catches up', () => {
+  for (const world of Object.keys(worlds)) {
+    const { scene, advance, players, awards } = game(20, { world });
+    const { flags, blocks } = scene().map;
+    for (const flag of flags.slice(1)) {
+      const floor = blocks.findIndex(b => b.x <= flag.x && flag.x < b.x + b.w && b.y === flag.y);
+      assert.ok(floor >= 0);
+      for (const p of players) at(p, flag.x, flag.y, floor);
+      advance();
+      for (const p of players) at(p, flag.x, 500);
+      advance(2);
+      assert.ok(players.every(p => !p.bubble && p.ground === floor), world + ' flag at ' + flag.x);
+      assert.equal(new Set(players.map(p => p.x)).size, 20, 'players stacked on ' + world);
+      assert.equal(awards.length, 0, 'checkpoint granted points in ' + world);
+    }
+    const runner = players[0];
+    runner.dx = 1;
+    advance(1);
+    assert.ok(runner.score > 0, 'can still collect coins after moving');
+  }
+});
+
+test('each gift is collected once; a heart can rescue teammates, other powers expire', () => {
+  for (let kind = 1; kind < items.length; kind++) {
+    const stage = Array.from({ length: 8 }, (_, seed) => game(2, {}, seed))
+      .find(s => s.scene().map.gifts.some(gift => gift.item === kind));
+    assert.ok(stage);
+    const { scene, players: [p, q], advance, act, snapshot } = stage;
+    const gift = scene().map.gifts.find(g => g.item === kind);
+    at(p, gift.x, gift.y + 24);
+    advance();
+    assert.equal(snapshot(false).actors[0][2], kind);
+    if (items[kind] === '愛心') { at(q, 200, 500); advance(); }
+    assert.ok(act(p, 'item'));
+    assert.equal(act(p, 'item'), false);
+    advance();
+    assert.ok(!p.pack && !q.bubble);
+    if (items[kind] !== '愛心') {
+      assert.equal(p.power, kind);
+      advance(9);
+      assert.equal(p.power, 0);
+    }
+  }
+});
+
+test('defeated enemies and collected coins cannot pay twice', () => {
+  const { players: [p], scene, advance, act } = game(1);
+  const { map } = scene();
+  const c = map.coins[0];
+  at(p, c.x, c.y + 21);
+  advance();
+  const first = p.score;
+  assert.ok(first > 0);
+  advance();
+  assert.equal(p.score, first);
+  const foe = map.foes[0];
+  at(p, foeX(foe, scene().time), foe.y);
+  assert.ok(act(p, 'b') && act(p, 'upB'));
+  assert.ok(p.score > first);
+  const defeated = p.score;
+  advance(.8);
+  const before = p.score;
+  assert.ok(before >= defeated);
+  at(p, foeX(foe, scene().time), foe.y);
+  assert.ok(act(p, 'b') && act(p, 'upB'));
+  assert.equal(p.score, before);
+});
+
+test('crossing the finish rewards the leader once, waits for teammates then advances together', () => {
+  const stage = game(3);
+  const { players: [p, q, rest], act, advance, scene } = stage;
+  rest.resting = true;
+  finish(p, stage);
+  advance();
+  assert.ok(p.score > 0 && scene().remaining > 0);
+  const first = p.score;
+  assert.equal(act(p, 'a'), false);
+  advance(.5);
+  assert.equal(p.score, first);
+  finish(q, stage);
+  advance();
+  assert.ok(q.score > 0 && q.score < first && !rest.score);
+  assert.equal(scene().phase, 'show');
+  assert.equal(scene().show.first, p.name);
+  advance(3.5);
+  assert.equal(scene().phase, 'race');
+  assert.equal(scene().map.zone, 2);
+  assert.equal(p.score, first);
+  assert.ok(act(p, 'a'));
+});
+
+test('the finish gate will not wait forever for a teammate who stayed behind', () => {
+  const stage = game();
+  const { players: [p, q], advance, scene } = stage;
+  finish(p, stage);
+  advance();
+  const wait = scene().remaining;
+  assert.ok(wait > 0);
+  advance(wait + .5);
+  assert.equal(scene().phase, 'show');
+  assert.equal(scene().show.first, p.name);
+  assert.equal(q.score, 0);
+});
+
+function beatBoss(stage) {
+  const { players: [p], act, advance, scene } = stage;
+  const { map, boss } = scene();
+  const consoleX = [110, 320, 704, 915];
+  for (let frame = 0; frame < 60 * 30 && scene().phase === 'boss'; frame++) {
+    if (boss.id === 1 || boss.id === 4) {
+      // Approach the boss and strike as it moves past.
+      at(p, boss.x, boss.y);
+      if (act(p, 'b')) act(p, 'upB');
+    } else if (boss.id === 2) {
+      // Pick a fresh fruit and deliver it. Never edit the item inventory or HP.
+      const i = map.gifts.findIndex((_, j) => !scene().off.has('g' + j));
+      if (p.fruit) at(p, boss.x, boss.y);
+      else if (i >= 0) at(p, map.gifts[i].x, map.gifts[i].y + 24);
+    } else if (boss.id === 3) {
+      const x = consoleX.find((_, j) => !(boss.switches & (1 << j)));
+      at(p, x, map.blocks[0].y, 0);
+    } else if (boss.id === 5) {
+      at(p, boss.x < 512 ? 60 : 968, map.blocks[0].y, 0);
+    }
+    advance();
+  }
+  assert.equal(scene().phase, 'show', 'stalled at ' + bosses[boss.id - 1]);
+  assert.equal(boss.hp, 0);
+  assert.ok(scene().show.title.includes(bosses[boss.id - 1]));
+}
+
+test('the boss cycle includes all five mechanics, rewards the whole team and starts again', () => {
+  const stage = game(2, { bossEvery: 2, prank: 'chaos' });
+  const { scene, players, advance, act, snapshot } = stage;
+  for (let zone = 1; zone <= (bosses.length + 1) * 2; zone++) {
+    assert.equal(scene().phase, 'race');
+    assert.equal(scene().map.zone, zone);
+    players.forEach(p => finish(p, stage));
+    advance();
+    if (zone % 2 === 0) {
+      assert.equal(scene().phase, 'boss');
+      assert.equal(scene().boss.id, 1 + (zone / 2 - 1) % bosses.length);
+      assert.equal(snapshot(true).b[2], scene().boss.max);
+      assert.equal(act(players[0], 'c'), false);
+      const scores = players.map(p => p.score);
+      beatBoss(stage);
+      players.forEach((p, i) => assert.ok(p.score > scores[i]));
+    }
+    assert.equal(scene().phase, 'show');
+    advance(3.2);
+  }
+});
+
+test('world and difficulty changes wait for the next zone, including a pending boss fight', () => {
+  const stage = game(1, { world: 'forest', difficulty: 'easy', bossEvery: 2 });
+  const { players: [p], scene, advance, configure } = stage;
+  finish(p, stage); advance(3.5);
+  assert.equal(scene().map.zone, 2);
+  configure({ world: 'snow', difficulty: 'hard', bossEvery: 2 });
+  finish(p, stage); advance();
+  assert.equal(scene().phase, 'boss');
+  assert.equal(scene().map.world, 'forest');
+  assert.equal(scene().map.level, 0);
+  beatBoss(stage); advance(3.5);
+  assert.equal(scene().map.zone, 3);
+  assert.equal(scene().map.world, 'snow');
+  assert.equal(scene().map.level, 2);
+});
+
+test('boss attacks are signalled before they start, and a 20-player party can damage the boss', () => {
+  const stage = game(20, { bossEvery: 2 });
+  const { scene, players, advance, act } = stage;
+  for (let zone = 1; zone <= 2; zone++) {
+    players.forEach(p => finish(p, stage));
+    advance();
+    if (zone === 1) advance(3.1);
+  }
+  const { boss } = scene();
+  let warned = false;
+  for (let i = 0; i < 5 * 60 && !boss.wave; i++) {
+    advance();
+    if (boss.warning) warned = true;
+  }
+  assert.ok(warned && boss.wave);
+  assert.ok(new Set(players.map(p => p.x + '/' + p.y)).size > 1);
+  const [p] = players;
+  at(p, boss.x, boss.y);
+  assert.ok(act(p, 'b'));
+  assert.ok(act(p, 'upB'));
+  assert.ok(boss.hp < boss.max);
+});
+
+test('a 20-player team has to move to trigger the gear boss switches', () => {
+  const stage = game(20, { bossEvery: 2 });
+  const { players, scene, advance, awards } = stage;
+  for (let zone = 1; zone <= 6; zone++) {
+    players.forEach(p => finish(p, stage));
+    advance();
+    if (zone === 6) break;
+    if (scene().boss) beatBoss(stage);
+    advance(3.2);
+  }
+  const { boss } = scene(), before = awards.length;
+  assert.equal(boss.id, 3);
+  advance(.5);
+  assert.equal(boss.switches, 0);
+  assert.equal(boss.hp, 4);
+  assert.equal(awards.length, before);
+  players[0].dx = 1;
+  advance(.3);
+  assert.equal(boss.switches, 1);
+  assert.equal(boss.hp, 3);
+});
+
+

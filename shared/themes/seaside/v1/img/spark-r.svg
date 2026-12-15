@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="66" viewBox="0 0 42 66" stroke-linecap="round" stroke-linejoin="round">
+  <title>浪花</title>
+  <g stroke="#145967" stroke-width="3">
+    <path d="M3 33Q8 7 23 4C38 2 38 17 27 23Q17 30 3 33Z" fill="#4acbc5"/>
+    <path d="M9 46Q28 33 37 43C46 56 23 60 9 46Z" fill="#89e5d9"/>
+    <circle cx="11" cy="59" r="4.5" fill="#fffce2"/>
+  </g>
+  <path d="M23 11L19 14M32 46L28 45" stroke="#fff" stroke-width="4"/>
+</svg>

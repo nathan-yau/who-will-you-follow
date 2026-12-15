@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="576" viewBox="0 0 1024 576" stroke-linecap="round" stroke-linejoin="round">
+  <title>海邊小電視</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a4e4f1"/><stop offset="1" stop-color="#fffce2"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#46c2c6"/><stop offset="1" stop-color="#b7f4da"/>
+    </linearGradient>
+    <g id="cloud" fill="#fffaf0" opacity=".95">
+      <path d="M0 42Q-6 17 25 20Q43-19 69 0Q79 4 83 23Q121 14 117 43Q108 54 55 51Q-4 51 0 42"/>
+    </g>
+  </defs>
+  <rect width="1024" height="330" fill="url(#sky)"/>
+  <use href="#cloud" x="20" y="95"/>
+  <use href="#cloud" x="894" y="132"/>
+  <path d="M126 183q11-11 18 1q1-10 17-11M139 197q8-8 14 1q2-8 13-8M783 77q15-9 20 3q9-16 27-12" fill="none" stroke="#539295" stroke-width="3.5"/>
+  <rect y="298" width="1024" height="278" fill="#ffe7b2"/>
+  <path d="M0 298H1024V393Q935 419 820 390T605 388T408 395T210 391T0 400Z" fill="url(#sea)"/>
+  <path d="M0 400Q95 360 210 391T408 395T605 388T820 390T1024 393" fill="none" stroke="#fffbed" stroke-width="11"/>
+  <path d="M2 317l72-4m-23 34 36 1m31-22 42 2m30 30 51 1m599-17 31-2m47-30 62 3m-25 45 54-2" stroke="#fff9de" opacity=".8" stroke-width="4"/>
+  <g fill="#d79c5c" opacity=".68">
+    <ellipse cx="170" cy="437" rx="5" ry="3"/><ellipse cx="182" cy="434" rx="3" ry="2"/>
+    <ellipse cx="811" cy="525" rx="6" ry="3"/><ellipse cx="831" cy="533" rx="3" ry="2"/>
+    <ellipse cx="423" cy="554" rx="4" ry="2"/><ellipse cx="414" cy="550" rx="2" ry="2"/>
+    <ellipse cx="978" cy="443" rx="6" ry="3"/><ellipse cx="984" cy="435" rx="3" ry="2"/>
+  </g>
+  <g stroke="#316d71">
+    <!-- Tiny sailboat on the horizon -->
+    <g transform="translate(864 294)">
+      <path d="M0 0V-90" stroke-width="4"/>
+      <path d="M-7-82L-7-7L-54-7Z" fill="#fff8e9" stroke-width="3"/>
+      <path d="M7-65L51-7H7Z" fill="#ffc467" stroke-width="3"/>
+      <path d="M-64 0H64L48 15H-45Z" fill="#ff8c6b" stroke-width="3"/>
+      <path d="M-47 17q12-5 24 0t24 0t24 0t24 0" stroke="#fffce9" stroke-width="4" fill="none"/>
+    </g>
+    <g transform="translate(116 235) rotate(-12)">
+      <path d="M0-13V218" stroke="#ad6d46" stroke-width="11"/>
+      <path d="M0-14V218" stroke="#f7bb78" stroke-width="6"/>
+      <path d="M-134 56C-110-21 110-21 134 56V66Q118 87 91 66Q71 84 45 66Q17 87 0 66Q-20 87-45 66Q-70 83-91 66Q-118 87-134 66Z" fill="#fff6df" stroke-width="4"/>
+      <path d="M-132 56Q-106 0-18 0Q-72 10-91 66Q-118 87-132 65ZM132 56Q106 0 18 0Q72 10 91 66Q118 87 132 65ZM-45 66Q-37 24-4 0H4Q37 24 45 66Q17 87 0 66Q-20 87-45 66Z" stroke="none" fill="#ff8a6a"/>
+      <path d="M-128 51Q0 36 128 51" stroke="#e5a663" stroke-width="3" fill="none"/>
+      <circle r="8" cy="-2" fill="#ffb849" stroke-width="3"/>
+    </g>
+  </g>
+  <ellipse cx="511" cy="525" rx="336" ry="19" fill="#e7b77b" opacity=".6"/>
+  <g stroke="#235a66" stroke-width="6">
+    <!-- Saltwater blue television cabinet -->
+    <path d="M313 466L296 521Q296 530 330 525L359 469M664 469L695 525Q729 530 729 520L712 465Z" fill="#ce8351"/>
+    <path d="M511 103L441 36M511 103L587 35" stroke-width="8"/>
+    <circle cx="440" cy="35" r="12" fill="#ff8a6a"/>
+    <circle cx="588" cy="34" r="12" fill="#ff8a6a"/>
+    <path d="M468 102A44 37 0 0 1 556 102Z" fill="#ffbd59"/>
+    <rect x="213" y="91" width="602" height="408" rx="68" fill="#148b96"/>
+    <rect x="213" y="91" width="602" height="393" rx="68" fill="#6ad1c5"/>
+    <path d="M231 160Q233 106 286 106H729" stroke="#b7f4dc" fill="none" stroke-width="7"/>
+    <rect x="247" y="121" width="482" height="352" rx="44" fill="#fffaf0"/>
+    <path d="M255 170Q256 129 294 129H675" stroke-width="9" stroke="#f5d5a4" fill="none"/>
+    <circle cx="771" cy="178" r="25" fill="#ff9569"/>
+    <circle cx="771" cy="251" r="25" fill="#ffcf66"/>
+    <path d="M760 189l22-22M771 236v30M757 333h28m-28 17h28m-28 17h28m-28 17h28m-28 17h28"/>
+    <circle cx="771" cy="435" r="8" fill="#f75d4b" stroke-width="3"/>
+  </g>
+  <ellipse cx="139" cy="539" rx="92" ry="10" fill="#e6b675"/>
+  <g transform="translate(130 460) scale(1.3)"><g transform="rotate(-23)" fill="none">
+    <circle r="44" stroke="#205c66" stroke-width="34"/>
+    <circle r="44" stroke="#fff8e8" stroke-width="26"/>
+    <circle r="44" stroke="#fc7758" stroke-width="26" stroke-dasharray="33 36.11" stroke-linecap="butt"/>
+    <circle r="44" stroke="#fff" opacity=".27" stroke-width="14"/>
+  </g></g>
+  <g transform="translate(195 532) rotate(12) scale(.76)"><g stroke-linejoin="round">
+    <path d="M-4-32Q0-43 5-32L14-12L34-10Q44-9 36-1L20 12L24 31Q25 41 16 35L0 24L-16 35Q-25 41-23 31L-19 12L-35-1Q-44-10-34-11L-13-12Z" fill="#ffbc50" stroke="#97502c" stroke-width="3.5"/>
+    <path d="M0-24L0-10M-25-4L-10 1M25-4L10 1M-15 24L-7 12M15 24L7 12" stroke-dasharray=".5 7" stroke-width="4.5" stroke="#fff0af" stroke-linecap="round"/>
+    <circle r="5.5" cy="4" fill="#f4903b"/>
+  </g></g>
+  <g transform="translate(911 481) rotate(15) scale(1.35)"><g stroke="#924632" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-21 13Q-28 33-10 28L0 25L10 28Q28 33 21 13" fill="#ef8964" stroke-width="3"/>
+    <path d="M-6 22Q-41 10-39-5Q-39-13-31-13Q-29-25-17-22Q-11-31 0-26Q13-31 18-21Q32-23 32-12Q40-10 38-2Q36 10 7 22Q0 25-6 22Z" fill="#ffa77d" stroke-width="3.3"/>
+    <path d="M-30-11Q-27 3-10 17M-16-19L-5 15M0-23V15M17-18L5 15M30-10Q27 3 11 17" stroke="#d86d4a" stroke-width="3" fill="none"/>
+    <path d="M-23-14L-20-7M-9-20L-7-12M8-20L7-13M24-13L20-5" fill="none" stroke="#ffdfba" stroke-width="4.4"/>
+  </g></g>
+  <g transform="translate(854 507) rotate(-23) scale(.86)"><g stroke="#924632" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-21 13Q-28 33-10 28L0 25L10 28Q28 33 21 13" fill="#ef8964" stroke-width="3"/>
+    <path d="M-6 22Q-41 10-39-5Q-39-13-31-13Q-29-25-17-22Q-11-31 0-26Q13-31 18-21Q32-23 32-12Q40-10 38-2Q36 10 7 22Q0 25-6 22Z" fill="#ffa77d" stroke-width="3.3"/>
+    <path d="M-30-11Q-27 3-10 17M-16-19L-5 15M0-23V15M17-18L5 15M30-10Q27 3 11 17" stroke="#d86d4a" stroke-width="3" fill="none"/>
+    <path d="M-23-14L-20-7M-9-20L-7-12M8-20L7-13M24-13L20-5" fill="none" stroke="#ffdfba" stroke-width="4.4"/>
+  </g></g>
+  <g stroke="#8ba95a" stroke-width="8" fill="none"><path d="M996 555Q986 505 960 491M999 555Q991 501 1014 483M996 555Q986 527 949 535"/></g>
+</svg>

@@ -1,22 +1,21 @@
-@font-face { font-family: 'Huninn TV'; src: url('../fonts/huninn-subset.woff2?v=1') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-/* 大電視 — TV. The meadow look: sage green + cream, hand-drawn kawaii scenery, rounded cream cards, dark brown text, the same fonts.
+/* 大電視 — TV. The active theme supplies the typeface, artwork and palette.
    The question (picture on top, text below, never cropped) and every TV screen sit inside the scenery's "box" (the TV screen by default).
    No scores, no timer. 1024 x 576 stage scaled to fit, no scrolling, nothing fixed.
-   The scenery is ONE variable (--bt-bg, set by tv.js from the host's choice: tvframe / audience / stage); the box is --bx/--by/--bw/--bh. */
+   The host chooses the box using --bx/--by/--bw/--bh. Switching packs only replaces the artwork. */
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #fef3e1; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--gn-bg, #fef3e1); }
 body { font-family: var(--gn-font); color: var(--gn-ink); }
 [hidden] { display: none !important; }
-.tv { position: absolute; inset: 0; overflow: hidden; background: #fef3e1; }
+.tv { position: absolute; inset: 0; overflow: hidden; background: var(--gn-bg, #fef3e1); }
 .tv-stage {
   --k: 1; position: absolute; left: 50%; top: 50%; width: 1024px; height: 576px; transform: translate(-50%, -50%) scale(var(--k)); transform-origin: 50% 50%; overflow: hidden;
-  --bt-bg: url('../img/bg-audience.jpg'); background: var(--bt-bg) center bottom / cover no-repeat, #fdf1de;
+  --bt-bg: var(--gn-asset-bg-audience, none);
+  background: var(--bt-bg) center bottom / cover no-repeat, var(--gn-bg, #fdf1de);
   --u: min(var(--bw), calc(var(--bh) * 1.62));
   --bx: 262px; --by: 42px; --bw: 500px; --bh: 308px; --cx: 512px; --cy: 3px;
-  --gn-ink: #45301e; --gn-ink2: #574d40; --gn-muted: #8d877a; --gn-card: #fdfaf1; --gn-card2: #eff3e4; --gn-line: #e6dfcb; --gn-edge: #5e3f26;
-  --gn-accent: #72936a; --gn-accent-d: #5f845a; --gn-accent-ink: #fff; --gn-soft: #e6edda; --gn-hot: #ec8c7b; --gn-gold: #f1c552; --gn-good: #7fae6e; --gn-bad: #e0896f;
-  --gn-shadow: 0 6px 22px rgba(86, 110, 66, 0.18);
 }
+.tv-stage[data-bg="tvframe"] { --bt-bg: var(--gn-asset-bg-tvframe, none); }
+.tv-stage[data-bg="stage"] { --bt-bg: var(--gn-asset-bg-stage, none); }
 .tv-conn { position: absolute; right: 14px; bottom: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--gn-bad); animation: gnpulse 1s infinite; z-index: 90; }
 .bt-c0 { color: #c8503f; } .bt-c1 { color: #3f72b8; } .bt-c2 { color: #4f8f45; } .bt-c3 { color: #b98613; }
 .bt-c4 { color: #7d55b8; } .bt-c5 { color: #cf7420; } .bt-c6 { color: #2f8f95; } .bt-c7 { color: #c25590; }
@@ -27,7 +26,7 @@ body { font-family: var(--gn-font); color: var(--gn-ink); }
 .bt-count, .bt-paused, .bt-end { background: var(--gn-card); border-radius: calc(var(--u) * 0.045); z-index: 6; }
 
 /* a cream card behind the content where the scenery has no TV screen of its own (audience scene: the empty sky above the animals) */
-.bt-card { position: absolute; background: #fffcf4; border: 0; outline: 0; border-radius: 30px; box-shadow: 0 8px 26px rgba(120, 100, 50, 0.14); }
+.bt-card { position: absolute; background: var(--gn-card); border: 0; outline: 0; border-radius: 30px; box-shadow: 0 8px 26px rgba(120, 100, 50, 0.14); }
 
 /* lobby */
 .bt-lobby { gap: calc(var(--u) * 0.02); }
@@ -97,35 +96,35 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 #stage .bt-end__why, #stage .bt-end__who, #stage .bt-end__sub, #stage .bt-over__t, #stage .bt-next__l, #stage .bt-next__t, #stage .bt-next__m, #stage .gn-howto__t, #stage .gn-howto__b { text-align: center; word-break: keep-all; line-break: strict; text-wrap: balance; margin-left: auto; margin-right: auto; }
 #stage .gn-howto__b p { text-align: center; }
 
-/* 封面: big cute title on the meadow sky, before the first 開始 */
+/* 封面: title before the first 開始 */
 .bt-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: calc(var(--u) * 0.03); padding-bottom: calc(var(--u) * 0.12); }
-.bt-cover__t { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.27); line-height: 1.05; letter-spacing: 0.06em; padding-left: 0.06em; color: #6e462d;
-  -webkit-text-stroke: calc(var(--u) * 0.018) #fff8e6; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.012) 0 rgba(120, 90, 50, 0.18); }
-.bt-cover__s { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.065); letter-spacing: 0.3em; padding-left: 0.3em; color: #6e462d;
-  -webkit-text-stroke: calc(var(--u) * 0.008) #fff8e6; paint-order: stroke fill; }
+.bt-cover__t { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.27); line-height: 1.05; letter-spacing: 0.06em; padding-left: 0.06em; color: var(--gn-ink);
+  -webkit-text-stroke: calc(var(--u) * 0.018) var(--gn-card); paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.012) 0 rgba(120, 90, 50, 0.18); }
+.bt-cover__s { margin: 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.065); letter-spacing: 0.3em; padding-left: 0.3em; color: var(--gn-ink);
+  -webkit-text-stroke: calc(var(--u) * 0.008) var(--gn-card); paint-order: stroke fill; }
 
 /* 最終排名: animated rank page (bars grow, numbers count up, the winner gets a crown + glow). Drawn inside the scenery's box, sizes follow the box. */
 .bt-over { align-items: stretch; justify-content: flex-start; }
 .bt-rank { position: absolute; inset: 0; display: flex; flex-direction: column; padding: calc(var(--bh) * 0.03) calc(var(--bw) * 0.035) calc(var(--bh) * 0.03);
   --rh: min(calc(var(--bh) * 0.7 / var(--n)), calc(var(--bh) * 0.19)); --fs: min(calc(var(--rh) * 0.5), calc(var(--u) * 0.058));
-  font-family: 'Huninn TV', var(--gn-font); color: #6e462d; }
+  font-family: 'Huninn TV', var(--gn-font); color: var(--gn-ink); }
 .bt-rank__h { text-align: center; flex: none; height: calc(var(--bh) * 0.2); display: flex; flex-direction: column; justify-content: center; }
-.bt-rank__t { margin: 0; font-weight: 400; font-size: calc(var(--u) * 0.085); line-height: 1.1; letter-spacing: 0.12em; padding-left: 0.12em; color: #6e462d;
-  -webkit-text-stroke: calc(var(--u) * 0.012) #fff8e6; paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.008) 0 rgba(120, 90, 50, 0.18); animation: bt-rk-pop 0.6s cubic-bezier(.2, 1.4, .4, 1) both; }
-.bt-rank__s { margin: calc(var(--u) * 0.006) 0 0; min-height: 1.2em; font-size: calc(var(--u) * 0.045); letter-spacing: 0.08em; color: #6e462d; opacity: 0; transition: opacity 0.5s;
-  -webkit-text-stroke: calc(var(--u) * 0.006) #fff8e6; paint-order: stroke fill; word-break: keep-all; line-break: strict; }
+.bt-rank__t { margin: 0; font-weight: 400; font-size: calc(var(--u) * 0.085); line-height: 1.1; letter-spacing: 0.12em; padding-left: 0.12em; color: var(--gn-ink);
+  -webkit-text-stroke: calc(var(--u) * 0.012) var(--gn-card); paint-order: stroke fill; text-shadow: 0 calc(var(--u) * 0.008) 0 rgba(120, 90, 50, 0.18); animation: bt-rk-pop 0.6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.bt-rank__s { margin: calc(var(--u) * 0.006) 0 0; min-height: 1.2em; font-size: calc(var(--u) * 0.045); letter-spacing: 0.08em; color: var(--gn-ink); opacity: 0; transition: opacity 0.5s;
+  -webkit-text-stroke: calc(var(--u) * 0.006) var(--gn-card); paint-order: stroke fill; word-break: keep-all; line-break: strict; }
 .bt-rank.is-final .bt-rank__s { opacity: 1; animation: bt-rk-pop 0.6s cubic-bezier(.2, 1.4, .4, 1) both; }
 .bt-rank__list { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: calc(var(--rh) * 0.14); }
 .bt-rk { position: relative; display: grid; grid-template-columns: calc(var(--rh) * 0.8) minmax(0, 27%) minmax(0, 1fr) calc(var(--fs) * 1.7) calc(var(--fs) * 3.3); align-items: center; column-gap: calc(var(--rh) * 0.14);
-  height: var(--rh); padding: 0 calc(var(--rh) * 0.2) 0 calc(var(--rh) * 0.1); border-radius: 999px; background: rgba(255, 252, 244, 0.92); border: calc(var(--u) * 0.004 + 1px) solid #fff8e6;
+  height: var(--rh); padding: 0 calc(var(--rh) * 0.2) 0 calc(var(--rh) * 0.1); border-radius: 999px; background: var(--gn-card); border: calc(var(--u) * 0.004 + 1px) solid var(--gn-card);
   box-shadow: 0 calc(var(--u) * 0.005) calc(var(--u) * 0.02) rgba(120, 90, 50, 0.18); opacity: 0; font-size: var(--fs); line-height: 1; }
-.bt-rk__n { justify-self: center; width: calc(var(--rh) * 0.7); height: calc(var(--rh) * 0.7); border-radius: 50%; background: #efe6d2; display: grid; place-items: center; font-size: 0.92em; color: #6e462d;
-  -webkit-text-stroke: calc(var(--u) * 0.003) #fff8e6; paint-order: stroke fill; position: relative; }
-.bt-rk__name { white-space: nowrap; overflow: hidden; color: #6e462d; -webkit-text-stroke: calc(var(--u) * 0.004) #fff8e6; paint-order: stroke fill; }
+.bt-rk__n { justify-self: center; width: calc(var(--rh) * 0.7); height: calc(var(--rh) * 0.7); border-radius: 50%; background: var(--gn-soft); display: grid; place-items: center; font-size: 0.92em; color: var(--gn-ink);
+  -webkit-text-stroke: calc(var(--u) * 0.003) var(--gn-card); paint-order: stroke fill; position: relative; }
+.bt-rk__name { white-space: nowrap; overflow: hidden; color: var(--gn-ink); -webkit-text-stroke: calc(var(--u) * 0.004) var(--gn-card); paint-order: stroke fill; }
 .bt-rk__track { position: relative; height: 62%; border-radius: 999px; background: rgba(110, 70, 45, 0.1); overflow: hidden; }
 .bt-rk__bar { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; border-radius: 999px; transform-origin: 0 50%; transform: scaleX(0); background: var(--bc, #72936a); }
-.bt-rk__v { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; -webkit-text-stroke: calc(var(--u) * 0.005) #fff8e6; paint-order: stroke fill; }
-.bt-rk__sk { font-size: 0.55em; color: #8d6d55; text-align: right; white-space: nowrap; }
+.bt-rk__v { text-align: right; font-weight: 400; font-variant-numeric: tabular-nums; -webkit-text-stroke: calc(var(--u) * 0.005) var(--gn-card); paint-order: stroke fill; }
+.bt-rk__sk { font-size: 0.55em; color: var(--gn-ink2); text-align: right; white-space: nowrap; }
 .bt-rk[data-c="0"] { --bc: #e48b7a; } .bt-rk[data-c="1"] { --bc: #7aa6d9; } .bt-rk[data-c="2"] { --bc: #86b574; } .bt-rk[data-c="3"] { --bc: #e8bf4f; }
 .bt-rk[data-c="4"] { --bc: #b48fe0; } .bt-rk[data-c="5"] { --bc: #ee9a4c; } .bt-rk[data-c="6"] { --bc: #5cb7bb; } .bt-rk[data-c="7"] { --bc: #e283b5; }
 .bt-rk__crown { position: absolute; left: calc(var(--rh) * 0.1 + var(--rh) * 0.4 - var(--rh) * 0.3); top: calc(var(--rh) * -0.42); width: calc(var(--rh) * 0.6); height: calc(var(--rh) * 0.5); opacity: 0; transform: translateY(-60%) rotate(-12deg); z-index: 2; }
@@ -139,9 +138,9 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 /* result feedback (答中 / 跳過 / 作廢 / 已還原): a small pill that never covers the picture or the text, shown for about 1 s.
    audience: top-left, just right of the 類別 label. tvframe / stage: top-right corner of the TV screen / stage. */
 .bt-flash { position: absolute; width: max-content; height: auto; padding: calc(var(--u) * 0.006) calc(var(--u) * 0.024);
-  border-radius: 999px; border: calc(var(--u) * 0.004 + 1px) solid #fff8e6; box-shadow: 0 2px 8px rgba(120, 90, 50, 0.18); }
-.bt-flash span { font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.05); letter-spacing: 0.06em; padding-left: 0.06em; color: #6e462d;
-  -webkit-text-stroke: calc(var(--u) * 0.006) #fff8e6; paint-order: stroke fill; }
+  border-radius: 999px; border: calc(var(--u) * 0.004 + 1px) solid var(--gn-card); box-shadow: 0 2px 8px rgba(120, 90, 50, 0.18); }
+.bt-flash span { font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.05); letter-spacing: 0.06em; padding-left: 0.06em; color: var(--gn-ink);
+  -webkit-text-stroke: calc(var(--u) * 0.006) var(--gn-card); paint-order: stroke fill; }
 .bt-flash.is-undo span { font-size: calc(var(--u) * 0.04); }
 #stage[data-bg="audience"] .bt-flash { left: 10px; right: auto; top: auto; bottom: 8px; }
 #stage[data-bg="audience"] .bt-flash, #stage[data-bg="audience"] .bt-flash.go { padding: 3px 16px; }
@@ -157,4 +156,23 @@ font-size: calc(var(--u) * 0.032); line-height: 1.55; color: var(--gn-ink2); }
 .bt-flash.is-void.go { animation-duration: 1s; }
 
 /* sound hint on the cover (only while audio is still locked; a click anywhere unlocks it) */
-.bt-audiohint { appearance: none; border: 0; background: transparent; cursor: pointer; margin: calc(var(--u) * 0.02) 0 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.035); letter-spacing: 0.12em; color: #6e462d; opacity: 0.6; padding: 4px 12px; }
+.bt-audiohint { appearance: none; border: 0; background: transparent; cursor: pointer; margin: calc(var(--u) * 0.02) 0 0; font-family: 'Huninn TV', var(--gn-font); font-weight: 400; font-size: calc(var(--u) * 0.035); letter-spacing: 0.12em; color: var(--gn-ink); opacity: 0.6; padding: 4px 12px; }
+
+/* Dark packs supply their own full-contrast scenery. */
+:root[data-gn-scheme="dark"] .bt-card { background: var(--gn-card); box-shadow: var(--gn-shadow); }
+/* The empty-deck message uses the active ink on a solid backing. */
+:root[data-gn-scheme="dark"] .bt-play:has(.bt-sr:empty) .bt-content { background: var(--gn-card); border-radius: var(--gn-radius); }
+:root[data-gn-scheme="dark"] :is(.bt-cover__t, .bt-cover__s, .bt-rank, .bt-rank__t, .bt-rank__s, .bt-rk__name, .bt-rk__v, .bt-rk__sk, .bt-audiohint) {
+  color: var(--gn-ink); -webkit-text-stroke-color: var(--gn-card);
+}
+:root[data-gn-scheme="dark"] :is(.bt-cover__s, .bt-rank__s, .bt-audiohint, .bt-next__m, .bt-end__why) { color: var(--gn-cyan); }
+:root[data-gn-scheme="dark"] .bt-audiohint { opacity: 1; }
+:root[data-gn-scheme="dark"] :is(.bt-next__t, .bt-count__who, .bt-end__who) { filter: brightness(1.65); }
+:root[data-gn-scheme="dark"] #stage[data-bg="audience"] .bt-cat { background: var(--gn-card2); }
+:root[data-gn-scheme="dark"] .bt-rk { background: var(--gn-card); border-color: var(--gn-line); }
+:root[data-gn-scheme="dark"] .bt-rk__track { background: var(--gn-soft); }
+:root[data-gn-scheme="dark"] .bt-rank.is-final .is-win { background: var(--gn-card2); border-color: var(--gn-gold); }
+
+/* The shared sign-in page is only needed in the two team modes. */
+.bt-team-qr { position: absolute; left: 16px; bottom: 16px; z-index: 5; width: 132px; margin: 0; padding: 6px; background: white; color: #352a23; border-radius: 16px; font-size: 16px; text-align: center; font-weight: 800; }
+.bt-team-qr img { width: 100%; display: block; }

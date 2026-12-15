@@ -1,71 +1,477 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-gn-game="platform" data-gn-role="admin">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#e9f2e3" />
   <meta name="robots" content="noindex" />
-  <title>主持人 · 遊戲之夜</title>
+  <title>主持人 · 同樂場</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wdth,wght@75..125,300..700&family=Chiron+GoRound+TC:wght@400..700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../platform/css/admin.css?v=1" />
+  <link rel="stylesheet" href="../platform/css/admin.css?v=10" />
+  <script src="../platform/js/group.js?v=4"></script>
+  <script src="../platform/js/qrcode.js?v=1"></script>
+  <script src="../shared/themes/theme.js?v=4"></script>
+  <link rel="stylesheet" href="../shared/themes/surfaces.css?v=2" id="gn-surfaces" />
+  <link rel="stylesheet" href="../platform/css/host.css?v=3" />
+  <link rel="stylesheet" href="../platform/css/settings.css?v=7" />
 </head>
 <body>
-  <!-- Platform admin (遊戲之夜): pick tonight's active game (TV + phones follow), the players of the night,
-       and the shared character roster (add with an uploaded picture / rename / remove). Each game has its own
+  <!-- Platform admin (同樂場): pick the active game (TV + phones follow), the players in this event,
+       and the shared character roster (add / swap icons / rename / remove). Each game has its own
        控制台 (game admin) for running the game itself. -->
   <header class="top">
-    <h1>遊戲之夜 · 主持人</h1>
+    <div class="night-logo" data-gn-art="mark" aria-hidden="true"></div>
+    <h1 id="adminTitle">同樂場</h1>
     <div class="top__right" id="topRight" hidden>
-      <span class="stat" title="已加入人數">玩家 <b id="joined">0</b></span>
-      <button class="iconbtn" id="logout" type="button" title="登出" aria-label="登出">⎋</button>
+      <span class="host-tag" id="hostTag">總控制台</span>
+      <button class="iconbtn" id="menuButton" type="button" aria-label="主持人選單" aria-haspopup="dialog" aria-controls="hostMenu"></button>
     </div>
   </header>
   <main>
     <section class="login card" id="login" hidden>
       <h2>主持人登入</h2>
-      <p>請輸入管理密碼。</p>
+      <p id="adminPrompt">請輸入管理密碼。</p>
       <form id="loginForm" autocomplete="on">
-        <input type="text" name="username" value="admin" autocomplete="username" hidden />
+        <input type="text" id="loginUser" name="username" value="admin" autocomplete="username" hidden />
         <input class="input input--pin" id="pw" type="password" name="password" inputmode="numeric" autocomplete="current-password" placeholder="管理密碼" maxlength="64" required />
         <button class="btn btn--primary" id="loginBtn" type="submit">登入</button>
       </form>
       <p class="login__err" id="loginErr" role="alert"></p>
+      <nav class="group-links" aria-label="群組入口">
+        <a href="../system/">切換群組</a>
+        <a href="../system/#create">建立群組</a>
+        <a href="../system/#login">總管理員</a>
+      </nav>
     </section>
 
     <div id="app" hidden>
-      <section class="sec card" id="secGames">
-        <h2 class="sec__h">今晚遊戲 <small>撳一下揀遊戲，再撳一次確認；TV 同所有手機會一齊轉</small></h2>
-        <div class="games" id="games"></div>
-        <p class="hint" id="nightMsg" role="status"></p>
-      </section>
+      <p class="host-notice" id="systemMsg" role="status"></p>
+      <div data-host-page="home" id="overview">
+        <section class="host-panel night-hero" aria-labelledby="activeTitle">
+          <div class="hero-head">
+            <span class="live-indicator">目前遊戲</span>
+            <button type="button" data-host-go="games">切換遊戲 <i data-host-icon="next"></i></button>
+          </div>
+          <div class="hero-main">
+            <h2 id="activeTitle">載入中…</h2>
+            <span id="activeMode"></span>
+            <img id="heroAvatar" alt="" hidden />
+          </div>
+          <a class="btn btn--primary" id="activeAdmin" aria-disabled="true">進入遊戲控制台 <i data-host-icon="arrow"></i></a>
+        </section>
+        <div class="night-stats">
+          <button class="host-panel metric" type="button" data-host-go="players" id="peopleMetric">
+            <span><i data-host-icon="users"></i><span id="peopleLabel">已選角</span><i data-host-icon="next"></i></span>
+            <strong id="joined">0</strong><span class="unit">人</span>
+            <small id="onlineSummary"></small>
+          </button>
+          <button class="host-panel metric" type="button" data-host-go="characters">
+            <span><i data-host-icon="paw"></i>玩家角色<i data-host-icon="next"></i></span>
+            <strong id="roleCapacity">0</strong><span class="unit">個</span>
+            <small id="styleSummary"></small>
+          </button>
+        </div>
+        <nav class="host-panel quick-tools" aria-label="主持人工具">
+          <h2>主持人工具</h2>
+          <button type="button" id="showShare" aria-haspopup="dialog"><i data-host-icon="users"></i>分享群組連結<span id="shortCode"></span><i data-host-icon="next"></i></button>
+          <div id="hostTools">
+            <a href="../tv/" target="_blank" rel="noopener"><i data-host-icon="tv"></i>開啟 TV 畫面<i data-host-icon="external"></i></a>
+          </div>
+          <button type="button" data-host-go="games"><i data-host-icon="settings"></i>活動主題<span id="themeSummary"></span><i data-host-icon="next"></i></button>
+        </nav>
+        <details class="host-panel" id="warmupPanel" hidden>
+          <summary><i data-host-icon="game"></i>暖場遊戲<small id="warmupName"></small><i data-host-icon="next"></i></summary>
+          <p class="hint" id="warmupMsg" role="status"></p>
+          <section id="battleHost" aria-label="暖場控制" hidden>
+            <div class="battle-head">
+              <h3 id="battleTitle">自由混戰</h3>
+              <span id="battleState" role="status"></span>
+            </div>
+            <div class="battle-mode" id="battleModePanel">
+              <div class="battle-row">
+                <select id="battleMode" aria-label="選擇暖場玩法" disabled>
+                  <option value="classic">自由混戰</option>
+                  <option value="crown">皇冠爭奪戰</option>
+                  <option value="soccer">泡泡足球（必須橫屏）</option>
+                  <option value="paint">顏色爭霸戰</option>
+                  <option value="tiles">地板大崩塌</option>
+                  <option value="giant">巨型泡泡王</option>
+                  <option value="infection">感染大作戰</option>
+                  <option value="adventure">動物大冒險（必須橫屏）</option>
+                </select>
+                <button type="button" id="battleSwitch" class="btn btn--primary" disabled>切換玩法</button>
+              </div>
+              <p class="hint" id="battleModeHint" aria-live="polite"></p>
+              <p class="hint">切換會重開場地，保留玩家及各玩法最近儲存的分數。所有玩法均支援橫屏。</p>
+            </div>
+            <dl class="battle-stats">
+              <div><dt>已加入</dt><dd id="battleJoined">—</dd></div>
+              <div><dt>正在操作</dt><dd id="battleActive">—</dd></div>
+              <div><dt>可用角色</dt><dd id="battleCapacity">—</dd></div>
+            </dl>
+            <div class="battle-info">
+              <span id="battleCapacityHint"></span>
+              <button type="button" id="battleAddCharacter" data-host-go="characters"><i data-host-icon="plus"></i>新增角色</button>
+            </div>
+            <div class="battle-info" id="battleNoTV" hidden>
+              <span>請在已登入此群組的瀏覽器開啟 TV，才可保存分數和播放成績。</span>
+              <a id="battleTV" target="_blank" rel="noopener">開啟 TV <i data-host-icon="external"></i></a>
+            </div>
+            <div id="battleControls" hidden>
+              <div class="battle-row" id="battlePlay">
+                <button class="btn btn--primary" type="button" id="battlePause" disabled>暫停暖場</button>
+                <button class="chip chip--danger" type="button" id="battleReset" disabled>重置暖場分數</button>
+              </div>
+              <section class="battle-show" aria-labelledby="battleShowTitle">
+                <h3 id="battleShowTitle"><i data-host-icon="trophy"></i>排名與頒獎</h3>
+                <div id="battleChoose" class="battle-row">
+                  <select id="battleKind" aria-label="播放內容" disabled>
+                    <option value="both">排名及獎項</option>
+                    <option value="rank">只播排名</option>
+                    <option value="awards">只播獎項</option>
+                  </select>
+                  <button class="btn btn--primary" type="button" id="battleShow" disabled>開始播放</button>
+                </div>
+                <details id="battlePrizes">
+                  <summary>選擇獎項<small id="battlePrizeCount">自動</small></summary>
+                  <p class="hint">最多選 3 項，留空會自動挑選。每人最多一個特別獎，未達條件的獎項會略過。</p>
+                  <div>
+                    <label><input type="checkbox" id="battlePrize0" value="泡泡王"><span id="battleBest">泡泡王</span></label>
+                    <label id="battleClassic1"><input type="checkbox" id="battlePrize1" value="閃避大師">閃避大師</label>
+                    <label id="battleClassic2"><input type="checkbox" id="battlePrize2" value="連擊王">連擊王</label>
+                    <label><input type="checkbox" id="battlePrize3" value="逆轉之星">逆轉之星</label>
+                    <label id="battleClassic4"><input type="checkbox" id="battlePrize4" value="生存專家">生存專家</label>
+                    <label><input type="checkbox" id="battlePrize5" value="活力之星">活力之星</label>
+                  </div>
+                </details>
+                <div id="battlePlayback" hidden>
+                  <p id="battleStep" role="status"></p>
+                  <div class="battle-row">
+                    <button class="btn btn--primary" type="button" id="battleNext" disabled>下一項</button>
+                    <button class="chip" type="button" id="battleReplay" disabled>重播</button>
+                    <button class="chip" type="button" id="battleSkip" disabled>略過動畫</button>
+                    <button class="chip" type="button" id="battleReturn" disabled>返回暖場</button>
+                  </div>
+                </div>
+                <p class="hint" id="battleShowHint"></p>
+              </section>
+            </div>
+            <a id="battleMain" class="battle-main"><i data-host-icon="play"></i><span id="battleMainLabel">前往玩法說明及開場控制</span><i data-host-icon="arrow"></i></a>
+            <details id="battleOptions" hidden>
+              <summary><i data-host-icon="settings"></i>暖場設定<small id="battleOptionSummary"></small><i data-host-icon="next"></i></summary>
+              <form id="battleForm">
+                <fieldset id="battleAdventure" hidden>
+                  <legend>動物大冒險</legend>
+                  <div class="battle-fields">
+                    <label>玩家互動
+                      <select id="battlePrank" disabled>
+                        <option value="coop">合作</option>
+                        <option value="party">派對</option>
+                        <option value="chaos">混戰</option>
+                      </select>
+                    </label>
+                    <label>關卡難度
+                      <select id="battleDifficulty" disabled>
+                        <option value="easy">輕鬆</option>
+                        <option value="normal">普通</option>
+                        <option value="hard">困難</option>
+                      </select>
+                    </label>
+                    <label>冒險世界
+                      <select id="battleWorld" disabled>
+                        <option value="random">隨機輪換</option>
+                        <option value="forest">森林</option>
+                        <option value="beach">海灘</option>
+                        <option value="snow">雪地</option>
+                        <option value="lava">熔岩</option>
+                        <option value="sky">天空</option>
+                        <option value="candy">糖果</option>
+                        <option value="stars">星空</option>
+                        <option value="factory">工廠</option>
+                      </select>
+                    </label>
+                    <label>TV 名牌
+                      <select id="battleTvNames" disabled>
+                        <option value="all">自動避讓</option>
+                        <option value="focus">只顯示互動玩家</option>
+                        <option value="off">隱藏日常名牌</option>
+                      </select>
+                    </label>
+                    <label>大王出場
+                      <select id="battleBossEvery" disabled>
+                        <option value="2">每 2 關</option>
+                        <option value="3">每 3 關</option>
+                        <option value="4">每 4 關</option>
+                        <option value="5">每 5 關</option>
+                      </select>
+                    </label>
+                  </div>
+                  <label class="battle-check"><input id="battlePhoneView" type="checkbox" aria-describedby="battlePhoneViewHint" disabled />允許玩家在手機查看個人遊戲畫面</label>
+                  <p id="battlePhoneViewHint" class="hint">關閉後手機只顯示手掣。更改場景或難度會喺下一關生效。</p>
+                </fieldset>
+                <div class="battle-fields">
+                  <label id="battleItemsLabel">全場道具上限
+                    <select id="battleItems" disabled>
+                      <option value="0">關閉道具</option>
+                      <option value="1">1 件</option><option value="2">2 件</option><option value="3">3 件</option>
+                      <option value="4">4 件</option><option value="5">5 件</option>
+                    </select>
+                  </label>
+                  <label>TV 特效強度
+                    <select id="battleFx" disabled>
+                      <option value="normal">標準</option>
+                      <option value="low">減少特效</option>
+                    </select>
+                  </label>
+                  <div>
+                    <label for="battleMusic">TV 背景音樂</label><output id="battleMusicLevel" for="battleMusic"></output>
+                    <input type="range" id="battleMusic" min="0" max="100" disabled />
+                  </div>
+                  <div>
+                    <label for="battleSound">TV 音效</label><output id="battleSoundLevel" for="battleSound"></output>
+                    <input type="range" id="battleSound" min="0" max="100" disabled />
+                  </div>
+                </div>
+                <label class="battle-check"><input id="battleLeaderboard" type="checkbox" disabled />暖場期間在 TV 顯示即時前三名</label>
+                <div class="battle-row">
+                  <button type="button" class="chip" id="battleUndo" disabled>還原</button>
+                  <button type="submit" class="btn btn--primary" id="battleApply" disabled>套用設定</button>
+                </div>
+              </form>
+            </details>
+          </section>
+          <div class="warmup-setting">
+            <div>
+              <strong id="warmupLabel">即時連線（Ably）</strong>
+              <p id="warmupGame"></p>
+            </div>
+            <div class="host-segment" role="group" aria-labelledby="warmupLabel">
+              <button type="button" id="warmupOn" aria-pressed="false" disabled>開</button>
+              <button type="button" id="warmupOff" aria-pressed="false" disabled>關</button>
+            </div>
+          </div>
+          <div class="warmup-setting">
+            <strong id="warmupLocalLabel">本地 WebRTC</strong>
+            <div class="host-segment" role="group" aria-labelledby="warmupLocalLabel" aria-describedby="warmupLocalHint">
+              <button type="button" id="warmupLocalOn" aria-pressed="false" disabled>開</button>
+              <button type="button" id="warmupLocalOff" aria-pressed="false" disabled>關</button>
+            </div>
+            <p class="hint" id="warmupLocalHint">預設關閉。開啟後，手機會透過 Ably 跟 TV 交換本地連線資料。用流動數據的玩家仍可照常參加。</p>
+          </div>
+          <details id="warmupLanPanel" hidden>
+            <summary>TV 區域網絡地址<small id="warmupLanMode">自動</small><i data-host-icon="next"></i></summary>
+            <p class="hint" id="warmupLanHelp">同一 Wi-Fi 仍未直連？請在開啟 TV 的同一個瀏覽器按「自動填寫」，確認地址後再儲存。</p>
+            <p class="hint" id="warmupLanPrivacy">地址儲存在此瀏覽器，只限今次暖場使用，有效期最長 4 小時。TV 會透過 Ably 私人頻道把地址傳給已加入的手機。其他網絡的玩家仍可照常參加。</p>
+            <form id="warmupLanForm" autocomplete="off" novalidate>
+              <label for="warmupLanAddress">TV 電腦的私人 IPv4 地址</label>
+              <input id="warmupLanAddress" class="input" type="text" maxlength="15" placeholder="192.168.1.20" autocapitalize="off" spellcheck="false" autocomplete="off" dir="ltr" aria-describedby="warmupLanHelp warmupLanPrivacy warmupLanStatus" />
+              <button id="warmupLanDetect" type="button" class="chip">自動填寫</button>
+              <div id="warmupLanChoices" role="group" aria-label="選擇 TV 正在使用的網絡地址" hidden></div>
+              <button id="warmupLanSave" type="submit" class="btn btn--primary">儲存並重連</button>
+              <button id="warmupLanClear" type="button" class="chip" disabled>清除地址</button>
+            </form>
+            <p class="hint" id="warmupLanStatus" role="status"></p>
+          </details>
+          <div id="warmupReport" hidden>
+            <div class="warmup-tv"><strong id="warmupTV"></strong><span id="warmupPeers" hidden></span><span id="warmupFPS"></span></div>
+            <p class="hint" id="warmupReason"></p>
+            <details id="warmupDiagnostics" hidden>
+              <summary><i data-host-icon="chart"></i>連線效能<small>最近 15 秒</small><i data-host-icon="next"></i></summary>
+              <div id="warmupTiming" hidden>
+                <h3>全場延遲 · 最近 15 秒</h3>
+                <div id="warmupTimingTables"></div>
+                <p class="hint" id="warmupTimingHelp">P50 是中位數，P95 代表 95% 的樣本在此時間內完成。時間以毫秒計。從按掣起計的延遲按兩端時鐘估算，未能校時的操作不計入樣本。首幀指 TV 瀏覽器提交第一幀畫面，不包括螢幕顯示時間。</p>
+              </div>
+              <div id="warmupSkipped" hidden>
+                <h3>略過的操作 · 最近 15 秒</h3>
+                <dl id="warmupSkipReasons"></dl>
+              </div>
+              <div id="warmupPhones" hidden>
+                <p id="warmupPaths"></p>
+                <table aria-describedby="warmupHelp">
+                  <caption>最近 15 秒的手機操作</caption>
+                  <thead><tr><th scope="col">角色／連線</th><th scope="col">樣本</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">排隊</th><th scope="col">略過</th></tr></thead>
+                  <tbody id="warmupRows"></tbody>
+                </table>
+                <p class="hint" id="warmupHelp">同一操作只計最先到達 TV 的通道。P50 和 P95 是由按掣到 TV 收到的估計時間，分別代表中位數及第 95 百分位數。排隊是手機發送前的平均等候時間，包括補送前的等候。時間以毫秒計。略過包括冷卻中或泡泡已爆時收到的操作。未有數據時顯示「—」。</p>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
 
-      <section class="sec card" id="secPlayers">
-        <h2 class="sec__h"><button class="fold" type="button" data-fold="players" aria-expanded="true">玩家 <b id="pCount">0</b></button>
-          <button class="chip chip--danger" id="clearNight" type="button">新的一晚</button></h2>
-        <div class="fold__body" id="fold-players">
-          <div class="tiles" id="players"></div>
-          <p class="hint">「✕」= 將玩家移出成個遊戲之夜（所有遊戲）。「新的一晚」= 全部玩家要重新揀角色。</p>
+      <section id="secGames" class="host-panel" data-host-page="games" hidden>
+        <div class="host-title"><h2 class="host-heading">遊戲設定</h2><span id="currentGame"></span></div>
+        <p class="host-subtitle">套用後同步到所有手機和 TV。</p>
+        <div class="games" id="games" role="group" aria-label="選擇主遊戲"></div>
+        <div class="night-fields">
+          <div class="join-field"><span>玩家加入方式</span>
+            <select id="nightMode" aria-label="玩家加入方式" disabled></select>
+          </div>
+          <label id="warmupField" hidden>熱身小遊戲
+            <select id="nightWarmup" disabled></select>
+          </label>
+          <label>活動主題
+            <span class="theme-field">
+              <img id="nightScene" alt="" hidden />
+              <select id="nightTheme" disabled></select>
+            </span>
+          </label>
+        </div>
+        <p class="hint" id="nightHint"></p>
+        <div class="night-actions">
+          <p class="hint" id="nightMsg" role="status"></p>
+          <div id="publishActions" hidden>
+            <button type="button" id="revertGame" class="btn">還原</button>
+            <button type="button" id="nightApply" class="btn btn--primary" disabled>套用設定</button>
+          </div>
+          <a id="openGame" class="host-link">進入目前遊戲 <i data-host-icon="arrow"></i></a>
         </div>
       </section>
 
-      <section class="sec card" id="secChars">
-        <h2 class="sec__h"><button class="fold" type="button" data-fold="chars" aria-expanded="false">角色管理 <b id="cCount">0</b></button></h2>
-        <div class="fold__body" id="fold-chars" hidden>
-          <form class="addc" id="addForm">
-            <label class="addc__pic" id="addPic" title="揀圖片"><input type="file" id="addFile" accept="image/png,image/jpeg,image/webp" hidden /><img id="addPrev" alt="" hidden /><span id="addPicTxt">＋ 圖片</span></label>
-            <input class="input" id="addName" maxlength="24" placeholder="角色名稱" autocomplete="off" />
-            <button class="btn btn--primary btn--sm" id="addBtn" type="submit">加入角色</button>
-          </form>
-          <p class="hint" id="charMsg" role="status">新角色會即刻出現喺所有遊戲嘅角色選擇頁。圖片會完整顯示（唔會裁走）。</p>
+      <section class="host-panel" data-host-page="players" id="people" hidden>
+        <div class="host-title"><h2 class="host-heading">玩家管理</h2><span id="onlineCount"></span></div>
+        <div class="host-segment" id="playerViews" role="group" aria-label="登記名單" hidden>
+          <button type="button" data-people="individual" aria-pressed="true">個人角色 <b id="pCount">0</b></button>
+          <button type="button" data-people="teams" aria-pressed="false">隊伍登記 <b id="tCount">0</b></button>
+        </div>
+        <div id="secPlayers">
+          <label class="host-search"><i data-host-icon="search"></i><input class="input" id="playerSearch" type="search" autocomplete="off" aria-label="搜尋玩家" placeholder="搜尋角色或暱稱" /></label>
+          <div class="player-list" id="players"></div>
+          <div class="char-pages" id="playerPages" hidden>
+            <button class="chip" id="playerPrev" type="button"><i data-host-icon="back"></i>上一頁</button>
+            <span id="playerIndex" role="status"></span>
+            <button class="chip" id="playerNext" type="button">下一頁<i data-host-icon="next"></i></button>
+          </div>
+          <p class="hint" id="playersEmpty" role="status"></p>
+          <p class="hint" id="kickNote">移出玩家會釋放角色，並取消該玩家的入隊登記。</p>
+        </div>
+        <div id="secTeams" hidden>
+          <h3 id="teamSummary"></h3>
+          <div id="teamRoster"></div>
+          <p id="teamMsg" role="status" class="hint">可在遊戲控制台調整隊名和隊數。</p>
+        </div>
+      </section>
+
+      <section class="host-panel" id="secChars" data-host-page="characters" hidden>
+        <div class="host-title"><h2 class="host-heading">角色管理</h2><span id="iconRemaining"></span></div>
+        <div class="host-segment" id="characterViews" role="group" aria-label="角色管理">
+          <button type="button" data-char-view="list" aria-pressed="true">角色 <b id="cCount">0</b></button>
+          <button type="button" data-char-view="add" aria-pressed="false">新增角色</button>
+          <button type="button" data-char-view="style" aria-pressed="false">頭像風格</button>
+        </div>
+        <div class="char-feedback">
+          <p class="hint" id="charMsg" role="status"></p>
+          <button type="button" class="chip" id="editAdded" aria-haspopup="dialog" hidden><img id="addedAvatar" alt="" />換頭像</button>
+        </div>
+        <div data-char-pane="list">
+          <label class="host-search"><i data-host-icon="search"></i><input class="input" id="charSearch" type="search" autocomplete="off" aria-label="搜尋角色名稱或動物" placeholder="搜尋角色名稱或動物" /></label>
           <div class="chars" id="chars"></div>
+          <p class="hint" id="noChars" role="status" hidden>找不到符合的角色。</p>
+          <div class="char-pages" id="charPages" hidden>
+            <button class="chip" id="charPrev" type="button"><i data-host-icon="back"></i>上一頁</button>
+            <span id="charIndex" role="status"></span>
+            <button class="chip" id="charNext" type="button">下一頁<i data-host-icon="next"></i></button>
+          </div>
         </div>
+        <div data-char-pane="add" hidden>
+          <form class="addc" id="addForm">
+            <label>角色名稱<input class="input" id="addName" maxlength="24" autocomplete="off" required placeholder="輸入名字" /></label>
+            <label>角色介紹（選填）<input class="input" id="addTagline" maxlength="40" autocomplete="off" placeholder="一句話介紹角色" /></label>
+            <p class="hint" id="iconHint"></p>
+            <button class="btn btn--primary" id="addBtn" type="submit" disabled>＋ 新增角色</button>
+          </form>
+        </div>
+        <div data-char-pane="style" hidden>
+          <p class="hint" id="iconStyleHint">選擇後即時套用到所有角色，保留玩家身份和隊伍。</p>
+          <div id="iconStyles" role="group" aria-label="頭像風格"></div>
+        </div>
+        <dialog id="iconPicker" aria-labelledby="iconPickerTitle">
+            <header class="icon-picker__head">
+              <img id="iconCurrent" alt="" />
+              <div>
+                <h3 id="iconPickerTitle"></h3>
+                <p class="hint" id="iconPickerStyle"></p>
+              </div>
+              <button id="iconCancel" type="button" aria-label="關閉" autofocus>×</button>
+            </header>
+            <div id="iconFilters" role="group" aria-label="篩選頭像">
+              <button type="button" data-filter="all" aria-pressed="true">全部</button>
+              <button type="button" data-filter="free" aria-pressed="false">未使用</button>
+              <button type="button" data-filter="used" aria-pressed="false">可交換</button>
+            </div>
+            <div id="iconGrid" role="group" aria-label="頭像圖庫"></div>
+            <footer class="icon-picker__foot">
+              <p id="iconSelection" role="status"></p>
+              <button type="button" class="btn btn--primary" id="iconConfirm" disabled>確認更換</button>
+            </footer>
+          </dialog>
       </section>
+      <dialog id="hostMenu" class="night-dialog" aria-labelledby="menuTitle">
+        <div class="host-title">
+          <h2 class="host-heading" id="menuTitle">主持人選單</h2>
+          <button type="button" class="iconbtn" aria-label="關閉" id="closeMenu" data-host-icon="close" autofocus></button>
+        </div>
+        <div id="adminGroupName"></div>
+        <a href="../system/" class="menu-row"><i data-host-icon="grid"></i><span id="groupDirectory">切換或建立群組</span></a>
+        <a href="../system/#login" class="menu-row" id="systemLogin"><i data-host-icon="settings"></i>總管理員登入</a>
+        <button id="passwordOpen" class="menu-row" type="button" hidden><i data-host-icon="edit"></i>修改群組密碼</button>
+        <button id="logout" class="menu-row" type="button"><i data-host-icon="exit"></i><span id="logoutLabel">登出主持人</span></button>
+        <button id="clearNight" class="menu-row" type="button"><i data-host-icon="reset"></i>開始新活動</button>
+      </dialog>
+      <dialog id="groupShare" class="night-dialog" aria-labelledby="shareTitle">
+        <div class="host-title">
+          <h2 class="host-heading" id="shareTitle">分享群組連結</h2>
+          <button type="button" class="iconbtn" id="shareClose" data-host-icon="close" aria-label="關閉" autofocus></button>
+        </div>
+        <img id="joinQR" alt="掃描 QR Code 進入玩家頁面" width="186" height="186" />
+        <p id="joinLabel"></p>
+        <div id="copyLinks">
+          <button type="button" class="menu-row" data-link="phone"><i data-host-icon="users"></i>複製玩家連結</button>
+          <button type="button" class="menu-row" data-link="tv"><i data-host-icon="tv"></i>複製 TV 連結</button>
+          <button type="button" class="menu-row" data-link="admin"><i data-host-icon="settings"></i>複製主持人連結</button>
+        </div>
+        <input class="input" id="copyUrl" aria-label="選取並複製網址" readonly hidden />
+        <p class="hint" id="copyStatus" role="status"></p>
+      </dialog>
+      <dialog id="passwordDialog" class="night-dialog" aria-labelledby="passwordTitle">
+        <div class="host-title">
+          <h2 class="host-heading" id="passwordTitle">修改群組密碼</h2>
+          <button type="button" class="iconbtn" id="passwordClose" data-host-icon="close" aria-label="關閉"></button>
+        </div>
+        <form id="changePassword">
+          <input name="username" id="passwordUser" autocomplete="username" hidden />
+          <label>目前密碼<input id="currentPassword" maxlength="64" class="input" type="password" autocomplete="current-password" required autofocus /></label>
+          <label>新密碼（4 位數字 PIN 或 8 至 64 字）<input id="newPassword" class="input" type="password" autocomplete="new-password" minlength="4" maxlength="64" required /></label>
+          <label>再次輸入新密碼<input id="repeatPassword" minlength="4" maxlength="64" class="input" type="password" autocomplete="new-password" required /></label>
+          <p class="hint" id="passwordHint" role="alert"></p>
+          <button class="btn btn--primary" id="savePassword">儲存新密碼</button>
+        </form>
+      </dialog>
+      <dialog id="hostConfirm" class="night-dialog" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
+        <h2 class="host-heading" id="confirmTitle"></h2>
+        <p id="confirmDetail"></p>
+        <div class="confirm-actions">
+          <button type="button" id="cancelAction" class="btn" autofocus>取消</button>
+          <button type="button" id="doAction" class="btn"></button>
+        </div>
+      </dialog>
     </div>
   </main>
-  <script src="../platform/js/api.js?v=12" data-api="platform"></script>
-  <script src="../platform/js/night.js?v=1"></script>
-  <script src="../platform/js/admin.js?v=2"></script>
+  <script src="../platform/js/api.js?v=17" data-api="platform"></script>
+  <script src="../platform/js/avatars.js?v=1"></script>
+  <script src="../platform/js/catalog.js?v=1"></script>
+  <script src="../platform/js/night.js?v=6"></script>
+  <script src="../platform/js/host.js?v=3"></script>
+  <script src="../platform/js/entry.js?v=1"></script>
+  <script src="../platform/js/host-join.js?v=3"></script>
+  <script src="../platform/js/host-settings.js?v=1"></script>
+  <script src="../platform/js/host-group.js?v=3"></script>
+  <script src="../platform/js/warmup-lan.js?v=1"></script>
+  <script src="../shared/components/bubble-battle/catalog.js?v=2"></script>
+  <script src="../platform/js/warmup-admin.js?v=9"></script>
+  <script src="../platform/js/admin.js?v=26"></script>
 </body>
 </html>

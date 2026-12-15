@@ -3,22 +3,33 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var me = WWYF.getPlayer();
-  if (!me) { location.replace('../../../characters/'); return; }
+  if (!me) { location.replace(GameGroup.url('../../../characters/')); return; }
   var last = null, panelKey = '', overKey = '', wordShown = false, hideT = 0, voting = false;
 
   function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, 2600); }
-  function gone() { WWYF.clearPlayer(); location.replace('../../../characters/?removed=1'); }
+  function gone() { WWYF.clearPlayer(); location.replace(GameGroup.url('../../../characters/?removed=1')); }
 
-  var pad = GNPad({ dash: $('dash'), dodge: $('dodge'), send: function (p, d, seq) {
-    return WWYF.request('POST', '/mini/act', { push: p, dodge: d, seq: seq }, WWYF.playerHeaders());
-  }, onError: function (e) { if (e.status === 404 || e.status === 401) gone(); } });
+  var controls = GNBattlePhone($('pad'), {
+    avatar: UC.img, name: UC.name,
+    onError: function (e) { if (e.status === 404 || e.status === 401) gone(); }
+  });
+  var pad = GNWarmup.phone(controls);
 
   function showMe(cid) {
     if ($('meImg').getAttribute('data-cid') === cid) return;
     $('meImg').setAttribute('data-cid', cid);
     $('meImg').src = $('heroImg').src = UC.img(cid);
+    $('meName').dataset.ucName = cid;
     $('meName').textContent = UC.name(cid);
   }
+  WWYF.onRoster(function (data, namesChanged) {
+    // Preserve an unconfirmed vote while updating the labels in place.
+    var vote = last && last.vote;
+    if (!namesChanged || !vote || !vote.candidates) return;
+    document.querySelectorAll('.gn-pick__c > span').forEach(function (node, i) {
+      if (vote.candidates[i]) node.textContent = UC.name(vote.candidates[i].characterId);
+    });
+  });
   function setWord(on) {
     wordShown = on;
     clearTimeout(hideT);
@@ -42,7 +53,7 @@
       if (v.voted || !v.open) {
         var t = v.target && v.candidates.filter(function (c) { return c.id === v.target; })[0];
         return panel('voted' + v.voted + (v.target || ''), '<p class="ph-big">' + (v.voted ? '已投票 ✓' : '投票已結束') + '</p>' +
-          (t ? '<img class="ph-resimg" src="' + UC.esc(UC.img(t.characterId)) + '" alt="" /><p class="ph-hint">你投咗 ' + UC.esc(UC.name(t.characterId)) + '</p>' : '') + '<p class="ph-hint">等其他人投票…</p>');
+          (t ? '<img class="ph-resimg" src="' + UC.esc(UC.img(t.characterId)) + '" alt="" /><p class="ph-hint">你投咗 ' + UC.nameHtml(t.characterId) + '</p>' : '') + '<p class="ph-hint">等其他人投票…</p>');
       }
       return panel('vote' + r.round + v.candidates.map(function (c) { return c.id; }).join(','), '<div class="ph-votebox"><p class="ph-big">邊個係臥底？ <span class="ph-time" id="vt"></span></p><div id="pick"></div></div>', function () {
         var dl = v.remain == null ? null : Date.now() + v.remain;
@@ -58,7 +69,7 @@
       });
     }
     if (r.step === 'result' && res) {
-      if (res.out) return panel('res' + res.round, '<img class="ph-resimg" src="' + UC.esc(UC.img(res.out.characterId)) + '" alt="" /><p class="ph-big">' + UC.esc(UC.name(res.out.characterId)) + ' 出局</p><p class="ph-hint">身份請睇 TV！</p>' + (r.inGame && !r.alive ? '<p class="ph-out">你已出局</p>' : ''));
+      if (res.out) return panel('res' + res.round, '<img class="ph-resimg" src="' + UC.esc(UC.img(res.out.characterId)) + '" alt="" /><p class="ph-big">' + UC.nameHtml(res.out.characterId) + ' 出局</p><p class="ph-hint">身份請睇 TV！</p>' + (r.inGame && !r.alive ? '<p class="ph-out">你已出局</p>' : ''));
       return panel('res' + res.round, '<p class="ph-big">' + (res.none ? '無人投票' : '平手！') + '</p><p class="ph-hint">今輪無人出局</p>');
     }
     panel('desc' + r.round, '<p class="ph-big">輪流描述</p><p class="ph-hint">跟住 TV 上嘅發言次序，<br>用一句說話描述你嘅詞語。</p>');
@@ -73,7 +84,7 @@
     if (o.won) GNConfetti.burst($('app'), 50, ['#ff5fa2', '#ffd23f', '#4de1ff', '#4de1a8']);
   }
 
-  function apply(r) {
+  function apply(r, sent) {
     last = r;
     showMe(r.player.characterId);
     if (r.player.characterId !== me.characterId) { me.characterId = r.player.characterId; WWYF.setPlayer(me); }
@@ -83,10 +94,12 @@
     $('game').hidden = lobby || spectator || r.phase === 'over';
     $('over').hidden = !(r.phase === 'over' && r.over);
     var howto = r.screen === 'howto';
-    pad.enable(lobby && !howto);
-    $('pad').hidden = !lobby;
+    if (howto || !lobby) controls.exit(false);
+    pad.update(r, sent);
     $('waitText').innerHTML = spectator ? '遊戲進行中' : howto ? '請睇 TV 玩法說明' : '等待其他玩家加入<span class="dots"><i>.</i><i>.</i><i>.</i></span>';
-    $('waitHint').textContent = spectator ? '呢一場已經開始咗，下一場就可以一齊玩！' : howto ? '主持人會逐頁講解玩法～' : '喺 TV 泡泡大戰度玩下先！';
+    if (spectator) $('waitHint').textContent = '呢一場已經開始咗，下一場就可以一齊玩！';
+    else if (howto) $('waitHint').textContent = '主持人會逐頁講解玩法～';
+    else if (lobby) $('waitHint').textContent = '已加入遊戲，請留意主持人的指示。';
     if (!$('game').hidden) {
       $('round').textContent = '第 ' + r.round + ' 輪' + (r.inGame && !r.alive ? ' · 你已出局' : '');
       $('wordText').textContent = r.word || '';
@@ -98,7 +111,8 @@
   var timer = 0;
   function poll() {
     clearTimeout(timer);
-    WWYF.me().then(apply).catch(function (e) { if (e.status === 404 || e.status === 401) gone(); })
+    var sent = performance.now();
+    WWYF.me().then(function (r) { apply(r, sent); }).catch(function (e) { if (e.status === 404 || e.status === 401) gone(); })
       .then(function () { if (!document.hidden) timer = setTimeout(poll, last && last.step === 'vote' ? 1000 : 1500); });
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });

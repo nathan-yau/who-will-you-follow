@@ -160,3 +160,15 @@
   [data-for] { transition: none !important; }
   .vt-spr, .vt-chick, .vt-lc.is-sel .vt-lc__circle img, .vt-bubble.is-new { animation: none !important; }
 }
+
+/* Candidate names are printed on the fixed team colours. */
+:root[data-gn-scheme="dark"] :is(.vt-sub, .vt-left, .vt-bubble__line, .vt-timer svg) { color: var(--gn-ink2); }
+:root[data-gn-scheme="dark"] :is(.vt-round:not(.is-final), .vt-timer, .vt-lc, .vt-bubble) { background: var(--gn-card2); border-color: var(--gn-line); color: var(--gn-ink); }
+:root[data-gn-scheme="dark"] .vt-lc__pill { color: #3b2a1b; }
+:root[data-gn-scheme="dark"] .vt-lc.is-sel { border-color: var(--gn-cyan); box-shadow: 0 0 12px var(--gn-cyan); }
+:root[data-gn-scheme="dark"] .vt-lc__tick { background: var(--gn-action); }
+:root[data-gn-scheme="dark"] .vt-bubble::after { border-top-color: var(--gn-card2); }
+:root[data-gn-scheme="dark"] :is(.vt-left b, .vt-timer b, .vt-bubble__title) { color: var(--gn-cyan); }
+:root[data-gn-scheme="dark"] .vt-timer.is-low b { color: var(--gn-alert); }
+:root[data-gn-scheme="dark"] .vt-change { background: var(--gn-accent); color: var(--gn-accent-ink); }
+:root[data-gn-scheme="dark"] .vt-btn:disabled { opacity: .55; }

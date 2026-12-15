@@ -40,3 +40,10 @@
 .kn-note { margin: calc(6 * var(--U)) 0 0; font-size: calc(14 * var(--U)); line-height: calc(22 * var(--U)); font-weight: 500; letter-spacing: calc(1 * var(--U)); color: #7a6f5e; }
 .kn-ok.cs-join { position: absolute; left: calc(26 * var(--U)); right: calc(26 * var(--U)); width: auto; top: calc(334 * var(--U)); height: calc(58 * var(--U)); padding-left: 0; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .kn-card, .kn-door svg, .kn-btn.is-armed { animation: none !important; } }
+
+:root[data-gn-scheme="dark"] .kn-modal { background: rgba(12, 7, 37, .75); }
+:root[data-gn-scheme="dark"] .kn-card { background: var(--gn-card); box-shadow: var(--gn-shadow); }
+:root[data-gn-scheme="dark"] .kn-title { color: var(--gn-ink); }
+:root[data-gn-scheme="dark"] :is(.kn-body, .kn-hint, .kn-note) { color: var(--gn-ink2); }
+:root[data-gn-scheme="dark"] .kn-btn { background: var(--gn-action); }
+:root[data-gn-scheme="dark"] .kn-btn.is-armed { background: var(--gn-danger); }

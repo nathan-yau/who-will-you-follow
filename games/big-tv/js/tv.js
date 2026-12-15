@@ -39,17 +39,15 @@
   }
 
   /* ---- the question: picture on top, text below ---- */
-  var CW = 396, CH = 268, S = 3, GAP = 10, PAD = 6, INK = '#6e462d', EDGE = '#5e3f26', bgKey = '';
+  var CW = 396, CH = 268, S = 3, GAP = 10, PAD = 6, INK = '#6e462d', OUTLINE = '#fff8e6', bgKey = '';
   var cvImg = $('cvImg'), cvTxt = $('cvTxt');
   var baseImg = document.createElement('canvas'), baseTxt = document.createElement('canvas'), small = document.createElement('canvas');
-  /* the TV scenery is ONE css variable (--bt-bg) set from the host's choice; the question is drawn inside the scenery's box
-     (the TV screen by default) and everything is sized from the box */
+  /* The host selects a layout. Each theme provides the artwork for that layout in CSS. */
   function setBg(k) {
     if (!BT.BGS[k]) k = 'audience';
     if (k === bgKey) return;
     bgKey = k; stage.setAttribute('data-bg', k);
     var d = BT.BGS[k], b = d.box;
-    stage.style.setProperty('--bt-bg', "url('" + BT.bgUrl(k) + "')");
     stage.style.setProperty('--bx', b[0] + 'px'); stage.style.setProperty('--by', b[1] + 'px');
     stage.style.setProperty('--bw', b[2] + 'px'); stage.style.setProperty('--bh', b[3] + 'px');
     stage.style.setProperty('--cx', d.cat[0] + 'px'); stage.style.setProperty('--cy', d.cat[1] + 'px');
@@ -106,7 +104,7 @@
       var top = hasI ? (Ly ? Ly.txtTop + (CH - Ly.txtTop - textH) / 2 : imgH + GAP) : (CH - textH) / 2;
       ct.font = '400 ' + font + 'px ' + FONT; ct.textAlign = 'center'; ct.textBaseline = 'middle';
       if ('letterSpacing' in ct) ct.letterSpacing = Math.max(1, Math.round(font / 14)) + 'px';
-      ct.fillStyle = INK; ct.lineJoin = 'round'; ct.strokeStyle = '#fff8e6'; ct.lineWidth = Math.max(4, font * 0.24);
+      ct.fillStyle = INK; ct.lineJoin = 'round'; ct.strokeStyle = OUTLINE; ct.lineWidth = Math.max(4, font * 0.24);
       lines.forEach(function (ln, i) { var lx = CW / 2 + (('letterSpacing' in ct) ? Math.max(1, Math.round(font / 14)) / 2 : 0), ly = top + font * 1.2 * (i + 0.5); ct.strokeText(ln, lx, ly); ct.fillText(ln, lx, ly); });
       pic.txtBox = { x: 0, y: top, w: CW, h: textH }; pic.lines = lines.length; pic.font = font;
     }
@@ -205,8 +203,19 @@
     if (pic.cover || (imgOn && !imgReady)) rafId = requestAnimationFrame(frame);
   }
   function kick() { if (!rafId) rafId = requestAnimationFrame(frame); }
-  if (document.fonts && document.fonts.load) document.fonts.load('80px "Huninn TV"', '大電視菠蘿包').then(function () { if (last && last.turn) { paintBase(); layer = { img: {}, txt: {} }; kick(); } }).catch(function () {});
-  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', function () { if (last && last.turn) { paintBase(); layer = { img: {}, txt: {} }; kick(); } });
+  function repaintQuestion() {
+    if (!last || !last.turn || $('play').hidden) return;
+    if (last.turn.empty) { qKey = ''; renderQuestion(last.turn); return; }
+    paintBase(); layer = { img: {}, txt: {} }; kick();
+  }
+  GameTheme.onChange(function () {
+    var css = getComputedStyle(stage);
+    INK = css.getPropertyValue('--gn-ink').trim() || '#6e462d';
+    OUTLINE = css.getPropertyValue('--gn-card').trim() || '#fff8e6';
+    repaintQuestion();
+    if (document.fonts && document.fonts.load) document.fonts.load('80px "Huninn TV"', '大電視菠蘿包').then(repaintQuestion).catch(function () {});
+  });
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', repaintQuestion);
 
   function renderQuestion(t) {
     var key = [t.n, t.qi, t.img || '', t.word || ''].join('|');
@@ -240,6 +249,7 @@
     $('cat').style.visibility = cnt ? 'hidden' : '';
     $('paused').hidden = s.phase !== 'paused';
   }
+  var confettiColors = ['var(--gn-gold)', 'var(--gn-hot)', 'var(--gn-accent)', 'var(--gn-cyan)', 'var(--gn-good)'];
   function renderEnd(s) {
     var t = s.turn, key = s.gameId + '|' + t.n;
     if (key === endKey) return;
@@ -247,11 +257,11 @@
     $('endCard').innerHTML = '<p class="bt-end__why">' + BT.esc(BT.reasonText(t.reason) || '完成') + '</p>' +
       '<p class="bt-end__who">' + (s.roundNo ? '第' + BT.zhNum(s.roundNo) + '回合 · ' : '') + '<span class="bt-c' + t.team + '">' + BT.esc(s.teams[t.team]) + '</span></p>';
     GNReveal.pop($('endCard'));
-    if (t.reason === 'clear') GNConfetti.burst(stage, 60, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9']);
+    if (t.reason === 'clear') GNConfetti.burst(stage, 60, confettiColors);
   }
   /* 最終排名 (after 公佈結果 / the last team's 下一隊): bars grow from last place to first, the numbers count up, then the winner(s) get a crown + glow.
      One clock drives everything (so a screenshot at any moment shows a consistent frame). Never drawn during the game. */
-  var CROWN = '<svg class="bt-rk__crown" viewBox="0 0 40 32" aria-hidden="true"><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#fff8e6" stroke-width="3" stroke-linejoin="round"/><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="#f1c552" stroke="#6e462d" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  var CROWN = '<svg class="bt-rk__crown" viewBox="0 0 40 32" aria-hidden="true"><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="var(--gn-gold)" stroke="var(--gn-card)" stroke-width="3" stroke-linejoin="round"/><path d="M3 27 L1 8 L11 16 L20 3 L29 16 L39 8 L37 27 Z" fill="var(--gn-gold)" stroke="var(--gn-ink)" stroke-width="1.4" stroke-linejoin="round"/></svg>';
   var firstApply = true;
   var rk = { key: '', rows: [], t0: 0, raf: 0, final: false, n: 0, top: 0 };
   var ROW_GAP = 0.55, LEAD = 0.5, GROW = 1.6;
@@ -267,7 +277,7 @@
     });
     if (allDone && !rk.final) {
       rk.final = true; $('rank').classList.add('is-final');
-      if (rk.top > 0 && rk.winners.length) GNConfetti.burst(stage, 110, ['#f1c552', '#ec8c7b', '#72936a', '#8fb6d9', '#b88be8']);
+      if (rk.top > 0 && rk.winners.length) GNConfetti.burst(stage, 110, confettiColors);
     }
     rk.t = t;
     if (!(allDone && rk.final)) rk.raf = requestAnimationFrame(rankFrame); else rk.raf = 0;
@@ -297,12 +307,21 @@
     rankFrame();
   }
 
+  function updateJoinQR(night) {
+    var mode = night && night.active === 'big-tv' && night.joinMode;
+    var lobby = last && last.phase === 'lobby' && last.screen !== 'howto';
+    $('teamQR').hidden = !lobby || (mode !== 'team' && mode !== 'captain');
+    $('teamQRLabel').textContent = mode === 'captain' ? '隊長掃碼加入' : mode === 'team' ? '掃碼加入隊伍' : '';
+  }
+  GameNight.onChange(updateJoinQR);
+
   function apply(s) {
     last = s; got = Date.now();
     setBg(s.bg);
     var v = s.screen === 'howto' ? 'howto' : s.phase === 'lobby' ? 'lobby' : s.phase === 'over' ? 'over' : s.phase === 'end' ? 'end' : 'play';
     howto[v === 'howto' ? 'show' : 'hide'](s.howto);
     var cover = v === 'lobby' && !s.played;   // cover screen until the first 開始 of the game (played = finished turns)
+    updateJoinQR(GameNight.current);
     $('cover').hidden = !cover;
     $('lobby').hidden = v !== 'lobby' || cover;
     $('play').hidden = v !== 'play';

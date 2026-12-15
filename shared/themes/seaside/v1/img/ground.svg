@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="941" height="392" viewBox="0 0 941 392" stroke-linecap="round" stroke-linejoin="round" preserveAspectRatio="none">
+  <defs>
+    <pattern id="grains" width="235.25" height="196" patternUnits="userSpaceOnUse">
+      <g fill="#d8913a" opacity=".23">
+        <ellipse cx="17" cy="32" rx="3.4" ry="2.8"/><circle cx="29" cy="27" r="1.6"/>
+        <ellipse cx="105" cy="130" rx="4.1" ry="2.4"/><circle cx="100" cy="139" r="2.1"/>
+        <ellipse cx="190" cy="88" rx="2" ry="2.5"/><circle cx="178" cy="145" r="1.5"/>
+      </g>
+      <g fill="#fffbda" opacity=".66">
+        <circle cx="157" cy="169" r="3.2"/><circle cx="118" cy="26" r="1.9"/>
+        <ellipse cx="47" cy="75" rx="4" ry="2.4"/><ellipse cx="29" cy="154" rx="3.5" ry="2"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="941" height="392" fill="#ffe4ae"/>
+  <path d="M43 309Q130 266 187 288M442 91Q508 66 563 84M755 304Q805 327 908 290" stroke="#fff4ca" opacity=".34" stroke-width="10" fill="none"/>
+  <rect width="941" height="392" fill="url(#grains)"/>
+</svg>

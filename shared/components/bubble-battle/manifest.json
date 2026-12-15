@@ -1,0 +1,7 @@
+{
+  "kind": "warmup",
+  "id": "bubble-battle@v2",
+  "label": "泡泡大戰",
+  "phone": "pad.js",
+  "tv": "engine.js"
+}
