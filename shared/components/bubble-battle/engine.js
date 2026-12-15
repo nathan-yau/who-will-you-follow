@@ -152,7 +152,7 @@
     b.ball = el('div', 'bb__ball', pop);
     var spr = el('div', 'bb__spr', b.ball);
     b.imgs = [];
-    if (b.dummy) el('span', 'bb__practice', spr).textContent = '◎';
+    if (b.dummy) el('span', 'bb__practice', spr);
     else [['s1', 'stale1'], ['s2', 'stale2'], ['r1', 'running1'], ['r2', 'running2']].forEach(function (f) {
       var im = el('img', 'f-' + f[0], spr); im.alt = ''; im.draggable = false; im.setAttribute('data-n', f[1]); b.imgs.push(im);
     });
@@ -322,7 +322,7 @@
     if (!ev.crossed || Math.hypot(b.x - oldX, b.y - oldY) < 12 || Math.hypot(dx, dy) <= r + 1 ||
         dx * (b.vx * speed(b) - o.vx * speed(o)) + dy * (b.vy * speed(b) - o.vy * speed(o)) <= 0) return;
     b.evasion = null; b.score++; b.perfect++;
-    callout(b, '靚避！ +1', 'perfect');
+    callout(b, 'speed', 'perfect');
     if (!dense()) {
       var echo = el('div', 'bb-echo', fxLayer);
       echo.style.transform = translate(ev.x, ev.y) + ' scale(' + radius(b) / 50 + ')';
@@ -331,10 +331,11 @@
     emit(b, 'perfect');
   }
   function translate(x, y) { return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'; }
-  function callout(b, text, kind) {
+  function callout(b, item, kind, points) {
     var fx = el('div', 'bb-note ' + kind, fxLayer);
     fx.style.transform = translate(clamp(b.x, 66, W - 66), Math.max(TOP + 48, b.y - radius(b) + 4));
-    el('span', '', fx).textContent = text;
+    // Only local, fixed SVG shapes enter the animated layer.
+    el('span', '', fx).innerHTML = MARK[item].repeat(points || 1);
     setTimeout(function () { fx.remove(); }, 760);
   }
   function pop(loser, winner, t) {
@@ -364,8 +365,7 @@
     winner.score += points; winner.pops++; winner.combo++;
     winner.best = Math.max(winner.best, winner.combo);
     winner.scale = Math.min(GROW_MAX, 1 + GROW * winner.pops);
-    var badge = { 2: '雙破 ', 3: '火力全開 ', 5: '加冕 ', 8: '彩虹 ', 10: '十連破！ ' };
-    callout(winner, (badge[winner.combo] || '') + '+' + points, 'score');
+    callout(winner, 'star', 'score', points);
     stats.pops++;
     emit(winner, 'pop');
   }
@@ -406,7 +406,15 @@
 
   /* ---------- shared pickups ---------- */
   var ITEM_KIND = ['shield', 'speed', 'star'];
-  var MARK = { shield: '盾', speed: '»', star: '★' };
+  function emblem(path) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="currentColor" ' +
+      'stroke-linejoin="round" stroke-width="1.4" d="' + path + '"/></svg>';
+  }
+  var MARK = {
+    shield: emblem('M12 2L21 5V11Q21 18 12 22Q3 18 3 11V5ZM12 5V18Q18 15 18 11V7Z'),
+    speed: emblem('M14 2L4 14H11L10 22L20 10H13Z'),
+    star: emblem('M12 2L15 8L22 9L17 14L18 21L12 17L6 21L7 14L2 9L9 8Z')
+  };
   function itemDelay() { return 8000 + Math.random() * 4000; }
   function spawnItem() {
     var st, kind = ITEM_KIND[Math.floor(Math.random() * ITEM_KIND.length)];
@@ -419,7 +427,7 @@
         return Math.hypot(st.x - x, st.y - y) < baseR + 18;
       })) continue;
       var node = el('div', 'bb-item bb-' + kind, bubLayer);
-      el('span', '', node).textContent = MARK[kind];
+      el('span', '', node).innerHTML = MARK[kind];
       node.style.transform = translate(x, y);
       items.push({ x: x, y: y, kind: kind, el: node });
       break;
@@ -454,7 +462,7 @@
       if (!winner) continue;
       items.splice(i, 1); item.el.remove();
       winner.item = item.kind; winner.itemUntil = t + (item.kind === 'speed' ? 3000 : 5000);
-      callout(winner, { shield: '護盾', speed: '加速', star: '幸運星' }[item.kind], 'pickup');
+      callout(winner, item.kind, 'pickup');
       emit(winner, 'pickup');
     }
   }
@@ -489,7 +497,7 @@
         if (!winner.dummy && winner.dashUntil > t && Math.max(sa, sb) >= MIN_POP &&
             Math.max(sa, sb) > Math.min(sa, sb) * (1 + TIE)) {
           if (loser.item !== 'shield') { pop(loser, winner, t); return; }
-          clearItem(loser); callout(loser, '擋住！', 'perfect'); emit(loser, 'shield');
+          clearItem(loser); callout(loser, 'shield', 'perfect'); emit(loser, 'shield');
         }
       }
       // A bounced dash is spent. Speed items affect travel only, never impact power.
@@ -591,7 +599,10 @@
     cls.toggle('crowned', b.combo >= 5);
     cls.toggle('rainbow', b.combo >= 8);
     b.el.setAttribute('data-item', b.item);
-    b.icon.textContent = MARK[b.item] || '';
+    if (b.iconItem !== b.item) {
+      b.iconItem = b.item;
+      b.icon.innerHTML = MARK[b.item] || '';
+    }
   }
   function makeSprite(parent) {
     var canvas = el('canvas', 'bb-motion', parent);

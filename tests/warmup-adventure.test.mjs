@@ -10,7 +10,7 @@ const dt = 1 / 60;
 
 // Advance the same public simulation as the TV, without a renderer or a clock.
 // Place actors at features of the generated course to isolate each challenge.
-function game(count = 2, settings = {}, seed = 5821) {
+function game(count = 2, settings = {}, seed = 5821, host = window) {
   const players = [], awards = [];
   const g = {
     time: 0, seed, players, settings: { mode: 'adventure', ...settings },
@@ -20,7 +20,7 @@ function game(count = 2, settings = {}, seed = 5821) {
       awards.push({ id: p.id, points, label });
     },
   };
-  const mode = window.GNPartyModes.adventure(g);
+  const mode = host.GNPartyModes.adventure(g);
   let seq = 0;
   function join() {
     const id = ++seq;
@@ -42,7 +42,8 @@ function game(count = 2, settings = {}, seed = 5821) {
   function act(p, key, x = 0) { return mode.control(p, key, { x, y: 0 }); }
   for (let i = 0; i < count; i++) join();
   advance();
-  return { ...mode, join, leave, advance, act, players, awards, g };
+  function rejoin(p) { players.push(p);mode.join(p); }
+  return { ...mode, join, leave, rejoin, advance, act, players, awards, g };
 }
 
 function at(p, x, y, ground = -1) {
@@ -291,6 +292,53 @@ test('C puts a rider down safely without direction, or throws in the aimed direc
   }
 });
 
+test('the lift cue follows real consent and escape progress with or without phone scenery', () => {
+  const {p,q,act,snapshot,advance}=neighbours('coop');
+  const {CAN_LIFT,ESCAPE_SHIFT}=window.GNAdventure;
+  function check(lift,escape){
+    for(const full of [true,false]){
+      const [a,b]=snapshot(full).actors;
+      assert.equal(!!(a[1]&CAN_LIFT),lift);
+      assert.equal((b[1]>>ESCAPE_SHIFT)&3,escape);
+      assert.equal(a.length,full?13:5);
+    }
+  }
+  check(false,0);
+  assert.ok(act(q,'chat',chats.indexOf('拋我上去！')));
+  advance(.08);check(true,0);
+  assert.ok(act(p,'c'));advance(.2);check(false,0);
+  for(let taps=1;taps<=3;taps++){
+    assert.ok(act(q,'a'));advance(.05);check(false,taps);
+  }
+  assert.equal(q.lifted,null);
+  advance(.5);check(false,0);
+});
+
+test('only the aiming phone draws the throw path and its landing ring agrees with a neutral rider', () => {
+  const scope={window:{GNAdventure:window.GNAdventure}};
+  runInNewContext(readFileSync(new URL('../shared/components/bubble-battle/adventure-view.js', import.meta.url),'utf8'),scope);
+  for(const [dx,dy,prank] of [[1,0,'party'],[-1,0,'chaos'],[0,-1,'party']]){
+    const {scene,p,q,advance,act}=neighbours(prank);
+    assert.ok(act(p,'c'));advance(.25);
+    const dots=[],rings=[];
+    const ctx=new Proxy({ellipse:(x,y)=>rings.push([x,y+1]),arc:x=>dots.push(x)}, {
+      get:(obj,key)=>obj[key]||(()=>{}),
+    });
+    const preview=id=>scope.window.GNAdventureTrajectory(ctx,{...scene(),chaos:prank==='chaos'},{id,left:0},[{p}]);
+    preview(p.id);
+    p.dx=dx;p.dy=dy;advance();
+    preview(null);preview(q.id);
+    assert.equal(dots.length+rings.length,0);
+    preview(p.id);
+    assert.ok(dots.length>0);
+    assert.equal(rings.length,1);
+    assert.ok(act(p,'c'));
+    for(let i=0;i<96&&q.ground<0;i++)advance();
+    assert.ok(Math.abs(rings[0][0]-q.x)<.1);
+    assert.equal(rings[0][1],q.y);
+  }
+});
+
 test('a neutral put-down and a rescue on an upper ledge keep teammates together', () => {
   const { p, q, advance, act, scene } = neighbours();
   const ledge = scene().map.blocks[2];
@@ -409,7 +457,7 @@ test('the furthest flag reached survives a wipe even before the camera catches u
 });
 
 test('each gift is collected once; a heart can rescue teammates, other powers expire', () => {
-  for (let kind = 1; kind < items.length; kind++) {
+  for (let kind = 1; kind <= 4; kind++) {
     const stage = Array.from({ length: 8 }, (_, seed) => game(2, {}, seed))
       .find(s => s.scene().map.gifts.some(gift => gift.item === kind));
     assert.ok(stage);
@@ -494,7 +542,15 @@ function beatBoss(stage) {
   const { players: [p], act, advance, scene } = stage;
   const { map, boss } = scene();
   const consoleX = [110, 320, 704, 915];
+  // One person operates the mechanic. Others can shield the group but
+  // simply nudging the stick does not qualify for the victory bonus.
+  for (const player of stage.players) player.dx = .5;
+  advance();
+  for (const player of stage.players) player.dx = 0;
   for (let frame = 0; frame < 60 * 30 && scene().phase === 'boss'; frame++) {
+    if(boss.warning)for(const teammate of stage.players.slice(1)){
+      if(teammate.id!==boss.bait&&act(teammate,'b'))act(teammate,'upB');
+    }
     if (boss.id === 1 || boss.id === 4) {
       // Approach the boss and strike as it moves past.
       at(p, boss.x, boss.y);
@@ -507,17 +563,23 @@ function beatBoss(stage) {
     } else if (boss.id === 3) {
       const x = consoleX.find((_, j) => !(boss.switches & (1 << j)));
       at(p, x, map.blocks[0].y, 0);
+      p.dx = .5;
     } else if (boss.id === 5) {
-      at(p, boss.x < 512 ? 60 : 968, map.blocks[0].y, 0);
+      const bait = stage.players.find(q => q.id === boss.bait);
+      if (bait && boss.warning) at(bait, boss.dir < 0 ? 130 : 894, map.blocks[0].y, 0);
+      if (bait && boss.charging && Math.abs(bait.x - boss.x) < 180 && bait.ground >= 0) {
+        act(bait, 'upA'); act(bait, 'a');
+      }
     }
     advance();
   }
   assert.equal(scene().phase, 'show', 'stalled at ' + bosses[boss.id - 1]);
+  p.dx = 0;
   assert.equal(boss.hp, 0);
   assert.ok(scene().show.title.includes(bosses[boss.id - 1]));
 }
 
-test('the boss cycle includes all five mechanics, rewards the whole team and starts again', () => {
+test('the boss cycle includes all five mechanics, rewards contributors and starts again', () => {
   const stage = game(2, { bossEvery: 2, prank: 'chaos' });
   const { scene, players, advance, act, snapshot } = stage;
   for (let zone = 1; zone <= (bosses.length + 1) * 2; zone++) {
@@ -532,7 +594,9 @@ test('the boss cycle includes all five mechanics, rewards the whole team and sta
       assert.equal(act(players[0], 'c'), false);
       const scores = players.map(p => p.score);
       beatBoss(stage);
-      players.forEach((p, i) => assert.ok(p.score > scores[i]));
+      assert.ok(players.some(p=>p.contributed));
+      players.forEach((p,i)=>assert.equal(p.score>scores[i],p.contributed));
+      assert.equal(scene().boss.stage,scene().boss.id===5?3:2);
     }
     assert.equal(scene().phase, 'show');
     advance(3.2);
@@ -600,4 +664,335 @@ test('a 20-player team has to move to trigger the gear boss switches', () => {
   assert.equal(boss.hp, 3);
 });
 
+test('batched A edges reproduce a 200 ms long jump, without accepting a different session', () => {
+  function height(batch, duration) {
+    const { players:[p], advance, control, scene } = game(1, {world:'forest'});
+    at(p, 290, 352, 0);
+    assert.ok(control(p,'a',{s:'page',q:1,ts:1000}));
+    assert.equal(control(p,'upA',{s:'other',q:2,ts:1100}),false);
+    if (!batch) advance(duration/1000);
+    assert.ok(control(p,'upA',{s:'page',q:2,ts:1000+duration,h:duration}));
+    advance(1.3);
+    assert.equal(p.y,scene().map.blocks[p.ground].y);
+    return p.ground;
+  }
+  assert.equal(height(true,0),0);
+  assert.equal(height(true,50),1);
+  assert.equal(height(false,50),1);
+  assert.equal(height(true,100),1);
+  assert.equal(height(true,200),1);
+  assert.equal(height(false,200),1);
+  const sample = frames => {
+    const { players:[p], control, advance }=game(1);
+    control(p,'a',{s:'phone',q:91,ts:4000});
+    advance(frames*dt);
+    control(p,'upA',{s:'phone',q:92,ts:4200});
+    advance((24-frames)*dt);
+    return p.y;
+  };
+  assert.equal(sample(0),sample(12));
+});
 
+test('phone and TV agree for a jump from a live full snapshot in every world', () => {
+  const A=window.GNAdventure;
+  for(const world of Object.keys(worlds)){
+    const { players:[p], advance, snapshot, act }=game(1,{world});
+    const packet=snapshot(true), row=packet.actors[0];
+    const copy=A.restore({x:row[5],y:row[6],vx:row[7],vy:row[8],facing:row[9],flags:row[1]},
+      packet.motion[0],packet.t/1000);
+    const map=A.course(packet.seed,packet.zone,packet.world,packet.level,0);
+    const off=new Set(packet.off);
+    assert.ok(A.jump(copy,'a',packet.t/1000));
+    assert.ok(act(p,'a'));
+    for(let i=1;i<=75;i++){
+      advance();
+      A.advance(copy,map,off,packet.t/1000+i*dt,packet.age/1000+i*dt,null);
+      assert.equal(copy.y,p.y,world+' tick '+i);
+    }
+    assert.equal(off.size,0);
+  }
+});
+
+test('sprint, reverse braking and holding A for the higher stomp', () => {
+  const {players:[p],advance}=game(1);
+  p.dx=1;advance(.75);
+  assert.ok(p.vx>235&&p.sprint&&p.pose==='sprint');
+  p.dx=-1;advance();
+  assert.ok(p.vx>0&&!p.sprint&&p.pose==='brake');
+  advance(.25);
+  assert.ok(p.vx<0);
+  function stomp(held) {
+    const {players:[q],advance,scene,act}=game(1);
+    const foe=scene().map.foes[0];
+    if(held)act(q,'a');
+    advance(.35);
+    at(q,foeX(foe,scene().time),foe.y-23);
+    advance();
+    assert.ok(q.flags&1024);
+    return -q.vy;
+  }
+  assert.ok(stomp(true)>stomp(false));
+});
+
+test('world mechanisms have distinct terrain and a cooperative branch opens a higher route', () => {
+  const A=window.GNAdventure;
+  const blocks=(world,type)=>course(1,1,world,1).blocks.filter(b=>b.type===type);
+  const [tide]=blocks('beach','tide'), [vent]=blocks('lava','vent'), [wind]=blocks('sky','wind');
+  const times=Array.from({length:100},(_,i)=>i/10);
+  assert.ok(times.some(t=>A.yOf(tide,t)>366)&&times.some(t=>A.yOf(tide,t)<330));
+  assert.ok(times.some(t=>A.hot(vent,t))&&times.some(t=>!A.hot(vent,t)));
+  assert.ok(times.some(t=>A.wind(wind,t)>0)&&times.some(t=>A.wind(wind,t)<0));
+  assert.equal(new Set(blocks('factory','belt').map(b=>b.dir)).size,2);
+  assert.equal(new Set(blocks('snow','slope').map(b=>b.drop)).size,2);
+  assert.ok(blocks('candy','spring').length);
+  const speeds=[];
+  for(const n of [1,2]){
+    const {players,advance,scene,snapshot}=game(n,{world:'forest'});
+    const blocks=scene().map.blocks,i=blocks.findIndex(b=>b.type==='branch');
+    players.forEach((p,j)=>at(p,blocks[i].x+28+j*20,blocks[i].y,i));
+    advance();
+    if(n===1){
+      assert.equal(players[0].ground,i);
+      advance(.35);
+    }
+    assert.ok(snapshot(true).branches.length);
+    speeds.push(players[0].vy);
+  }
+  assert.ok(speeds[1]<speeds[0]&&speeds[0]<0);
+});
+
+test('20 concurrent chats queue, with priority for rescue and individual throttling', () => {
+  const { players, act, advance }=game(20);
+  players.forEach((p,i)=>assert.ok(act(p,'chat',i===19?1:2)));
+  assert.equal(act(players[0],'chat',1),false);
+  advance();
+  assert.equal(players[19].say,1);
+  const seen=new Set();
+  for(let i=0;i<10;i++){
+    const speaking=players.filter(p=>p.say);
+    assert.ok(speaking.length<=5);
+    for(const p of speaking)seen.add(p.id);
+    advance(.45);
+  }
+  assert.equal(seen.size,20);
+});
+
+test('camera catch-up is separate from actual falls and never pays a rescue', () => {
+  const {players,advance,scene,awards,snapshot}=game(20);
+  const leader=players.at(-1), flag=scene().map.flags[1];
+  at(leader,flag.x,flag.y);
+  const lagger=players[0];
+  let recoveries=0;
+  for(let i=0;i<120;i++){
+    const oldX=lagger.x;
+    advance();
+    assert.ok(!lagger.bubble&&lagger.x>=scene().camera-22);
+    if(lagger.x>oldX+100){
+      assert.ok(lagger.x>scene().camera+95&&lagger.ground>=0);
+      recoveries++;
+    }
+  }
+  assert.ok(recoveries>=1);
+  assert.ok(awards.every(a=>a.label!=='救援 +2'));
+  assert.equal(snapshot(true).nextFlag,scene().map.flags[2].x);
+});
+
+test('zero controls cannot advance any boss in a 2 or 20 player room, even after knockback', () => {
+  for(const count of [2,20]){
+    const stage=game(count,{world:'forest',bossEvery:2});
+    const { players, advance, scene, awards, snapshot }=stage;
+    for(let i=1;i<=10;i++){
+      players.forEach(p=>finish(p,stage));advance();
+      if(i%2===0){
+        const {boss}=scene(), before=awards.length;
+        let lane;
+        for(let frame=0;frame<60*30;frame++){
+          advance();
+          if(boss.id===5){
+            if(boss.warning){
+              if(lane==null)lane=boss.dir;
+              assert.equal(lane,boss.dir);
+              assert.equal(snapshot(true).bait,boss.bait);
+            }else if(boss.charging)assert.equal(boss.dir,lane);
+            else lane=null;
+          }
+        }
+        assert.equal(boss.hp,boss.max,'boss '+boss.id);
+        assert.equal(awards.length,before);
+        beatBoss(stage);
+      }
+      advance(3.2);
+    }
+  }
+});
+
+test('personal coins stay spent per runner, shared prizes pay once even after a recovery', () => {
+  const { players, advance, scene, snapshot, leave, rejoin, awards }=game(20,{world:'forest'});
+  const {coins}=scene().map;
+  const i=coins.findIndex((c,j)=>j>=31&&!c.rare);
+  const placeAll=c=>{for(const p of players)at(p,c.x,c.y+21);advance();};
+  placeAll(coins[i]);
+  const full=snapshot(true);
+  assert.ok(full.coins.every(bits=>bits[i>>>5]&(1<<(i&31))));
+  assert.ok(players.every(p=>p.tally.coins>0));
+  const scores=players.map(p=>p.score);
+  placeAll(coins[i]);
+  assert.deepEqual(players.map(p=>p.score),scores);
+  const rare=coins.findIndex(c=>c.rare);
+  placeAll(coins[rare]);
+  assert.ok(scene().off.has('c'+rare));
+  assert.equal(awards.filter(a=>a.label==='彩幣 +3').length,1);
+  const gone=players.at(-1);
+  const before=gone.score;
+  leave(gone);
+  rejoin(gone);
+  at(gone,coins[i].x,coins[i].y+21);advance();
+  assert.equal(gone.score,before);
+});
+
+test('a replenished box and a later enemy wave can reward a follower without repeated farming', () => {
+  const {players:[p,q],act,advance,scene}=game(2,{world:'forest'});
+  const {map,off}=scene();
+  assert.ok(map.gifts.some(box=>box.x===map.flags[1].x+296));
+  const box=map.gifts[0];
+  at(p,box.x,box.y+24);advance();assert.ok(act(p,'item'));
+  assert.ok(off.has('g0'));advance(1.4);
+  at(p,box.x,box.y+24);advance();
+  assert.equal(p.pack,0);
+  at(q,box.x,box.y+24);advance();assert.equal(q.pack,box.item);
+  const f=map.foes[0];
+  const attack=hero=>{
+    at(hero,foeX(f,scene().time),f.y);
+    assert.ok(act(hero,'b')&&act(hero,'upB'));
+  };
+  attack(p);assert.ok(off.has('e0'));
+  at(p,f.x+f.w+98,f.y);
+  at(q,f.x-68,f.y);
+  advance(2);
+  assert.ok(!off.has('e0'));attack(q);assert.ok(q.visits.has('e0'));
+});
+
+test('B cooldown is synchronized in centiseconds on both scene channels', () => {
+  for(const prank of ['chaos','party','coop']){
+    const {players:[p],act,advance,snapshot}=game(1,{prank});
+    assert.ok(act(p,'b')&&act(p,'upB'));
+    for(const full of [true,false])assert.equal(snapshot(full).cool[0],prank==='chaos'?34:56);
+    assert.equal(act(p,'b'),false);
+    advance(.6);assert.equal(snapshot(false).cool[0],0);assert.ok(act(p,'b'));
+  }
+});
+
+test('all bosses accept timed shield support and never pay for a stick nudge alone', () => {
+  const stage=game(3,{world:'forest',bossEvery:2});
+  const {players,advance,scene,act,snapshot,awards}=stage;
+  for(let i=1;i<=10;i++){
+    for(const p of players)finish(p,stage);
+    advance();
+    if(i%2===0){
+      const {boss}=scene();
+      const lone=players[2];
+      lone.dx=.2;advance();lone.dx=0;
+      for(let n=0;n<180&&!boss.warning;n++)advance();
+      assert.ok(boss.warning);
+      const guard=players.find(p=>p!==lone&&p.id!==boss.bait);
+      at(guard,boss.id===3?512:34,352,0);
+      if(boss.id===2)guard.fruit=false;
+      guard.facing=-1;
+      assert.ok(act(guard,'b')&&act(guard,'upB'));
+      assert.equal(snapshot(true).b[12],1,'boss '+boss.id);
+      assert.ok(boss.guardUntil>stage.g.time&&guard.contributed);
+      const cut=awards.length;
+      // Keep the third runner live, without addressing any more input to it.
+      beatBoss({...stage,players:players.slice(0,2)});
+      assert.ok(awards.slice(cut).some(a=>a.id===guard.id&&a.label==='合作 +4'));
+      assert.equal(lone.contributed,false);
+      assert.ok(!awards.slice(cut).some(a=>a.id===lone.id));
+    }
+    advance(3.1);
+  }
+});
+
+test('B attacks across the five boss stages use proximity, fruit, switches, aim and shielding', () => {
+  const stage=game(1,{world:'forest',bossEvery:2});
+  const {players:[p],advance,scene,act}=stage;
+  for(let i=1;i<=10;i++){
+    finish(p,stage);advance();
+    if(i%2===0){
+      const {boss,map}=scene();
+      if(boss.id===1)at(p,boss.x-59,352,0);
+      if(boss.id===2){
+        at(p,map.gifts[0].x,352,0);p.dx=.5;advance();
+        assert.ok(p.fruit);
+        at(p,boss.x-172,352,0);
+      }
+      if(boss.id===3)at(p,181,352,0);
+      if(boss.id===4){at(p,boss.x-235,352,0);p.facing=1;}
+      if(boss.id===5)advance(2);
+      assert.ok(act(p,'b')&&act(p,'upB'));
+      if(boss.id===5){
+        assert.equal(boss.hp,boss.max);
+        assert.ok(boss.guardUntil>stage.g.time);
+      }else assert.ok(boss.hp<boss.max,'boss '+boss.id);
+      if(boss.id===2)assert.ok(!p.fruit);
+      if(boss.id===3)assert.equal(boss.switches,1);
+      beatBoss(stage);
+    }
+    advance(3.1);
+  }
+});
+
+test('20 runners finish together on the live forest course with individual collection points', () => {
+  const host={};
+  for(const file of ['adventure-world','adventure']){
+    runInNewContext(readFileSync(new URL('../shared/components/bubble-battle/'+file+'.js',import.meta.url),'utf8'),{window:host});
+  }
+  const {players,act,advance,scene}=game(20,{world:'forest',prank:'coop'},0,host);
+  const m=scene().map;
+  const walls=m.blocks.filter(b=>b.type==='wall');
+  assert.ok(players.every(p=>m.blocks[0].w-p.x>244));
+  for(let frame=0;frame<60*75&&scene().phase==='race';frame++){
+    for(const [i,p] of players.entries()){
+      p.dx=i===7?1:.8;
+      const b=m.blocks[p.ground];
+      if(!b||p.bubble)continue;
+      if((['land','lift','belt','spring','bridge'].includes(b.type)&&b.x+b.w-p.x<13)||
+        walls.some(w=>w.x>p.x&&w.x-p.x<75&&p.y>w.y)){
+        act(p,'upA');act(p,'a');
+      }
+      if(frame%45===0&&act(p,'b'))act(p,'upB');
+    }
+    advance();
+  }
+  assert.equal(scene().phase,'show');
+  assert.ok(players.every(p=>p.finished&&p.tally.coins>0&&p.flags&2048));
+  assert.equal(new Set(players.map(p=>p.x)).size,20);
+  assert.ok(players.every(p=>m.blocks[p.ground].type==='land'&&m.blocks[p.ground].y===p.y));
+});
+
+test('the last stone charge can be countered by a timed party shield without another dodge',()=>{
+  const stage=game(3,{bossEvery:2,world:'forest'});
+  const {players,advance,act,scene}=stage;
+  for(let zone=1;zone<=10;zone++){
+    players.forEach(p=>finish(p,stage));advance();
+    if(zone===10)break;
+    if(zone%2===0)beatBoss(stage);
+    advance(3.1);
+  }
+  const {boss}=scene();
+  assert.equal(boss.id,5);
+  for(let frame=0;frame<60*28&&scene().phase==='boss';frame++){
+    if(boss.stage===3){
+      if(boss.warning)for(const p of players)if(act(p,'b'))act(p,'upB');
+    }else{
+      const bait=players.find(p=>p.id===boss.bait);
+      if(bait&&boss.warning)at(bait,boss.dir<0?130:894,352,0);
+      if(bait&&boss.charging&&Math.abs(bait.x-boss.x)<180&&bait.ground>=0){
+        act(bait,'upA');act(bait,'a');
+      }
+    }
+    advance();
+  }
+  assert.equal(boss.stage,3);assert.equal(boss.dodged,false);
+  assert.equal(boss.hp,0);assert.ok(boss.helpers>=2);
+  assert.equal(scene().phase,'show');
+});

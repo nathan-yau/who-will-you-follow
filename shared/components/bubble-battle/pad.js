@@ -204,6 +204,7 @@
       return s.recent.filter(function (item) { return now - item.time <= 750; }).map(function (item) {
         var event = { s: s.id, q: item.seq, k: item.kind, ts: item.ts, w: Math.round(now - item.time) };
         if (item.mode) {
+          if (item.hold != null) event.h = item.hold;
           event.m = item.mode; event.v = item.serial;
           event.x = item.x; event.y = item.y;
         }
@@ -257,7 +258,15 @@
         } else {
           item.x = lastX = x; item.y = lastY = y;
         }
-        if (s.mode === 'adventure' && o.onInput) o.onInput(kind, item.x, item.y);
+        if (s.mode === 'adventure') {
+          if (kind === 'a') s.pressAt = time;
+          if (kind === 'upA' && s.pressAt != null) {
+            item.hold = Math.round(Math.min(580, Math.max(0, time - s.pressAt)));
+            s.pressAt = null;
+          }
+          if (o.predict) o.predict(kind, item.x, item.y, { s:s.id, q:item.seq, h:item.hold, at:time });
+          else if (o.onInput) o.onInput(kind, item.x, item.y);
+        }
       }
       s.recent.push(item);
       if (s.recent.length > 4) {
@@ -291,7 +300,12 @@
       var same = x === lastX && y === lastY;
       if (same && !x && !y) return;
       var wait = (same ? 300 : link.ready ? 100 : 200) - (now - movedAt);
-      if ((!x && !y) || wait <= 0) {
+      // Edges matter at a cliff. Keep the rate limit for analogue drift and
+      // refreshes, but publish the first deliberate push or reversal now.
+      var edge = session.mode === 'adventure' && !same &&
+        ((!lastX && !lastY) || (Math.abs(x) >= 25 && (x * lastX < 0 || Math.abs(lastX) < 12)) ||
+          (Math.abs(y) >= 60 && y * lastY < 0));
+      if (edge || (!x && !y) || wait <= 0) {
         movedAt = now;
         send('move', now);
         wait = 300;
@@ -315,7 +329,11 @@
       if (held[kind] == null || (owner != null && held[kind] !== owner)) return false;
       held[kind] = null;
       if (o.onHold) o.onHold(kind, false);
-      if (notify && session && session.mode === 'adventure') send(kind === 'a' ? 'upA' : 'upB', performance.now());
+      if (notify && session && session.mode === 'adventure') {
+          var released=performance.now();
+          if(kind==='b'&&o.waitB)o.waitB(released);
+          send(kind === 'a' ? 'upA' : 'upB', released);
+        }
       return true;
     }
     function release(notify) {
@@ -432,7 +450,8 @@
       var btn = find ? o.find : extra ? (kind === 'c' ? o.actionC : o[kind]) :
         party ? (kind === 'a' ? o.actionA : o.actionB) : dash ? o.dash : o.dodge;
       if (party && !find) {
-        accepted = now >= (nextAction[kind] || 0) && held[kind] == null;
+        accepted = now >= (nextAction[kind] || 0) && held[kind] == null &&
+          (!adventure || kind!=='b' || !o.readyB || o.readyB(now));
         if (accepted) nextAction[kind] = now + (kind === 'chat' ? 1200 : 180);
       } else if (dash) {
         var slot = charges[0] <= now ? 0 : 1;

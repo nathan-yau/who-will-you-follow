@@ -90,7 +90,12 @@ function observeMatch() {
   const tile = new OffscreenCanvas(32, 32), sample = tile.getContext('2d', { willReadFrequently: true });
   let watch;
   window.watchSprites = (mode, actions) => {
-    watch = { mode, actions, actors: new Map(), poses: new Map(), observed: new Set() };
+    // Adventure clips may span more than one physical six-cell row.
+    const cells = [];
+    for (const [action, clip] of Object.entries(window.GNCharacterMotion?.adventureClips || {})) {
+      clip.ends.forEach((_, frame) => { cells[clip.offset + frame] = { action, frame }; });
+    }
+    watch = { mode, actions, cells, actors: new Map(), poses: new Map(), observed: new Set() };
   };
   window.spriteReport = () => ({
     mode: watch.mode, requested: watch.actions, seen: [...watch.observed],
@@ -150,9 +155,9 @@ function observeMatch() {
       : w.mode === 'classic' ? !canvas.matches('.bb__spr canvas.bb-motion')
       : !canvas.classList.contains('gn-party-field') || canvas.dataset.mode !== w.mode) return;
     const rows = (src.naturalHeight || src.height) / sh;
-    const extra = window.GNCharacterMotion?.adventureActions;
-    const atlas = rows === clips.length ? clips : rows === extra?.length ? extra : null;
-    const action = atlas?.[sy / sh], column = sx / sw;
+    const column = sx / sw;
+    const extra = rows === Math.ceil(w.cells.length / 6) && w.cells[sy / sh * 6 + column];
+    const action = rows === clips.length ? clips[sy / sh] : extra?.action;
     if (!action || !Number.isInteger(column) || column < 0 || column >= 6) return;
     w.observed.add(action);
     if (w.actions && !w.actions.includes(action)) return;
@@ -160,7 +165,7 @@ function observeMatch() {
     // different players would mistake staggered starting frames for motion.
     const actor = w.mode === 'classic' ? canvas : src;
     if (!w.actors.has(actor)) w.actors.set(actor, new Set());
-    const cell = action + '/' + column;
+    const cell = action + '/' + (extra ? extra.frame : column);
     w.actors.get(actor).add(cell);
     if (!w.actions || w.poses.size >= 3) return;
     // A player sampled after a resume may disappear into a hole.
@@ -201,6 +206,27 @@ async function pausedMotion(tv, mode) {
   await delay(720);
   const report = await tv.evaluate(() => window.spriteReport());
   assert.equal(report.changing, 0, 'Paused match advanced: ' + JSON.stringify(report));
+}
+
+// Check what is actually shown. The accessible labels and the host's live
+// state remain available even when the presentation uses only icons.
+export async function checkPlaySurface(tv, phone, game, mode) {
+  await tv.locator('.tv-field.bb-playing').waitFor();
+  assert.equal(await tv.locator([
+    '.tv-stage [data-tl-name]:visible','.gn-party-hud:visible','.tv-banner__l:visible',
+    '.tv-banner__r:visible','.gn-wait__banner:visible','.tv-qr figcaption:visible',
+    '.gn-wait__qr figcaption:visible','.bb-leader strong:visible'
+  ].join(',')).count(), 0, mode+' should leave the action unobscured');
+  assert.ok(await tv.locator('.tv-qr img, .gn-wait__qr img').first().isVisible());
+  const buttons=await phone.locator('.bbp-action:visible').evaluateAll(list=>list.map(btn=>{
+    const icon=btn.querySelector('.bbp-glyph');
+    return [btn.id,icon?.getBoundingClientRect().width,btn.querySelector('.bbp-voice')?.textContent];
+  }));
+  assert.ok(buttons.length>=2 && buttons.every(([,size,label])=>size>10&&label),
+    mode+' controls need visible icons and accessible names '+JSON.stringify(buttons));
+  if(process.env.WARMUP_SCREEN_DIR)await Promise.all([tv,phone].map((page,i)=>page.screenshot({
+    path:resolve(process.env.WARMUP_SCREEN_DIR,mode+'-'+game+'-'+(i?'phone':'tv')+'.png')
+  })));
 }
 
 async function gameSmoke(browser, ns, adventure) {
@@ -351,7 +377,7 @@ async function gameSmoke(browser, ns, adventure) {
     if (adventure) {
       phone = await open('phone', phonePath, user);
       phone2 = await open('phone', phonePath, remote);
-      await adventure.run({ tv, admin, phone, phone2, user, remote, pausedMotion, game,
+      await adventure.run({ tv, admin, phone, phone2, user, remote, pausedMotion, game, checkPlaySurface,
         setTheme: theme => api(scope + 'platform/admin/night', { theme: theme + '@v1' }, host) });
       assert.deepEqual(faults, []);
       console.log(JSON.stringify({ game, fx, players: 20, mode: 'adventure', phones: 2, ok: true }));
@@ -385,6 +411,7 @@ async function gameSmoke(browser, ns, adventure) {
       await tv.bringToFront();
       await matchMotion(tv, 'classic');
       await matchMotion(tv, 'classic', ['dodge'], () => phone.locator('#dodge:enabled').click());
+      await checkPlaySurface(tv, phone, game, 'classic');
       for (const mode of list) {
         if (mode === 'soccer') await phone.setViewportSize({ width: 390, height: 844 });
         await switchTo(mode);
@@ -399,6 +426,7 @@ async function gameSmoke(browser, ns, adventure) {
         await phone.waitForFunction(() => document.querySelector('.gn-char-motion')?.previousElementSibling.style.opacity === '0');
         assert.equal(await phone.locator('.gn-char-motion').count(), 1);
         await tv.waitForFunction(() => document.querySelector('.gn-party-hud span')?.textContent);
+        await checkPlaySurface(tv, phone, game, mode);
         await tv.bringToFront();
         await matchMotion(tv, mode);
         const player = () => tv.evaluate(id => (window.WWYF_TV || window.UC_TV).warmup.players.find(r => r.id === id), user.id);

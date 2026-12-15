@@ -14,7 +14,11 @@ function phone(touch = false) {
         add(key) { classes.add(key); }, remove(...keys) { keys.forEach(k => classes.delete(k)); },
         toggle(key, on) { if (on) classes.add(key); else classes.delete(key); },
         contains(key) { return classes.has(key); },
-      }, style: {},
+      }, style: {setProperty(key,value){ this[key]=value; }},
+      children: [],
+      appendChild(child) { this.children.push(child); },
+      append(value) { this.textContent = value; },
+      replaceChildren() { this.children.length = 0; },
       addEventListener(type, fn) { listeners.set(type, fn); },
       click() { listeners.get('click')({ target: this }); },
       showModal() { this.open = true; }, close() { this.open = false; },
@@ -25,7 +29,7 @@ function phone(touch = false) {
     };
   }
   const root = { ...node(), querySelector(id) { return elements[id.slice(1)] ||= node(); } };
-  const ctx = { window: { innerWidth: 390, innerHeight: 844 }, navigator: { maxTouchPoints: touch ? 5 : 0 } };
+  const ctx = { document:{createElement: node,getElementById:()=>root}, performance:{now:()=>1000}, window: { innerWidth: 390, innerHeight: 844 }, navigator: { maxTouchPoints: touch ? 5 : 0 } };
   ctx.window.GNCharacterMotion = {
     attach(image, options) {
       assert.equal(image, elements.bbAvatar);
@@ -51,6 +55,7 @@ test('both phone hosts load adventure artwork and view before the shared control
     const scripts = Array.from(read(file).matchAll(/bubble-battle\/([\w-]+)\.js/g), m => m[1]);
     assert.deepEqual(scripts.slice(-5), ['adventure', 'adventure-backdrop', 'adventure-art', 'adventure-view', 'phone']);
     assert.ok(scripts.includes('motion'));
+    assert.deepEqual(scripts.slice(-7,-5),['adventure-world','adventure-reactions']);
   }
 });
 
@@ -91,7 +96,16 @@ test('adventure waits for landscape and a fresh scene, keeps personal controls w
   assert.equal(root.classList.contains('bbp-world'), true);
   assert.equal(el.bbB.textContent, '出擊');
   assert.equal(el.bbC.textContent, '放低');
-  assert.equal(el.bbCharge.style.transform, 'scaleX(0.5)');
+  assert.equal(el.bbCharge.style.strokeDashoffset, '50');
+  assert.equal(hud.readyB(1000),false,'cannot push while carrying');
+  info({...live,held:false});
+  hud.waitB(1000);
+  assert.equal(hud.readyB(1180),false);
+  assert.equal(hud.readyB(1559),false);
+  assert.equal(hud.readyB(1560),true);
+  info({...live,boss:true,action:'護盾',warning:true});
+  assert.equal(el.bbB.textContent,'護盾');
+  info(live);
   hud.direction(0, 90);
   assert.equal(el.bbC.textContent, '放低');
   hud.direction(0, -90);
@@ -168,6 +182,48 @@ test('controller-only fallback uses TV status, exposes all quick chats and close
   assert.equal(el.bbStatus.textContent, '暖場暫停');
 });
 
+test('wordless controls use the real aim, three confirmed escape steps and the active power ring', () => {
+  const { hud, render, elements: el, ctx } = phone();
+  let scene;
+  ctx.window.GNAdventureView = (_canvas,_avatar,report) => { scene = report; return { sync(){}, stop(){} }; };
+  ctx.window.GNAdventure = { items:{6:'羽毛斗篷',11:'雷電鞋'} };
+  render({mode:'play',settings:{mode:'adventure',phoneView:false}});
+  const live = {ready:true,held:true,canLift:false};
+  const glyph = key => el['bbIcon'+key].getAttribute('data-icon');
+  scene(live);
+  assert.equal(glyph('C'),'put');
+  hud.direction(-70,0);
+  assert.equal(glyph('C'),'toss');
+  assert.ok(el.bbIconC.classList.contains('bbp-mirror'));
+  hud.direction(70,0);
+  assert.ok(!el.bbIconC.classList.contains('bbp-mirror'));
+  hud.direction(0,-80);
+  assert.equal(glyph('C'),'lob');
+  for(let n=0;n<3;n++){
+    scene({ready:true,carried:true,escape:n});
+    assert.equal(el.bbEscape.getAttribute('data-count'),String(n));
+    assert.equal(glyph('A'),'escape');
+    assert.ok(el.actionB.hidden && el.actionC.hidden);
+  }
+  scene({ready:true,item:'冰晶',power:6,powerTenths:60,jump:'再按滑翔',canLift:true});
+  assert.equal(glyph('A'),'feather');
+  assert.equal(glyph('C'),'hands');
+  assert.equal(glyph('Item'),'ice');
+  assert.ok(el.bbEscape.hidden && !el.actionB.hidden && !el.actionC.hidden);
+  assert.equal(el.bbPowerTime.style.strokeDashoffset,'25');
+  scene({ready:true,power:11,powerTenths:40,jump:'再按衝刺'});
+  assert.equal(glyph('A'),'dash');
+  assert.equal(el.bbPowerTime.style.strokeDashoffset,'50');
+  scene({ready:true,boss:true,action:'開掣'});
+  assert.equal(glyph('B'),'press');
+  assert.ok(el.bbPower.hidden);
+  el.bbHelp.click();
+  assert.equal(el.bbLegend.children[1].textContent,'B 開掣');
+  render({mode:'play',settings:{mode:'paint'}});
+  assert.equal(glyph('A'),'spray');
+  assert.equal(glyph('B'),'roll');
+});
+
 test('avatar loops are stable across snapshots, stop on exit and resume after reset', () => {
   const { hud, render, animations, elements: el } = phone();
   const play = { mode: 'play', settings: { mode: 'tiles' } };
@@ -235,7 +291,7 @@ test('all six party games use their own labels, player colour and public status,
     render({ mode: 'play', settings: { mode } }, { name: '阿晴', status, color: '#ff6a73', score: 9 });
     assert.equal(el.bbTitle.textContent, def.title);
     assert.equal(el.bbA.textContent, def.a);
-    assert.equal(el.bbB.textContent, def.b);
+    assert.equal(el.bbB.textContent, mode === 'giant' || mode === 'infection' ? '護盾' : def.b);
     assert.equal(el.bbTeam.textContent, status);
     assert.equal(el.bbColor.style.backgroundColor, '#ff6a73');
     assert.equal(String(el.bbScore.textContent), '9');

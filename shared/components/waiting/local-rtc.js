@@ -258,11 +258,29 @@
     }
     function broadcast(packet) {
       if (!tv || !peers.size || packet.adventure !== 1 || packet.gameId !== game) return 0;
-      var payload = JSON.stringify(packet), sent = 0;
+      // Each direct peer needs the whole scene but only its own movement
+      // history. Serialize the shared part once; leave the cloud copy intact.
+      var personal = Array.isArray(packet.motion) && Array.isArray(packet.ack) && Array.isArray(packet.actors);
+      var payload = JSON.stringify(personal ? Object.assign({}, packet, {motion:undefined,ack:undefined,coins:undefined}) : packet);
       if (payload.length > 16384) return 0;
+      var sent = 0, slots;
+      if (personal) {
+        slots = new Map();
+        packet.actors.forEach(function (row,i) { slots.set(row[0],i); });
+        payload = payload.slice(0,-1) + ',"own":';
+      }
       peers.forEach(function (p) {
         if (!p.open || !o.allowed(p.id) || p.dc.readyState !== 'open' || p.dc.bufferedAmount > 8192) return;
-        try { p.dc.send(payload); sent++; } catch (_) { lost(p); }
+        var body=payload;
+        if (personal) {
+          var index=slots.get(p.id);
+          if (index==null) return;
+          var mine=[index,packet.motion[index],packet.ack[index]];
+            if(Array.isArray(packet.coins))mine.push(packet.coins[index]);
+            body+=JSON.stringify(mine)+'}';
+          if(body.length>16384)return;
+        }
+        try { p.dc.send(body); sent++; } catch (_) { lost(p); }
       });
       return sent;
     }

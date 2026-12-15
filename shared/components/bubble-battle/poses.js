@@ -181,28 +181,55 @@
 
   window.GNBuildSheet = (id,style,images,extra=null) => {
     const table=extra?extra.keys:keys;
-    const cell = style==='pixel'?48:extra?72:96;
+    // 32 rows of 64px keep the expanded sheet at most 2048px tall.
+    // Pixel costumes retain their own grid; common sprites keep 96px.
+    const cell = style==='pixel'?48:extra?64:96;
     const list=models(id,style,images);
     if(extra)extra.prepare(list[0]);
     const out=document.createElement('canvas'), tile=document.createElement('canvas');
     const dim=192;
-    out.width=6*cell;out.height=Object.keys(table).length*cell;
+    // Pack clips consecutively. A long stride can cross a row boundary
+    // without widening every other clip or requiring another texture.
+    const count=Object.values(table).reduce((n,keys)=>n+keys.length,0);
+    out.width=6*cell;out.height=Math.ceil(count/6)*cell;
     tile.width=tile.height=dim;
     const c=tile.getContext('2d'), brush=out.getContext('2d',{willReadFrequently:true});
     const frame=c.createImageData(dim,dim), depth=new Float32Array(dim*dim);
-    Object.keys(table).forEach((action,row)=>{
+    let slot=0;
+    Object.keys(table).forEach(action=>{
       table[action].forEach((_,f)=>{
         const m=!extra&&list.length>1?list[drawing(id,action,f)]:list[0];
         const p=pose(action,f,table);
-        GNCharacterRig.raster(m,p,frame,dim,depth);
+        const model=extra&&extra.express?extra.express(m,p,action,f):m;
+        GNCharacterRig.raster(model,p,frame,dim,depth);
         c.putImageData(frame,0,0);
         c.save();c.translate(dim/2,dim/2);c.scale(dim/144,dim/144);
         if(extra)extra.accents(c,action,f,m,p);
         else cues(c,action,f,style);
         c.restore();
-        brush.drawImage(tile,0,0,dim,dim,f*cell,row*cell,cell,cell);
+        brush.drawImage(tile,0,0,dim,dim,slot%6*cell,Math.floor(slot/6)*cell,cell,cell);
+        slot++;
       });
     });
+    if(extra && style==='seaside'){
+      // A dry-ink rim underneath the translucent watercolour edge. Read
+      // from a separate alpha copy so the outline cannot propagate.
+      const w=out.width, pixels=brush.getImageData(0,0,w,out.height), a=pixels.data;
+      const alpha=new Uint8Array(w*out.height);
+      for(let i=0;i<alpha.length;i++)alpha[i]=a[i*4+3];
+      for(let i=w;i<alpha.length-w;i++){
+        if(alpha[i]===255)continue;
+        const edge=Math.max(alpha[i-1],alpha[i+1],alpha[i-w],alpha[i+w]);
+        const opacity=(edge-alpha[i])*.68*(1-alpha[i]/255);
+        if(opacity<1)continue;
+        const n=i*4, total=alpha[i]+opacity;
+        a[n]=(a[n]*alpha[i]+67*opacity)/total;
+        a[n+1]=(a[n+1]*alpha[i]+43*opacity)/total;
+        a[n+2]=(a[n+2]*alpha[i]+56*opacity)/total;
+        a[n+3]=total;
+      }
+      brush.putImageData(pixels,0,0);
+    }
     if(style==='pixel'){
       const pixels=brush.getImageData(0,0,out.width,out.height), a=pixels.data;
       for(let i=3;i<a.length;i+=4)a[i]=a[i]>=88?255:0;

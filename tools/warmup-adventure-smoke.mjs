@@ -20,7 +20,7 @@ export function observeTV() {
           ...options,
           onFrame(...args) {
             for (const p of Object.values(engine.bubbles)) {
-              if (p.ground === -1 && p.vy < 0 && p.pose === 'jump') probe.jumped.add(p.id);
+              if (p.ground === -1 && p.vy < 0 && ['jump','leap'].includes(p.pose)) probe.jumped.add(p.id);
             }
             return options.onFrame(...args);
           },
@@ -104,7 +104,7 @@ function world(page, visible, forced = false) {
   }, { visible, forced });
 }
 
-export async function run({ tv, admin, phone, phone2, user, remote, pausedMotion, game, setTheme }) {
+export async function run({ tv, admin, phone, phone2, user, remote, pausedMotion, game, setTheme, checkPlaySurface }) {
   const both = callback => Promise.all([phone, phone2].map(callback));
   const click = id => admin.locator('#' + id + ':enabled').click();
   async function switchTo(mode) {
@@ -167,6 +167,7 @@ export async function run({ tv, admin, phone, phone2, user, remote, pausedMotion
     }
   }
   assert.equal(await phone.evaluate(()=>window.adventureDisplay.names),'focus');
+  if(checkPlaySurface)await checkPlaySurface(tv, phone, game, 'adventure');
   await phone.locator('#bbHelp').click();
   await phone.locator('#bbNamesOff').click();
   await phone.waitForFunction(()=>window.adventureDisplay.names==='off');

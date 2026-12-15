@@ -12,7 +12,8 @@
     var heartbeat, inputTimer, fetching = false, lastHttp = -Infinity;
     var applied = [], room = null, announced = false, reporting = false, reportAgain = false;
     var options = Object.assign({}, o, { onAction: onAction, onFrame: onFrame,
-      onEvent: function (b, kind) { if (battle) battle.event(b, kind); }
+      onEvent: function (b, kind) { if (battle) battle.event(b, kind); },
+      onSound: function (kind) { if (battle && battle.sound) battle.sound(kind); }
     });
     var classic = BubbleEngine(options), engine = classic, mode = 'classic', serial = 0;
     var local = window.GNLocalRTC && window.GNLocalRTC({

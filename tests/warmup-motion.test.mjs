@@ -36,28 +36,178 @@ test('each named clip advances six frames on the simulation clock, with a stable
 const root = 'https://local.test/games-night/shared/characters/';
 const icon = style => root + 'icons/' + style + '/58.webp';
 const pose = { x: 120, y: 70, size: 48, action: 'kick', frame: 4 };
-test('adventure decodes only its own atlas on demand and plays six columns in each new row', async () => {
+test('TV pose IDs, atlas generation and runtime timing remain in sync', () => {
+  const window = {};
+  runInNewContext(read('tools/adventure-poses.js'), { window });
+  runInNewContext(read('shared/components/bubble-battle/adventure.js'), { window });
+  runInNewContext(source, { window });
+  const motion = window.GNCharacterMotion;
+  const { keys } = window.GNAdventurePoses;
+  assert.deepEqual([...window.GNAdventure.poses], [...motion.actions, ...motion.adventureActions]);
+  assert.deepEqual(Object.keys(keys), [...motion.adventureActions]);
+  for (const [name, poses] of Object.entries(keys)) {
+    const clip = motion.adventureClips[name];
+    assert.equal(poses.length, clip.ends.length, name);
+    assert.equal(new Set(poses.map(p => JSON.stringify(p))).size, poses.length, name);
+    assert.ok(clip.still >= 0 && clip.still < poses.length, name);
+  }
+});
+
+test('reactions distinguish a real edge, a broken bridge and a safe floor seam', () => {
+  const window = {};
+  runInNewContext(read('shared/components/bubble-battle/adventure-reactions.js'), { window });
+  const { pose } = window.GNAdventureReactions;
+  const map = { blocks: [{ x: 0, y: 250, w: 100 }, { x: 100, y: 250, w: 100 }], foes: [] };
+  const off = new Set();
+  const actor = { x: 94, y: 250, facing: 1, ground: 0, vx: 0, dx: 0 };
+  const react = (p, t = 1, boss = null) => pose(p, map, t, boss, off, [p])?.action;
+  assert.equal(react(actor), undefined);
+  off.add('b1');
+  assert.equal(react({ ...actor }), 'balance');
+  assert.equal(react({ ...actor, facing: -1 }), undefined);
+  assert.equal(react({ ...actor, dx: .6 }), undefined);
+  assert.equal(react({ ...actor, ground: -1 }), undefined);
+  assert.equal(react({ ...actor, x: 50, dy: -.85 }), 'peek');
+  const danger = { id: 5, warning: true, bait: 'hero' };
+  assert.equal(react({ ...actor, id: 'hero' }, 2, danger), 'fear');
+  assert.equal(react({ ...actor, id: 'friend' }, 2, danger), 'balance');
+  map.foes.push({ x: 146, y: 245 });
+  assert.equal(react({ ...actor }), 'fear');
+  off.add('e0');
+  assert.equal(react({ ...actor }), 'balance');
+});
+
+test('skills, glide, rescue and impact reactions preserve movement and allow priority actions', () => {
+  const window = {};
+  runInNewContext(read('shared/components/bubble-battle/adventure-reactions.js'), { window });
+  const { pose } = window.GNAdventureReactions;
+  const react = (p, t = 5) => pose(Object.freeze({ ground: 1, vx: 100, ...p }),
+    { blocks: [], foes: [] }, t, null, new Set(), []);
+  for (let power = 6; power <= 13; power++) {
+    const active = { power, burstAt: 5, powerAt: 5 };
+    assert.equal(react(active)?.action, [8, 13].includes(power) ? 'transform' : 'burst');
+    assert.equal(react(active, 5.6), null);
+    assert.equal(react({ ...active, lifted: true }), null);
+    assert.equal(react({ ...active, chargeStart: 4 }), null);
+    assert.equal(react({ ...active, attack: 5.1 }), null);
+    assert.equal(react({ pack: power, powerAt: 5 })?.action, 'transform');
+  }
+  const flight = { ground: -1, glide: 6, specialAt: 7 };
+  assert.equal(react(flight).action, 'float');
+  assert.equal(react({ ...flight, pose: 'float', startPose: 4.75 }).elapsed, 250);
+  assert.equal(react(flight, 6.1), null);
+  assert.equal(react({ land: 5.12, impactVy: 638 })?.action, 'slam');
+  assert.equal(react({ land: 5.12, impactVy: 304 }), null);
+  assert.equal(react({ highfiveAt: 5, ground: -1 })?.action, 'highfive');
+  assert.equal(react({ highfiveAt: 5, rescue: 5.4 }), null);
+  assert.equal(react({ highfiveAt: 5, rescue: 5.4 }, 5.5)?.action, 'highfive');
+});
+
+test('every active power sends the same six cast or transformation poses to the personal view', () => {
+  const window = {};
+  for (const file of ['adventure-world', 'adventure-reactions', 'adventure', 'motion']) {
+    runInNewContext(read('shared/components/bubble-battle/' + file + '.js'), { window });
+  }
+  for (let power = 6; power <= 13; power++) {
+    const g = { players: [], time: 0, settings: { mode: 'adventure' }, seed: 5821, score() {} };
+    const game = window.GNPartyModes.adventure(g);
+    const p = { id: 'hero', name: 'Hero', dx: 0, dy: 0, resting: false, score: 0 };
+    g.players.push(p);
+    game.join(p);
+    function advance() { g.time += 1/60; game.step(1/60); }
+    advance();
+    p.pack = power;
+    assert.ok(game.control(p, 'item', { x: 0, y: 0 }));
+    const expected = [8, 13].includes(power) ? 'transform' : 'burst';
+    const frames = new Set();
+    for (let i = 0; i < 36; i++) {
+      advance();
+      const row = game.snapshot(true).actors[0];
+      const action = window.GNAdventure.poses[row[10]];
+      assert.equal(action, p.pose);
+      assert.equal(row[12], power);
+      assert.notEqual(action, 'use', 'a generic item animation would cover the power cast');
+      if (action === expected) frames.add(window.GNCharacterMotion.frameAt(action, row[11]));
+    }
+    assert.deepEqual([...frames], [0, 1, 2, 3, 4, 5], 'power ' + power);
+  }
+});
+
+test('adventure packs every distinct pose in one atlas and respects each keyframe boundary', async () => {
   const { image, ctx, motion, requests, paints } = fixture();
   const prep = motion.prepare(image, true);
   assert.equal(requests.length, 1);
-  assert.match(requests[0].src, /adventure-v1\/seaside\/58\.webp/);
-  const steps = [130, 53, 99, 59, 77, 53, 56, 131, 137, 76, 50, 20, 114, 78, 65, 90, 60];
-  assert.equal(motion.adventureActions.length, steps.length);
-  requests[0].finish(432, 72 * steps.length);
+  assert.match(requests[0].src, /adventure-v1\/seaside\/58\.webp\?v=4/);
+  const durations = [780, 318, 594, 354, 462, 318, 336, 786, 822, 456, 300, 120, 684,
+    468, 390, 540, 360, 360, 180, 545, 432, 810, 640, 518, 192, 492, 712, 390, 518];
+  assert.equal(motion.adventureActions.length, durations.length);
+  requests[0].finish(384, 64 * 32);
   assert.equal(await prep, true);
+  let slot = 0;
   motion.adventureActions.forEach((name, row) => {
-    assert.equal(motion.duration(name), 6 * steps[row]);
-    for (let i = 0; i < 6; i++) {
-      assert.equal(motion.frameAt(name, steps[row] * i), i);
-      assert.ok(motion.drawAdventure(ctx, image, name, { ...pose, facing: -1 }, steps[row] * i, false));
+    assert.equal(motion.duration(name), durations[row]);
+    const { ends, loop } = motion.adventureClips[name];
+    const times = new Set();
+    for (let i = 0; i < ends.length; i++, slot++) {
+      const start = i ? ends[i - 1] : 0;
+      times.add(ends[i] - start);
+      assert.ok(ends[i] > start);
+      assert.equal(motion.frameAt(name, start), i);
+      assert.equal(motion.frameAt(name, ends[i] - .01), i);
+      assert.equal(motion.frameAt(name, start, true), motion.frameAt(name, 0, true));
+      assert.ok(motion.drawAdventure(ctx, image, name, { ...pose, facing: -1 }, start, false));
       const stamp = paints.at(-1);
       assert.equal(stamp.flip, true);
-      assert.deepEqual(stamp.args.slice(0, 4), [72*i, 72*row, 72, 72]);
+      assert.deepEqual(stamp.args.slice(0, 4), [64*(slot%6), 64*Math.floor(slot/6), 64, 64]);
     }
+    assert.ok(times.size > 1);
+    assert.equal(motion.frameAt(name, durations[row]), loop ? 0 : ends.length - 1);
   });
+  assert.equal(slot, 192);
+  assert.equal(motion.drawAdventure(ctx, image, 'unknown', pose, 0, false), false);
   assert.equal(requests.length, 1);
   assert.equal(motion.draw(ctx, image, pose), false);
   assert.match(requests[1].src, /motion-v2\/seaside\/58\.webp/);
+});
+
+test('airborne velocity reaches the final descent, and release opens on contact', async () => {
+  const { motion, image, requests } = fixture();
+  const prep = motion.prepare(image, true);
+  requests[0].finish(432, 72 * 24); // previous atlas, before contextual reactions
+  assert.equal(await prep, false);
+  assert.deepEqual([38, 276, 514, 800].map(ms => motion.frameAt('leap', ms)), [0, 5, 9, 9]);
+  for (const action of ['push', 'toss']) {
+    assert.equal(motion.frameAt(action, 0), 0);
+    assert.equal(motion.frameAt(action, 100, true), 0);
+    assert.equal(motion.frameAt(action, 1000), 8);
+  }
+});
+
+test('controller clip timers follow irregular frames, sleep on charge and resume after release', async () => {
+  const { motion, image, paints, timers, requests, tick } = fixture();
+  const ready = motion.prepare(image, true);
+  requests[0].finish(384, 64 * 32);
+  await ready;
+  const actor = motion.attach(image, { size: 128 });
+  const delay = () => timers.values().next().value.delay;
+  actor.play('charge', true);
+  tick(850);
+  assert.equal(timers.size, 0);
+  actor.play('push', false);
+  assert.equal(delay(), 53);
+  actor.play('sprint', true);
+  tick(delay());
+  assert.equal(delay(), 35);
+  tick(318 - 53);
+  assert.deepEqual(paints.at(-1).args.slice(0, 2), [64*2, 64*18]);
+  assert.equal(delay(), 40);
+  actor.still(true);
+  assert.equal(timers.size, 0);
+  actor.play('toss', false);
+  assert.equal(delay(), 354);
+  tick(delay());
+  assert.equal(timers.size, 0);
+  actor.stop();
 });
 
 const settle = () => new Promise(resolve => setImmediate(resolve));

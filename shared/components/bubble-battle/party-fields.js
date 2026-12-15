@@ -52,7 +52,7 @@
     p.x += p.vx * dt;
     p.y += p.vy * dt;
   }
-  // A soft separation keeps names apart in a scrum, without solid bodies
+  // A soft separation keeps silhouettes apart in a scrum, without solid bodies
   // that a row of players could use to block an entire goal.
   function space(players, dt, inset = 48) {
     for (let i = 0; i < players.length; i++) {
@@ -197,7 +197,7 @@
       const taken = new Set(g.players.filter(q => q !== p).map(q => q.slot));
       p.slot = 0;
       while (taken.has(p.slot)) p.slot++;
-      // A wider oval leaves enough vertical room for the side nameplates.
+      // A wider oval leaves enough vertical room for the outermost players.
       // Join in opposite pairs, so a two-player race starts equidistant.
       const n = Math.floor(p.slot / 2), i = n * 7 % 10, sign = p.slot % 2 ? -1 : 1;
       const x = [350, 383, 383, 350, 275, 165, 55, -55, -165, -275][i];
@@ -310,7 +310,10 @@
       }
       c.restore();
     }
-    return { join, leave(p) { if (p === owner) drop(); if (p === last) last = null; }, action, step, draw };
+    function gauge() {
+      return { owner, shield, charge: owner ? 1 - (nextPoint - g.time) / 3 : nearest, jewel };
+    }
+    return { gauge, join, leave(p) { if (p === owner) drop(); if (p === last) last = null; }, action, step, draw };
   };
 
   /* 2. Two-team football on a striped pitch. */
@@ -439,7 +442,7 @@
     function goal(team) {
       goals[team]++;
       const net = teams[team].name + '隊入球！';
-      g.banner(net, goals[0] + '　：　' + goals[1], 1.25);
+      g.banner(net, goals[0] + '　：　' + goals[1], 1.25, teams[team].color);
       if (kicker && !kicker.resting && kicker.team === team) {
         g.score(kicker, 2, '入球 +2');
         if (assist && !assist.resting && assist.team === team) g.score(assist, 1, '助攻 +1');
@@ -507,7 +510,7 @@
       glow(c, ball.x, ball.y, 29, '#fffba997');
       football(c, ball);
     }
-    return { join, leave, action, step, draw };
+    return { join, leave, action, step, draw, gauge: () => ({ goals, football, teams }) };
   };
 
   /* 3. A tiled print studio. Colour and shape always travel together. */
@@ -585,7 +588,8 @@
             g.score(p, 1, '佔地 +1'); won = true;
           }
         }
-        if (won) g.banner(winners.join('、') + '隊領先！', '佔地 ' + Math.round(high * 100 / total) + '%　參與隊員 +1', 1.2);
+        if (won) g.banner(winners.join('、') + '隊領先！', '佔地 ' + Math.round(high * 100 / total) + '%　參與隊員 +1',
+          1.2, winners.length === 1 ? teams[counts.indexOf(high)].color : null);
       }
       g.players.forEach(p => { p.painted = false; });
       next += 8;
@@ -646,6 +650,6 @@
       }
       people(g, c);
     }
-    return { join, leave, action, step, draw };
+    return { join, leave, action, step, draw, gauge: () => ({ counts, total, teams, clock: (next - g.time) / 8 }) };
   };
 })();

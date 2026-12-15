@@ -1052,6 +1052,29 @@
   };
   // Request CPU-backed storage for the small pixel layers. Their single
   // palette pass should not flush pending GPU work on the game canvas.
+  // Preserve the transparency of cut-out trees and buildings. The far layer
+  // gets more atmospheric colour, especially around the playable horizon.
+  // Bake it before duplicating the wrap margin, never per animation frame.
+  function atmosphere(world,theme,plane){
+    const wash=theme==='seaside',retro=theme==='pixel';
+    const tint={forest:'#d8f6d4',beach:'#fff1c9',snow:'#eeeaff',lava:'#ffb388',
+      sky:'#ffeedc',candy:'#ffedd7',stars:'#a28bdc',factory:'#efaf93'}[world];
+    const density=(plane===1?.23:.105)*(wash?.83:1);
+    c.save();
+    c.globalCompositeOperation='source-atop';
+    if(retro){
+      // Distinct bands avoid smooth gradients across the indexed pixel sky.
+      c.globalAlpha=density*.66;
+      rect(0,40,PERIOD,152,tint);
+      c.globalAlpha=density;
+      rect(0,192,PERIOD,172,tint);
+    }else{
+      const veil=c.createLinearGradient(0,32,0,H);
+      veil.addColorStop(0,tint+'4f');veil.addColorStop(.61,tint);veil.addColorStop(1,tint+'12');
+      c.globalAlpha=density;rect(0,0,PERIOD,H,veil);
+    }
+    c.restore();
+  }
   function sheet(paint,world,theme,plane) {
     const pixel=theme==='pixel',wash=theme==='seaside',wide=plane!==0;
     const grid=pixel?pixels:1;
@@ -1065,10 +1088,30 @@
       texture(world,wide,plane===2);
     }
     if(pixel&&wide)indexed(world,canvas,plane===2);
+    if(wide)atmosphere(world,theme,plane);
     // A duplicated margin lets the camera cross the wrap in a single blit,
     // including fractional scroll positions at non-native display scales.
     if(wide)c.drawImage(canvas,0,0,W/grid,H/grid,PERIOD,0,W,H);
     return canvas;
+  }
+  // A very near strip seen through the gaps between platforms. These shapes
+  // have no flat upper edges that could be mistaken for walkable surfaces.
+  function undergrowth(world,theme){
+    const color={forest:'#185653',beach:'#147885',snow:'#5775a3',lava:'#551c45',
+      sky:'#716ba9',candy:'#923f69',stars:'#262064',factory:'#293242'}[world];
+    c.globalAlpha=theme==='seaside'?.44:.64;
+    for(let i=0;i<PERIOD;i+=48){
+      const h=13+(i*17)%29;
+      if(world==='forest'||world==='candy'){
+        path('M'+i+' 424q-22 -'+h+' 0 -'+h+'q27 0 44 '+h+'Z',color);
+        oval(i+30,415,8,29,color,-.48);
+      }else if(world==='sky'||world==='beach'){
+        dot(i+20,434,h,color);
+      }else{
+        poly([i-9,424,i+10,424-h,i+54,424],color);
+      }
+    }
+    c.globalAlpha=1;
   }
   function build(world,theme){
     if(theme==='seaside'&&!paper){seed=427;paper=paperGrain();}
@@ -1082,6 +1125,13 @@
       distance:sheet(distance,world,theme,1),
       foreground:sheet(foreground,world,theme,2)
     };
+    const strip=document.createElement('canvas');
+    const stride=theme==='pixel'?pixels:1;
+    strip.width=(PERIOD+W)/stride;strip.height=48/stride;
+    c=strip.getContext('2d');c.scale(1/stride,1/stride);c.translate(0,48-H);
+    undergrowth(world,theme);
+    c.drawImage(strip,0,0,W/stride,48/stride,PERIOD,H-48,W,48);
+    scene.strip=strip;
     if(theme==='seaside')scene.ship=ship(world);
     if(theme==='pixel'){
       const stage=document.createElement('canvas');
@@ -1172,7 +1222,228 @@
       else dot(x,y,2.25*a,'#fffcabc9');
     }
   }
-  window.GNAdventureBackdrop=function(ctx,world,cameraLeft,time,lowFx,theme) {
+  // The near terrain follows the physics surface exactly. Irregular seams
+  // are baked into individual slabs and never perturb the course RNG.
+  const terrainTiles=new Map();
+  function slab(b,h,world,colors,theme){
+    const w=Math.ceil(b.w),height=Math.ceil(h),key=[w,height,b.x%7,theme,world].join('/');
+    if(terrainTiles.has(key))return terrainTiles.get(key);
+    if(terrainTiles.size>=36)terrainTiles.delete(terrainTiles.keys().next().value);
+    const canvas=document.createElement('canvas');
+    canvas.width=w+8;canvas.height=height+8;
+    const saved=c,held=seed;
+    c=canvas.getContext('2d');c.translate(4,4);c.lineJoin=c.lineCap='round';
+    seed=(w*5987+(b.x%7)*673)|0;
+    const [rim,grass,edge,top,bottom,line]=colors,pix=theme==='pixel',sea=theme==='seaside';
+    const fill=gradient(0,h,top,bottom);
+    c.beginPath();c.roundRect(1,4,w-2,h,pix?1:10);
+    c.fillStyle=fill;c.fill();c.strokeStyle=line;c.lineWidth=3;c.stroke();c.clip();
+    if(world==='factory'){
+      for(let x=-12;x<w;x+=101){
+        rect(x,12,97,h,'#fcf3cb18');rect(x+1,21,3,h,'#24304c48');
+        for(let j=0;j<3;j++)rect(x+30+j*14,32,8,24,'#24304c8b');
+        for(const a of [x+10,x+86]){dot(a,27,4,line);dot(a-1,26,2,creamTone);}
+      }
+      for(const y of [64,94]){
+        rect(0,y,w,16,line);rect(0,y+2,w,10,'#c97242');rect(0,y+2,w,3,'#fcb269');
+      }
+    }else if(world==='lava'||world==='stars'||world==='snow'){
+      // Tilted crystalline facets, then hairline cracks between layers.
+      for(let x=-40;x<w;x+=43){
+        const a=x+rand()*28,y=32+rand()*42;
+        poly([x-21,0,x+29,0,a+17,y,a+5,y+30],world==='lava'?'#281e4288':'#f1fbff38');
+        poly([a+5,y+30,a+17,y,x+29,0,x+52,0],'#29174334');
+        if(rand()<.6)path('M'+(x+16)+' 10l8 21l-9 13l7 19',null,
+          world==='lava'?'#ff94578c':'#e0faff87',pix?3:1.5);
+      }
+      if(world==='stars')for(let i=6;i<w;i+=16)dot(i,20+rand()*57,1+rand()*1.6,'#bde7ff');
+    }else if(world==='sky'){
+      for(let j=0;j<3;j++)for(let x=-15;x<w+50;x+=54){
+        dot(x-(j%2)*30,18+j*42,31+rand()*10,j%2?'#64279926':'#fcf2fb3c');
+      }
+    }else if(world==='candy'){
+      for(let x=-h;x<w;x+=26)poly([x,0,x+13,0,x+h+13,h,x+h,h],'#fff4c949');
+      for(let y=42;y<h;y+=46){
+        rect(0,y,w,6,'#824259');rect(0,y+6,w,8,'#ffe5d3');
+      }
+    }else{
+      const sand=world==='beach';
+      for(let j=0;j<4;j++){
+        let d='M-12 '+(19+j*25);
+        for(let x=0;x<w+20;x+=92)d+='q35 '+(rand()*40-14)+' 92 '+(rand()*12-5);
+        d+='V'+(h+5)+'H-12Z';
+        path(d,j%2?'#fff2af1c':'#6a31332e');
+      }
+      if(!sand)for(let x=10;x<w-20;x+=70+rand()*66){
+        const a=x+rand()*32,y=22+rand()*22;
+        path('M'+a+' 9q11 12 3 '+y+'l17 20m-17 -20l-15 1l-5 9',null,'#682c3255',4);
+        path('M'+a+' 9q11 12 3 '+y+'l17 20',null,'#ffd89952',1.5);
+      }
+      for(let x=7;x<w-5;x+=11+rand()*13){
+        const y=23+rand()*(h-23),r=sand?1+rand()*4:3+rand()*7;
+        oval(x,y,r,r*.58,'#65293d52',rand()-.5);
+        oval(x,y-2,r*.83,r*.44,'#ffcd8c8c',.1);
+      }
+    }
+    // A watercolour rendition uses the same layers with a light mineral wash.
+    if(sea){
+      rect(0,0,w,h,'#ffeed035');
+      for(let x=8;x<w;x+=34)path('M'+x+' 36q11 8 18 0',null,'#fff0c86e',2);
+    }
+    if(!pix){
+      const drip=world==='forest'||world==='candy'||world==='snow';
+      const d=drip?12:22;
+      for(let x=5;x<w-4;x+=d){
+        const length=drip?11+rand()*14:11+rand()*4;
+        oval(x,length,d*.9,drip?9:7,line);oval(x,length-2,d*.9,drip?9:7,edge);
+        oval(x,length-5,d*.9,drip?10:6,grass);
+        if(world==='candy')oval(x,length-5,4,1.5,pick(['#7954b5','#fff69c','#4ac8be']),rand()*3);
+      }
+    }
+    c=saved;seed=held;
+    terrainTiles.set(key,canvas);return canvas;
+  }
+  // Tufts lean away from passing paws. A tiny local creature lifts off
+  // toward the safest side when a runner gets close to the edge.
+  const creamTone='#ffefca';
+  function inhabitant(world,x,h,t,nearby,pix,sea){
+    const flight=nearby*nearby,flap=Math.sin(11*t+x);
+    group(x,h,1,()=>{
+      if(world==='forest'||world==='beach'){
+        c.rotate(-.42*nearby+.08*Math.sin(t*4+x));
+        if(pix){
+          rect(-2,-14,4,15,'#26564f');rect(-7,-9,14,4,'#56ad50');
+          rect(-5,-17,10,7,sea?'#ffbe73':'#fe7694');rect(-2,-18,4,5,creamTone);
+        }else{
+          path('M0 3Q-17 -2 -17 -13Q-5 -12 1 0Q5 -21 16 -15Q15 -3 0 3Z','#69b648','#2d6344',1.6);
+          path('M0 0Q7 -9 3 -18',null,'#2a6745',2.3);
+          for(let j=0;j<5;j++)dot(3+5*cos(j*TAU/5),-18+5*sin(j*TAU/5),3.7,j%2?'#fff8db':'#ffd1ad');
+          dot(3,-18,3.6,'#ec8040');
+        }
+        if(t!==0){
+          c.translate(-17-20*flight,-20-46*flight+3*Math.sin(t*3));
+          const tint=sea?'#198c9a':'#bc543f';
+          for(const d of [-1,1]){
+            oval(d*(3+2*flap),-4,3.8,5,tint,d*.5);
+            dot(d*(3+2*flap),-5,2,'#ffd76d');
+          }
+          oval(0,0,1,4,'#43304a');
+        }
+      }else if(world==='snow'||world==='stars'||world==='lava'){
+        for(let j=0;j<3;j++){
+          const tint=world==='lava'?'#ff7c4f':world==='snow'?'#fff9fa':'#87e9fa';
+          const x=11*j-10,y=j===1?-21:-11;
+          poly([x-6,0,x-4,y+6,x,y,x+5,y+5,x+6,0],tint);
+          poly([x-6,0,x-4,y+6,x,y,x+2,0],'#49266861');
+        }
+      }else if(world==='factory'){
+        rect(-4,-14,8,15,'#33374c');rect(-7,-22,14,12,'#473e4e');
+        dot(0,-16,5,nearby>.2?'#79ffd4':'#ffb14e');
+      }else if(world==='candy'){
+        rect(-2,-24,4,24,'#9b5572');dot(0,-22,12,'#a64d71');dot(0,-22,10,'#fdeaca');
+        path('M1 -22q-3 -4 -5 0q0 7 8 4q7 -10 -6 -11',null,'#e56a94',2.8);
+      }
+    });
+  }
+  window.GNAdventureTerrain=function(ctx,b,h,world,colors,theme,clock,players){
+    const pix=theme==='pixel';
+    if(!pix)ctx.drawImage(slab(b,h,world,colors,theme),-4,-4);
+    if(b.w<104||!['land','slope'].includes(b.type))return;
+    const saved=c;c=ctx;
+    for(let x=b.w-34;x>16;x-=117+(Math.round(x)+b.x)%107){
+      let near=0;
+      if(clock)for(const p of players||[]){
+        if(p.flags&9)continue;
+        const dx=p.x-b.x-x,dy=p.y-b.y;
+        near=Math.max(near,1-(dx*dx+dy*dy)/6600);
+      }
+      const species=Math.abs(Math.floor(x*1.7+b.x))%5;
+      if(species>=3&&world==='forest'){
+        c.save();c.translate(x,0);c.rotate(-.16*near);
+        if(species===3){
+          path('M-15 0Q-15 -6 -12 -8L-3 -3L2 -15L6 -11L6 -4L16 -10L13 0Z','#88cf52','#346435',1.5);
+        }else{
+          rect(-4,-12,8,13,'#8d534c');rect(-2,-12,4,13,'#ffedb8');
+          oval(0,-12,11,6,'#9e4239');oval(0,-14,10,5,'#fd6340');
+          dot(-4,-14,2.3,creamTone);dot(3,-16,1.7,creamTone);
+        }
+        c.restore();
+      }else inhabitant(world,x,-1,clock+species*.83*(clock?1:0),near,pix,theme==='seaside');
+    }
+    c=saved;
+  };
+  // A transparent wake links the approaching event to the rest of the
+  // landscape. It always trails the hit zone and never hides collectibles.
+  function wake(world,z,t,low,pix,view,offset){
+    const x=(z.x-offset)*W/view;
+    if(z.phase==='end'||x< -530||x>W+140)return;
+    const [hue,spark]={
+      forest:['#235c42','#ebec6e'],beach:['#2f74aa','#c2fff8'],snow:['#638abf','#fdfdff'],
+      lava:['#c5252e','#fff08e'],sky:['#595992','#c8eaff'],candy:['#c85e94','#fff4da'],
+      stars:['#201149','#f9b5fa'],factory:['#8e423c','#ffce6a']
+    }[world];
+    const pos=Math.max(x,0);
+    c.save();
+    const fog=c.createLinearGradient(pos-225,0,pos+270,0);
+    fog.addColorStop(0,hue+'00');fog.addColorStop(.46,hue+'63');fog.addColorStop(1,hue+'00');
+    rect(0,0,W,H,fog);
+    if(low){c.restore();return;}
+    const slope=world==='stars'?1:world==='snow'?-.6:-1;
+    for(let i=0;i<32;i++){
+      const f=(i*.287+t*.88)%1;
+      const px=x-32-f*(185+i%6*21),py=327+slope*f*(40+i%9*24)+sin(f*7+i)*20;
+      c.globalAlpha=1-f;
+      if(pix)rect(px,py,4+i%4*3,4,spark);
+      else if(world==='forest')oval(px,py,8,3,i%2?spark:'#649733',i+t*5);
+      else if(world==='beach'||world==='snow')dot(px,py,2+6*f,spark);
+      else if(world==='stars'||world==='sky')star(px,py,3+4*f,spark);
+      else oval(px,py,2+i%3*4,2,spark,f*5);
+    }
+    for(let j=0;j<7;j++){
+      const p=(t*.25+j*.383)%1,py=43+j*37;
+      c.globalAlpha=.06+.23*sin(p*PI);
+      rect((x+1550-j*29-p*W)%W,py,60+18*j,pix?4:2,spark);
+    }
+    c.restore();
+  }
+  // Tiny wildlife in selected gaps between trees or structures. A runner
+  // passing beneath scatters the group, which settles again behind them.
+  function wildlife(world,theme,front,t,actors,offset,span){
+    if(!actors||!actors.length)return;
+    const pair=world==='forest'||world==='beach'||world==='snow';
+    if(!pair&&world!=='factory'&&world!=='sky')return;
+    for(const spot of [311,1090]){
+      const x=anchor(spot,front);
+      if(x< -70||x>W+70)continue;
+      let startled=0;
+      for(const p of actors){
+        if(p.flags&9||p.y>405)continue;
+        const gap=Math.abs((p.x-offset)*W/span-x);
+        if(gap<150)startled=Math.max(startled,1-gap/150);
+      }
+      const run=startled*startled;
+      for(let i=0;i<3;i++){
+        const px=x+24*i+Math.sin(t*1.7+i)*8+run*(i-1)*68;
+        const py=154+Math.sin(i*7+t*2)*8+20*i-run*(76-i*8);
+        const wing=Math.sin(t*11+i*2);
+        if(theme==='pixel'){
+          const line=world==='factory'?'#4c385e':'#2f6968';
+          rect(px,py,8,4,line);rect(px-4,py+(wing>0?4:-4),4,4,line);
+          rect(px+8,py+(wing>0?4:-4),4,4,line);
+        }else if(world==='factory'){
+          dot(px,py,4,'#4c385e');dot(px+1,py-1,2,'#ffde83');
+          rect(px-7,py-6,10+4*wing,2,'#56374f');rect(px+4,py,3,2,'#ffcf75');
+        }else{
+          const line=world==='snow'?'#6a6080':'#37706b';
+          group(px,py,.9,()=>{
+            path('M-10 '+(wing*5)+'Q-3 -4 0 2Q4 -3 10 '+(wing*5),null,line,2);
+            oval(0,1,3,1.6,line);
+          });
+        }
+      }
+    }
+  }
+  window.GNAdventureBackdrop=function(ctx,world,cameraLeft,time,lowFx,theme,special,players,span=W) {
     if(!Object.prototype.hasOwnProperty.call(layers,world))world='forest';
     if(theme!=='seaside'&&theme!=='pixel')theme='meadow';
     // Keep just the current biome. Repeated style previews can then switch
@@ -1201,7 +1472,10 @@
       }
       if(theme==='seaside')c.globalAlpha=1;
     }
+    if(!lowFx)wildlife(world,theme,front,t,players,cameraLeft,span);
+    if(special)wake(world,special,t,lowFx,pixel,span,cameraLeft);
     if(pixel)c.setTransform(1,0,0,1,0,0);
+    c.drawImage(scene.strip,place((cameraLeft||0)*.7),0,w,48/grid,0,h-48/grid,w,48/grid);
     if(!lowFx)weather(world,t,front,pixel);
     c.restore();
     if(pixel){

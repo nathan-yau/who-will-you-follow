@@ -1,17 +1,23 @@
-/* The game-specific title and QR have the rest of this 1024 × 576 header. */
-.bb-leaders[hidden], .bb-curtain[hidden] { display: none; }
+/* Gameplay uses portraits. The host's separate results show retains names,
+   scores and award titles. Hiding the lobby is scoped to a running warm-up. */
+.bb-leaders[hidden], .bb-curtain[hidden], .bb-emblem { display: none; }
 .bb-leaders {
-  position: absolute; z-index: 6; left: 18px; top: 55px; width: 196px; box-sizing: border-box;
-  margin: 0; padding: 5px 10px; border-radius: 17px; border: 2px solid var(--gn-line);
-  color: var(--gn-ink); background: var(--gn-card); box-shadow: var(--gn-shadow);
-  font: 700 15px/1.1 var(--gn-font); list-style: none;
+  position: absolute; z-index: 6; left: 16px; top: 17px;
+  display: flex; align-items: center; gap: 3px; list-style: none;
+  margin: 0; padding: 0; pointer-events: none;
 }
-.bb-leader { height: 26px; display: grid; align-items: center; gap: 5px; grid-template-columns: 16px 24px minmax(0,1fr) auto; }
-.bb-leader b { text-align: center; opacity: .72; }
-.bb-leader :is(img, .gn-char-motion) { grid-area: 1 / 2; width: 23px; height: 23px; object-fit: contain; }
-.bb-leader .gn-char-motion { width: 28px; height: 28px; justify-self: center; }
-.bb-leader span, .bb-honour__label strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.bb-leader strong { font-variant-numeric: tabular-nums; }
+.bb-leader {
+  --medal: #ffcd53; --rim: #894816;
+  display: grid; place-items: center; width: 31px; height: 31px;
+  background: radial-gradient(circle at 40% 30%, white, #fff8e4 57%, var(--medal));
+  border: 3px solid var(--medal); border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--rim), 0 4px 0 #16244244;
+}
+.bb-leader[data-rank="2"] { --medal: #d4e2f6; --rim: #536779; }
+.bb-leader[data-rank="3"] { --medal: #e8a476; --rim: #7e412e; }
+.bb-leader :is(img, .gn-char-motion) { grid-area: 1 / 1; width: 30px; height: 30px; object-fit: contain; }
+.bb-leader .gn-char-motion { width: 36px; height: 36px; margin: -3px; }
+.bb-honour__label strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .bb-curtain {
   position: absolute; z-index: 60; inset: 0; overflow: hidden; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -19,12 +25,16 @@
   background: radial-gradient(ellipse at 50% 75%, #fff7cb66, transparent 62%),
     linear-gradient(#18352fce, #18352f9c);
 }
-.bb-curtain[data-scene="pause"] { top: 153px; background: #172c312e; }
+.bb-curtain[data-scene="pause"] { top: 0; background: #172c312e; }
 .bb-pause-card, .bb-ribbon, .bb-honour__label {
   margin: 0; color: var(--gn-ink); background: var(--gn-card);
   border: 3px solid var(--gn-line); border-radius: 24px; box-shadow: var(--gn-shadow);
 }
-.bb-pause-card { padding: 18px 44px; font-size: 36px; }
+.bb-pause-card { padding: 22px 28px; }
+.bb-pause-card::before {
+  content: ""; display: block; width: 12px; height: 40px;
+  border-inline: 12px solid currentColor; border-radius: 4px;
+}
 .bb-ribbon { margin-top: 32px; padding: 6px 25px; font-size: 19px; letter-spacing: 3px; }
 .bb-showtitle {
   font: 800 54px/1.28 var(--gn-font); letter-spacing: 7px; color: #fffbed;
@@ -69,8 +79,6 @@
 .bb-curtain[data-fx="low"] * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .bb-curtain * { animation: none !important; } }
 
-/* Only directional party games replace the waiting-room heading. Both hosts
-   keep their own live count, QR image, connectivity warning and group name. */
 .tv-field.has-party > :is(.tv-bubbles, .tv-shadows, .tv-fx) { display: none; }
 .gn-party-field { position: absolute; inset: 0; width: 100%; height: 100%; }
 .has-party[data-party="crown"] { --court-sky: #7443a8; --court-edge: #231f58; --court-light: #ffcf56; }
@@ -86,9 +94,6 @@
 [data-theme="pixel"] .has-party[data-party="adventure"] {
   --court-sky: #634dba; --court-edge: #211942; --court-light: #77fff0;
 }
-[data-theme="pixel"] .has-party[data-party="adventure"] .gn-party-hud span {
-  border-radius: 3px; box-shadow: 0 3px 0 #221c42, inset 0 0 0 2px #8874df;
-}
 .tv-field.has-party::before {
   content: ""; position: absolute; inset: -780px -1320px;
   background:
@@ -100,80 +105,57 @@
   content: ""; position: absolute; left: 0; right: 0; top: 150px; height: 2px;
   background: linear-gradient(90deg, transparent, var(--court-light), transparent);
 }
-.gn-party-hud {
-  position: absolute; left: 244px; top: 0; width: 536px; height: 150px; box-sizing: border-box;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
-  color: #fffaf0; font: 800 22px/1.3 var(--gn-font); font-variant-numeric: tabular-nums;
-}
-.gn-party-hud strong {
-  display: flex; align-items: center; gap: 18px;
-  font-size: 44px; line-height: 1.25; letter-spacing: 4px; font-weight: 900;
-  text-shadow: 0 4px 0 var(--court-edge), 0 6px 10px #14213470;
-}
-/* Paired hand-cut rays take their colour from the current arena. */
-.gn-party-hud strong::before, .gn-party-hud strong::after {
-  content: ""; width: 34px; height: 40px;
-  background: linear-gradient(125deg, #fffceb, var(--court-light) 50%);
-  clip-path: polygon(100% 26%, 67% 0, 56% 10%, 100% 26%, 78% 52%, 7% 35%,
-    3% 54%, 78% 52%, 94% 75%, 36% 84%, 44% 99%, 94% 75%, 78% 52%);
-}
-.gn-party-hud strong::after { transform: scaleX(-1); }
-.gn-party-hud span {
-  max-width: 100%; box-sizing: border-box; padding: 7px 24px 8px; text-align: center;
-  white-space: pre; overflow: hidden; text-overflow: ellipsis;
-  background: #0b203cc7; color: #fff; border: 1px solid #ffffff47; border-radius: 26px;
-  box-shadow: inset 0 2px 5px #0616305c, 0 2px 0 #ffffff12;
-}
-.has-party[data-party="soccer"] .gn-party-hud span { font-size: 26px; padding-block: 4px 5px; }
-.has-party[data-party="paint"] .gn-party-hud span { font-size: 20px; }
-.has-party[data-party="adventure"] .gn-party-hud span { font-size: 20px; padding-inline: 16px; }
-.gn-party-hud b { font-weight: 900; color: var(--court-light); }
-.gn-party-hud .is-red { color: #ff9ba0; }
-.gn-party-hud .is-blue { color: #84d3ff; }
-.gn-party-hud .is-yellow { color: #ffdb74; }
-.gn-party-hud .is-green { color: #83f6b7; }
 
-.tv-field.has-party ~ :is(.tv-empty, .gn-wait__empty) { visibility: hidden; }
-.tv-field.has-party ~ .tv-banner :is(.tv-banner__l, .tv-divider, .tv-paw),
-.tv-field.has-party ~ .gn-wait__banner :is(.gn-wait__t, .gn-wait__sub) { display: none; }
-.tv-stage .tv-field.has-party ~ :is(.tv-banner, .gn-wait__banner) {
-  display: block; top: 29px; left: 767px; width: 103px; height: 92px;
-  border: 0; background: none; box-shadow: none; padding: 0;
+.tv-field.has-party[data-party="adventure"]::after { display: none; }
+
+/* Keep the original status nodes available to the adapters without painting
+   directions, percentages or action summaries over the game. */
+.gn-party-hud, .tv-field.bb-playing ~ :is(.tv-empty, .gn-wait__empty, .gn-wait__banner),
+.tv-stage:has(.tv-field.bb-playing) > [data-tl-name],
+.tv-field.bb-playing ~ .tv-banner > :not(.tv-conn),
+.tv-field.bb-playing ~ :is(.tv-qr,.gn-wait__qr) figcaption { display: none; }
+.tv-stage .tv-field.bb-playing ~ .tv-banner {
+  inset: 0; border: 0; width: auto; height: auto; background: none; box-shadow: none;
 }
-.tv-field.has-party ~ .tv-banner .tv-banner__r,
-.tv-field.has-party ~ .gn-wait__banner .gn-wait__n {
-  position: static; width: 100%; height: 100%; text-align: center;
-  display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 4px;
+.tv-field.bb-playing ~ .tv-banner .tv-conn { right: 133px; top: 16px; }
+.tv-stage .tv-field.bb-playing ~ :is(.tv-qr,.gn-wait__qr) {
+  top: 12px; left: auto; right: 15px; width: 106px; height: auto;
+  padding: 6px; border: 0; border-radius: 11px; background: white;
+  box-shadow: 0 3px 0 #11253b60, 0 5px 14px #11253b38;
 }
-.tv-field.has-party ~ .tv-banner :is(.tv-joined, .tv-count),
-.tv-field.has-party ~ .gn-wait__banner .gn-wait__n {
-  position: static; margin: 0; font: 700 16px/1.3 var(--gn-font); color: #ffffffde; letter-spacing: 2px;
+.tv-stage .tv-field.bb-playing ~ :is(.tv-qr,.gn-wait__qr) img {
+  display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain;
 }
-.tv-field.has-party ~ .tv-banner .tv-count b, .tv-field.has-party ~ .gn-wait__banner .gn-wait__n b {
-  font: 800 44px/1.04 var(--gn-font-latin, system-ui); color: white; letter-spacing: 0;
-  font-variant-numeric: tabular-nums; text-shadow: 0 3px 0 #08152a52;
+.tv-field.has-party:not([data-party="adventure"]) ~ .bb-leaders { top: 57px; }
+
+/* The two classic lobby backdrops have different vertical crops. */
+.tv-field.bb-playing:not(.has-party) ~ .bb-emblem {
+  position: absolute; z-index: 4; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  left: 50%; top: 68px; width: 320px; height: 80px; transform: translate(-50%,-50%);
 }
-.tv-field.has-party ~ :is(.tv-qr, .gn-wait__qr) {
-  top: 6px; left: auto; right: 21px; width: 120px; border-color: white; box-shadow: 0 4px 0 #091d3961;
+.gn-wait .tv-field.bb-playing:not(.has-party) ~ .bb-emblem { top: 18px; }
+.bb-emblem::before, .bb-emblem::after {
+  content: ""; width: 65px; height: 26px; margin: 0 8px;
+  background: linear-gradient(90deg,#f8b252,#df8c41);
+  clip-path: polygon(0 50%,90% 40%,37% 0,100% 32%,94% 50%,100% 68%,37% 100%,90% 60%);
 }
-.tv-field.has-party ~ :is(.tv-qr, .gn-wait__qr) figcaption {
-  color: #173247; letter-spacing: 2px; font-size: 14px; height: 23px; line-height: 20px;
+.bb-emblem::after { transform: scaleX(-1); }
+.bb-emblem i {
+  --hue: #50e1ea; --edge: #137598;
+  width: 53px; height: 53px; border-radius: 50%;
+  background: radial-gradient(ellipse 8px 5px at 36% 19%,#fff 90%,transparent),
+    radial-gradient(circle at 74% 67%,#fff 3px,transparent 4px),
+    radial-gradient(circle at 45% 37%, #fff 0%,var(--hue) 66%,#fff 80%);
+  border: 3px solid var(--edge); box-shadow: inset 0 0 0 2px #fffa,0 4px #172b4426;
+  transform: rotate(-26deg);
 }
-.tv-stage:has(.tv-field.has-party) > [data-tl-name] {
-  box-sizing: border-box; left: 20px; top: 12px; max-width: 194px; padding: 5px 14px;
-  font-size: 16px; background: #ffffff1f; color: white; border: 1px solid #ffffff50; box-shadow: none;
+.bb-emblem i:last-child { --hue: #ff9997; --edge: #af4746; transform: rotate(20deg); }
+.bb-emblem i:nth-child(2) {
+  width: 39px; height: 57px; border: 0; border-radius: 0; box-shadow: none;
+  background: linear-gradient(#ffe887,#ffa527); transform: rotate(9deg);
+  clip-path: polygon(30% 0,88% 0,61% 38%,97% 38%,17% 100%,39% 54%,3% 54%);
 }
-.tv-field.has-party ~ .bb-leaders {
-  left: 20px; top: 53px; width: 194px; padding: 4px 9px;
-  background: #0b203cb0; border: 1px solid #ffffff40; border-radius: 16px; box-shadow: none; color: #fff;
-}
-.tv-field.has-party ~ .bb-leaders b {
-  display: grid; place-items: center; height: 18px; border-radius: 50%;
-  color: #263349; opacity: 1; font-size: 13px; background: #ffda6e;
-}
-.tv-field.has-party ~ .bb-leaders .bb-leader { grid-template-columns: 18px 24px minmax(0,1fr) auto; }
-.tv-field.has-party ~ .bb-leaders [data-rank="2"] b { background: #d7e5f9; }
-.tv-field.has-party ~ .bb-leaders [data-rank="3"] b { background: #f6b98c; }
 /* Keep the live scoreboard from showing through the ceremony's title. */
 .tv-field.has-party ~ .bb-curtain:not([data-scene="pause"]) {
   background:

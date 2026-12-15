@@ -72,6 +72,7 @@ function readEvents(events, at) {
         fail(400, 'bad_events', '無效的暖場方向');
       }
       Object.assign(event, { m: e.m, v: e.v, x: e.x, y: e.y });
+      if (e.m === 'adventure' && e.k === 'upA' && Number.isFinite(e.h)) event.h = bounded(e.h, 580);
     }
     return event;
   });

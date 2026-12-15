@@ -293,7 +293,11 @@
       });
       c.restore();
     }
-    return { join: join, leave: leave, action: action, step: step, draw: draw };
+    return { join: join, leave: leave, action: action, step: step, draw: draw,
+      gauge: function () {
+        return { champion: champion, alive: g.players.filter(alive).length,
+          total: g.players.filter(function (p) { return ready(p) && !p.waiting; }).length };
+      } };
   };
 
   // A new round chooses the least-used starting role. Rejoining and waking
@@ -341,7 +345,12 @@
       rules.draw(c, g.players.filter(function (p) { return ready(p) && p.awake; }));
       c.restore();
     }
-    return { join: join, leave: leave, step: step, action: action, draw: draw };
+    return { join: join, leave: leave, step: step, action: action, draw: draw,
+      gauge: function () {
+        var state = rules.gauge();
+        if (solo || (!started && g.time >= until)) state.clock = 0;
+        return state;
+      } };
   }
 
   modes.giant = function (g) {
@@ -457,6 +466,7 @@
       c.fillRect(king.x - 53, y + 2, 106 * hp / max, 9);
     }
     return rounds(g, { start: start, enter: enter, action: action, step: step, draw: draw,
+      gauge: function () { return { king: king, life: max ? hp / max : 1, clock: (end - g.time) / 25 }; },
       valid: function (list) { return list.includes(king); } });
   };
 
@@ -569,8 +579,12 @@
           c.fillStyle = '#daffeb';
           c.fillRect(s.x - 7, s.y - 21, 14, 42); c.fillRect(s.x - 21, s.y - 7, 42, 14);
         } else {
-          c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.fillStyle = color;
-          c.fillText(seconds(s.ready, t), s.x, s.y + 8);
+          // The recovering station fills in the same five seconds as its cooldown.
+          disc(c, s.x, s.y, 31, '#193348', '#526e89', 6);
+          c.beginPath(); c.arc(s.x, s.y, 31, -PI / 2, TAU * (1 - (s.ready - t) / 5) - PI / 2);
+          c.strokeStyle = GREEN; c.lineWidth = 6; c.stroke();
+          c.fillStyle = color;
+          c.fillRect(s.x - 4, s.y - 13, 8, 26); c.fillRect(s.x - 13, s.y - 4, 26, 8);
         }
       });
       list.forEach(function (p) {
@@ -585,6 +599,10 @@
       });
     }
     return rounds(g, { start: start, enter: enter, action: action, step: step, draw: draw,
+      gauge: function () {
+        return { infected: carriers().length, clock: (end - g.time) / 28,
+          total: g.players.filter(function (p) { return ready(p) && p.awake; }).length };
+      },
       valid: function (list, solo) { return solo ? !list[0].carrier && list[0].awake : carriers().length > 0; } });
   };
 })();

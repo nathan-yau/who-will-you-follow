@@ -111,6 +111,15 @@ test('one private exchange opens a data-only peer, releases phone signaling and 
   client.dc.onmessage({ data: JSON.stringify({ ...scene, gameId: 'old' }) });
   client.dc.onmessage({ data: dc.sent[0] });
   assert.deepEqual(scenes, [scene]);
+  const full={...scene,actors:[...scene.actors,['p2',0,0,0,0]],
+    motion:[[0,100],[2,-100]],ack:[['first',7,50,1],['other',14,34,1]]};
+  assert.equal(tv.broadcast(full),1);
+  const personal=JSON.parse(dc.sent.at(-1));
+  assert.deepEqual(personal.own,[0,[0,100],['first',7,50,1]]);
+  assert.equal(personal.motion,undefined);
+  assert.equal(personal.ack,undefined);
+  assert.equal(personal.actors.length,2);
+  assert.equal(full.ack.length,2);
   dc.bufferedAmount = 8193;
   assert.equal(tv.broadcast(scene), 0);
   dc.bufferedAmount = 0;

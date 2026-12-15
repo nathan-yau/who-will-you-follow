@@ -126,6 +126,24 @@ test('adventure keeps jump and push owned by different fingers and releases once
   assert.deepEqual(commands(sends).map(e => e.slice(1)), preview.map(e => [...e, 'adventure', 5]));
 });
 
+test('adventure sends starts and reversals immediately, including the original button duration',()=>{
+  const tracked=[];
+  const {update,links,pad,sends,advance}=phone(null,{
+    predict(kind,x,y,stamp){tracked.push({kind,x,y,...stamp});}
+  });
+  update(party('adventure'));links[0].state('ready');
+  pad.act('move',{x:80,y:0});advance(10);
+  pad.act('move',{x:85,y:0});advance(10);
+  pad.act('move',{x:-80,y:0});advance(10);
+  pad.act('move',{x:0,y:0});advance(10);
+  pad.act('move',{x:100,y:0});
+  assert.deepEqual(commands(sends).map(([at,,x])=>[at,x]),[[0,80],[20,-80],[30,0],[40,100]]);
+  pad.act('a');advance(201);pad.act('upA');
+  const e=sends.at(-1).data.events.at(-1);
+  assert.equal(e.h,201);
+  assert.deepEqual([tracked.at(-1).s,tracked.at(-1).q,tracked.at(-1).h],[e.s,e.q,e.h]);
+});
+
 test('adventure carries, uses an item and chats without steering with the phrase number', () => {
   const item = button(), actionC = button(), chat = button();
   let say;

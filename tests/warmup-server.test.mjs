@@ -255,6 +255,7 @@ for (const [ns, game, state] of [['wwyf', 'who-will-you-follow', 'mini/state'], 
     const keys = ['move', 'a', 'upA', 'b', 'upB', 'c', 'item', 'chat', 'chat', 'find'];
     const events = keys.map((k, i) => ({ ...event(i + 1), k, v: saved.serial, m: 'adventure',
       x: k === 'chat' ? (i === 7 ? 1 : 12) : -45, y: k === 'chat' ? 0 : 91 }));
+    events[2].h=205;
     for (const bad of [{ x: 0 }, { x: 13 }, { x: 5.5 }, { y: 1 }, { v: null }, { k: 'push' }]) {
       await input([{ ...events[7], ...bad }], 400);
     }

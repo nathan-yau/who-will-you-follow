@@ -211,6 +211,7 @@
       if (kind !== 'bounce') dirty = true;
       hud.sound(kind);
     }
-    return { update: update, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream, get paused() { return paused; } };
+    return { sound: function (kind) { if (battle && !paused) hud.sound(kind); },
+      update: update, stop: stop, event: event, bindEngine: bindEngine, accepts: accepts, stream: stream, get paused() { return paused; } };
   };
 })();
