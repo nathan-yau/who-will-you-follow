@@ -15,7 +15,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_PATH
 const origin = 'https://local.test';
 const actions = ['idle', 'run', 'dash', 'dodge', 'jump', 'kick', 'cast', 'hit', 'win', 'fall', 'guard'];
 const frames = 6;
-const styles = ['meadow', 'seaside', 'pixel'];
+const styles = ['meadow', 'seaside', 'pixel', 'christmas'];
 assert.deepEqual(Object.keys(catalog.styles).sort(), [...styles].sort());
 assert.deepEqual(catalog.icons.map(icon => icon.id).sort(),
   Array.from({ length: 60 }, (_, i) => String(i + 1).padStart(2, '0')));
@@ -35,14 +35,14 @@ try {
         '<script>window.GameGroup={root:"/"};window.GameAPI={};</script>' +
         scripts.map(src => '<script src="' + src + '"></script>').join('') });
     }
-    if (/^\/shared\/characters\/motion-v2\/(meadow|seaside|pixel)\/\d\d\.webp$/.test(file)) {
+    if (/^\/shared\/characters\/motion-v2\/(meadow|seaside|pixel|christmas)\/\d\d\.webp$/.test(file)) {
       const body = await readFile(resolve(file.slice(1))).catch(() => null);
       if (!body) return route.fulfill({ status: 404, body: 'Missing atlas' });
       atlases.set(file, createHash('sha256').update(body).digest('hex'));
       return route.fulfill({ body, contentType: 'image/webp' });
     }
     if (scripts.includes(file) ||
-        /^\/shared\/characters\/(character_\d\d\/stale1|icons\/(meadow|seaside|pixel)\/\d\d)\.webp$/.test(file)) {
+        /^\/shared\/characters\/(character_\d\d\/stale1|icons\/(meadow|seaside|pixel|christmas)\/\d\d)\.webp$/.test(file)) {
       return route.fulfill({ path: resolve(file.slice(1)) });
     }
     return route.abort();
@@ -56,6 +56,7 @@ try {
   await page.addScriptTag({path:resolve('tools/warmup-rig.js')});
   for(const file of ['rig-meadow','rig-seaside','rig-pixel','poses'])
     await page.addScriptTag({path:resolve('shared/components/bubble-battle/'+file+'.js')});
+  await page.addScriptTag({path:resolve('tools/rig-christmas.js')});
   const result = await page.evaluate(async ({ actions, frames, catalog, styles, preview }) => {
     const size = 96, pad = 16, side = size + pad * 2;
     const strip = document.createElement('canvas');
@@ -173,8 +174,8 @@ try {
     function contactSheet() {
       const ids = ['01', '47', '04', '28', '20', '05', '09', '40', '02', '60', '11'];
       const labels = ['待機', '跑步', '衝刺', '閃避', '跳躍', '踢球', '施法', '受擊', '勝利', '跌落', '防禦'];
-      const colors = ['#157357', '#13679e', '#8644a6'];
-      const washes = ['#e8f6ea', '#e7f4fc', '#f6edfd'];
+      const colors = ['#157357', '#13679e', '#8644a6', '#ad213e'];
+      const washes = ['#e8f6ea', '#e7f4fc', '#f6edfd', '#ffedf1'];
       const sheet = document.createElement('canvas');
       const top = 114, height = 101, width = 116, left = 194;
       sheet.width = left + frames * width + 18; sheet.height = top + actions.length * height + 14;
@@ -188,7 +189,7 @@ try {
       c.fillStyle = '#faf8f2'; c.fillRect(0, 0, sheet.width, sheet.height);
       c.fillStyle = ink; c.fillRect(0, 0, sheet.width, 74);
       text('角色動作圖鑑', 24, 37, 31, '#ffffff');
-      text('60 個角色　·　3 種畫風', 245, 39, 17, '#c6e7df');
+      text(catalog.icons.length+' 個角色　·　'+styles.length+' 種畫風', 245, 39, 17, '#c6e7df');
       text('11 個動作 × 6 幀', sheet.width - 26, 38, 21, '#ffdb80', 'right');
       text('動作　／　畫風與角色', 28, 95, 14, '#536976');
       for (let f = 0; f < frames; f++) text('0' + (f + 1), left + width * (f + .5), 95, 16, '#536976', 'center');

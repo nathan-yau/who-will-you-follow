@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { globSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -61,6 +62,30 @@ test('each theme owns a complete, self-contained set of artwork, styles, sounds 
       if (ref.startsWith('#') || ref.startsWith('data:')) continue;
       localFile(dir, fileURLToPath(new URL(ref, pathToFileURL(cssFile))));
     }
+  }
+});
+
+test('watercolor offline projection uses the exact TV art and lettering from the theme', async () => {
+  const dir = join(themes, 'watercolor', 'v1');
+  const window = {};
+  const calls = [];
+  const canvas = {
+    width: 1920, height: 1080,
+    getContext: () => ({ drawImage: image => calls.push(image) })
+  };
+  class Image {
+    async decode() { assert.ok(this.src.startsWith('data:image/webp;base64,')); }
+  }
+  runInNewContext(readFileSync(join(dir, 'projector.js'), 'utf8'), {
+    window, Image, ChristmasArt: { canvas: () => canvas }
+  });
+  const [paper, , lettering] = await window.WatercolorPaper();
+  assert.equal(paper, canvas);
+  for (const [name, image] of [['tv', calls[0]], ['lettering', lettering]]) {
+    const bytes = readFileSync(join(dir, 'img', name + '.webp'));
+    // Avoid printing hundreds of kilobytes of base64 when artwork changes.
+    assert.ok(image?.src === 'data:image/webp;base64,' + bytes.toString('base64'),
+      'Update watercolor/projector.js to match img/' + name + '.webp');
   }
 });
 

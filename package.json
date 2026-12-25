@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node tools/register-games.mjs && node tools/publish-site.mjs",
     "games:check": "node tools/register-games.mjs --check",
-    "test": "node --test tests/night.test.mjs tests/themes.test.mjs tests/icon-assets.test.mjs tests/host.test.mjs tests/groups.test.mjs tests/group-games.test.mjs tests/warmup-*.test.mjs tests/lifecycle.test.mjs tests/modules.test.mjs tests/portal.test.mjs",
+    "test": "node --test tests/night.test.mjs tests/themes.test.mjs tests/icon-assets.test.mjs tests/host.test.mjs tests/groups.test.mjs tests/group-games.test.mjs tests/warmup-*.test.mjs tests/lifecycle.test.mjs tests/modules.test.mjs tests/portal.test.mjs tests/majority.test.mjs tests/memory.test.mjs tests/photo-slides.test.mjs tests/gift-draw.test.mjs",
     "test:blobs": "node --test tests/groups-blobs.test.mjs",
     "theme:new": "node tools/new-theme.mjs",
     "theme:check": "node --test tests/themes.test.mjs"

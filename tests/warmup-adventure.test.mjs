@@ -104,6 +104,42 @@ test('TV name visibility follows live configuration without changing the course'
   } finally { delete window.GNAdventureArt; }
 });
 
+test('Adventure draws ordinary TV names in full, and fits only overlong names within their badges', () => {
+  const noop = () => {}, fill = [], outline = [];
+  const width = text => Array.from(text).reduce((total, ch) => total + (ch === 'i' ? 3 : ch.charCodeAt(0) > 255 ? 12 : 7), 0);
+  const c = new Proxy({
+    measureText: text => ({ width: width(text) }),
+    fillText: (...args) => fill.push(args), strokeText: (...args) => outline.push(args),
+    createLinearGradient: () => ({ addColorStop: noop }), createRadialGradient: () => ({ addColorStop: noop })
+  }, { get: (target, key) => target[key] ?? noop });
+  const host = { matchMedia: () => ({ matches: true }), GNAdventureBackdrop: noop };
+  const document = { documentElement: { dataset: {} }, createElement: () => ({ getContext: () => c }) };
+  for (const file of ['adventure', 'adventure-art']) {
+    runInNewContext(readFileSync(new URL('../shared/components/bubble-battle/' + file + '.js', import.meta.url), 'utf8'),
+      { window: host, document, Path2D: class {} });
+  }
+  const { players, draw, configure } = game(1, { world: 'forest' }, 5821, host);
+  const p = players[0];
+  function render(name) {
+    fill.length = outline.length = 0;
+    p.name = name;
+    draw(c);
+    assert.deepEqual(fill, outline, 'the name and its outline must match');
+    return fill[0];
+  }
+  for (const name of ['Chelsea', 'chelsea', 'Christopher', 'iiiiiiiiiiiiiii', '草原上的小動物']) {
+    const [text, , , available] = render(name);
+    assert.equal(text, name);
+    assert.ok(available <= 68);
+  }
+  const [text, , , available] = render('超級無敵宇宙第一可愛的森林小動物');
+  assert.ok(text.length > 1 && width(text) * .7 <= available, 'never squeeze a long name until unreadable');
+  const [emoji] = render('家人👩‍👩‍👧‍👧一齊去森林玩');
+  assert.equal(emoji, '家人…', 'do not split a joined emoji');
+  configure({ tvNames: 'off' });
+  assert.equal(render('Chelsea'), undefined);
+});
+
 test('staggered arrivals, a replacement and a returning player keep distinct starting spots', () => {
   const { advance, players, join, leave, act } = game(1);
   const spots = () => new Set(players.map(p => Math.round(p.x) + '/' + Math.round(p.y))).size;

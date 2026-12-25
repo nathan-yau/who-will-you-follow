@@ -1758,6 +1758,28 @@
     }
     c.restore();
   }
+  // Canvas can condense the complete name a little. Only shorten names that
+  // would become unreadable, using the actual space left after badge placement.
+  const clippedNames=new Map();
+  let segmenter;
+  function fitName(c,name,natural,space) {
+    if(natural*.7<=space)return name;
+    const key=c.font+'|'+natural+'|'+Math.floor(space)+'|'+name;
+    if(clippedNames.has(key))return clippedNames.get(key);
+    if(!segmenter&&typeof Intl!=='undefined'&&Intl.Segmenter)segmenter=new Intl.Segmenter();
+    const letters=segmenter?Array.from(segmenter.segment(name),s=>s.segment):Array.from(name);
+    if(letters.length<2)return name;
+    let lo=1, hi=letters.length;
+    while(lo+1<hi){
+      const mid=(lo+hi)>>1;
+      if(c.measureText(letters.slice(0,mid).join('')+'…').width*.7<=space)lo=mid;
+      else hi=mid;
+    }
+    const text=letters.slice(0,lo).join('')+'…';
+    if(clippedNames.size>=128)clippedNames.clear();
+    clippedNames.set(key,text);
+    return text;
+  }
   function labels(c,rows,v,s,field,paintActors) {
     const {map:m,boss,off,time}=s, {width,left}=v;
     const me=v.id&&rows.find(r=>r.p.id===v.id), mode=v.names||(v.id?'focus':'all');
@@ -1878,9 +1900,7 @@
       if(x<0||x>width||p.flags&2048&&!hero&&!speech)continue;
       const showName=r.found||mode!=='off'&&(hero||speech||r.near||mode==='all');
       const size=hero?14:12;
-      const chars=showName?Array.from(p.name||''):[];
-      const limit=hero?9:6;
-      const name=chars.length>limit?chars.slice(0,limit-1).join('')+'…'+chars.at(-1):chars.join('');
+      const name=showName?String(p.name||''):'';
       const alert=!!(p.flags&128), charge=p.charge>0;
       const icon=!!(speech&&!v.id);
       if(!name&&!speech&&!charge&&!alert&&!hero)continue;
@@ -1891,7 +1911,8 @@
       let text=name, mark=null, wrap=0;
       if(name){
         c.font='900 '+size+'px'+font;
-        const nameW=Math.min(hero?109:73,Math.ceil(c.measureText(name).width)+(hero?12:7))+pad;
+        const natural=c.measureText(name).width;
+        const nameW=Math.min(hero?109:73,Math.ceil(natural)+(hero?12:7))+pad;
         const w=speech?Math.max(nameW,icon?30:speech.length*13+11):nameW;
         mark=place(r,w,(hero?16:15)+(icon?20:speech?18:0),strong);
         // The bottom of the three starting tiers is only 66 px below a
@@ -1904,6 +1925,7 @@
             marks.push(mark);
           }
         }
+        if(mark)text=fitName(c,name,natural,mark.w-pad-5);
       }
       if(!mark&&(speech||alert)){
         text='';

@@ -481,7 +481,7 @@ test('an icon swap is atomic, protects against stale actions and keeps the playe
   assert.equal(new Set(free.roster.map(c => c.iconId)).size, free.roster.length);
   assert.equal((await editCharacter('style', { iconStyle: 'pixel', expectedRevision: 0 }, 409)).error, 'stale_roster');
   let revision = free.iconRevision;
-  for (const iconStyle of ['seaside', 'meadow', 'pixel', 'auto']) {
+  for (const iconStyle of ['seaside', 'meadow', 'pixel', 'christmas', 'auto']) {
     const result = await editCharacter('style', { iconStyle, expectedRevision: revision });
     assert.equal(result.iconRevision, ++revision);
     const publicRoster = await call('platform/roster');

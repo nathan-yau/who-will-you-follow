@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="23" height="18" viewBox="0 0 23 18" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="scarlet" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#ffb190"/><stop offset="33%" stop-color="#ef8265"/><stop offset="66%" stop-color="#d85040"/><stop offset="100%" stop-color="#ac3931"/></linearGradient>
+<linearGradient id="honey" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#fff2aa"/><stop offset="33%" stop-color="#f7ca5d"/><stop offset="66%" stop-color="#e8a938"/><stop offset="100%" stop-color="#ca7925"/></linearGradient>
+</defs>
+<path d="M1 3Q4 0 6 2L21 16Q17 17 15 16Q3 9 1 3Z" fill="url(#scarlet)"/><g transform="translate(16 5) rotate(-5) scale(0.4 0.4)"><path d="M-.5-10Q1-10 3-4L10-3Q11-2 5 2L6 9Q5 10 0 6L-6 9Q-7 9-6 2L-10-2Q-10-3-3-4Z" fill="url(#honey)" stroke="#c9862a" stroke-width="1.4"/><path d="M-4 0L-1-1L0-4" fill="none" stroke="#fff7e7" stroke-width="1.4"/></g>
+
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" preserveAspectRatio="xMidYMid meet" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(16 16) rotate(0) scale(1 1)" opacity="1"><g transform="translate(0 0) rotate(0) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g>
+<g transform="translate(0 0) rotate(60) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g>
+<g transform="translate(0 0) rotate(120) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g>
+<g transform="translate(0 0) rotate(180) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g>
+<g transform="translate(0 0) rotate(240) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g>
+<g transform="translate(0 0) rotate(300) scale(1 1)" opacity="1"><path d="M0 0V-14 M-5 -11L0 -6L5 -11" fill="none" stroke="#287666" stroke-width="2.4"/></g></g>
+</svg>

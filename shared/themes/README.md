@@ -2,7 +2,9 @@
 
 在總控制台的「遊戲設定」選擇「活動主題」。旁邊的小圖會先預覽該主題的 TV 等候背景。公開平台首頁採用全站預設主題。按「套用設定」後，群組首頁、登入、手機、TV 和各主持人控制台會同步更新。主題切換保留角色、隊伍及目前回合。
 
-預設是 [草原](meadow/v1/pack.json)，另有 [海邊假期](seaside/v1/pack.json) 和 [復古像素 Retro Pixel Art](pixel/v1/pack.json)。舊資料若指定已停用的主題，伺服器會採用預設主題。獨立「隨機抽相」沿用同一瀏覽器上次使用的主題，首次開啟使用預設主題，毋須連接遊戲 API。
+預設是 [草原](meadow/v1/pack.json)，另有 [海邊假期](seaside/v1/pack.json)、[復古像素 Retro Pixel Art](pixel/v1/pack.json)、[聖誕同樂](christmas/v1/pack.json)、[可愛聖誕](cute-christmas/v1/pack.json)、[極光聖誕](aurora/v1/pack.json) 和 [水彩聖誕 Watercolor Christmas](watercolor/v1/pack.json)。舊資料若指定已停用的主題，伺服器會採用預設主題。獨立「隨機抽相」沿用同一瀏覽器上次使用的主題，首次開啟使用預設主題，毋須連接遊戲 API。
+
+水彩聖誕（`watercolor@v1`）以暖白畫紙、金色燈串、聖誕老人和積雪松樹為主，配樂是[《雪夜的明信片》](watercolor/v1/audio/CREDITS.md)。四款聖誕主題預設共用 60 款聖誕帽頭像。在[聖誕放映選單](../../docs/christmas-party.md)可獨立選擇輪播風格，網址參數為 `?show=preview&style=watercolor`。
 
 復古像素以天空浮島為場景，三回合依次是白晝城堡、夕陽風車和月夜水晶。手機背景尺寸為 160 × 320，登入橫幅為 160 × 84，TV 為 320 × 180。主題樣式以像素方式放大場景，預設搭配復古像素角色。詳見[字型來源](pixel/v1/fonts/README.md)和[配樂及音效](pixel/v1/audio/CREDITS.md)。
 
@@ -37,7 +39,7 @@
 | `mark`、`tuft`、`join-sign`、`wait-sign` 等 | 標誌、裝飾、指示牌和小插畫。可比照既有 SVG 的 viewBox。 |
 | `font-tv`、`audio-*` | 題目字型、背景音樂、答對、略過、倒數及排名音效。附上授權及來源說明。 |
 
-玩家角色與隊伍屬於同一活動內共用的身份。「角色管理」預設依主題的 `iconStyle` 選取對應的[角色圖庫](../characters/icons/catalog.json)，也可以為所有角色固定使用指定風格。新主題可指定已有圖庫，如 `meadow`、`seaside` 或 `pixel`。題圖、題庫、QR Code 和操作圖示屬於遊戲內容及操作功能，換主題會保留。
+玩家角色與隊伍屬於同一活動內共用的身份。「角色管理」預設依主題的 `iconStyle` 選取對應的[角色圖庫](../characters/icons/catalog.json)，也可以為所有角色固定使用指定風格。新主題可指定已有圖庫，如 `meadow`、`seaside`、`pixel` 或 `christmas`。題圖、題庫、QR Code 和操作圖示屬於遊戲內容及操作功能，換主題會保留。
 
 ## 接入遊戲
 

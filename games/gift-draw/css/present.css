@@ -1,0 +1,88 @@
+.gd-present {
+  display: block;
+  pointer-events: none;
+  --gd-paper-light: #ff7960;
+  --gd-paper: #e9443e;
+  --gd-paper-low: #bd192d;
+  --gd-paper-deep: #8d1029;
+  --gd-shade: #590e23;
+  --gd-shine: #fffee1;
+  --gd-lemon: #ffed9d;
+  --gd-gold: #ffcc59;
+  --gd-amber: #ed912a;
+  --gd-bronze: #aa5218;
+  --gd-copper: #773515;
+}
+:where(html[data-theme="cute-christmas"]:not([data-gn-role="app"])) .gd-present,
+#party[data-look="cute-christmas"] .gd-present {
+  --gd-paper-light: #ffac98;
+  --gd-paper: #ff737c;
+  --gd-paper-low: #ed4461;
+  --gd-paper-deep: #b62f54;
+  --gd-shade: #8e2545;
+  --gd-lemon: #fff2c1;
+  --gd-gold: #ffd973;
+  --gd-amber: #f4a846;
+  --gd-bronze: #be6232;
+  --gd-copper: #954126;
+}
+:where(html[data-theme="aurora"]:not([data-gn-role="app"])) .gd-present,
+#party[data-look="aurora"] .gd-present {
+  --gd-paper-light: #73c2ff;
+  --gd-paper: #4d78de;
+  --gd-paper-low: #4040aa;
+  --gd-paper-deep: #2f297d;
+  --gd-shade: #151850;
+  --gd-shine: #ffffff;
+  --gd-lemon: #e5fbff;
+  --gd-gold: #9bf6ee;
+  --gd-amber: #61c0d8;
+  --gd-bronze: #327597;
+  --gd-copper: #184776;
+}
+/* The box compresses into the ground before the lid springs up. */
+@media (prefers-reduced-motion: no-preference) {
+  .gd-rolling .gd-present .gd-parcel {
+    transform-origin: 198px 293px;
+    animation: gd-parcel-shake 1.75s ease-in-out both;
+  }
+  .gd-rolling .gd-present .gd-lid {
+    transform-origin: 196px 140px;
+    animation: gd-parcel-pop 1.75s ease-in-out both;
+  }
+  .gd-rolling .gd-present .gd-tag {
+    transform-origin: 199px 103px;
+    animation: gd-parcel-tag 1.75s ease-in-out both;
+  }
+  .gd-won .gd-present .gd-sparks > g > path {
+    animation: gd-parcel-spark .82s ease-out;
+  }
+  .gd-won .gd-present .gd-sparks > g:nth-child(even) > path {
+    animation-delay: .13s;
+  }
+}
+@keyframes gd-parcel-shake {
+  0%, 33%, 58%, 96%, 100% { transform: none }
+  14%, 49%, 66% { transform: rotate(-4deg) }
+  25%, 42%, 55%, 71% { transform: rotate(4deg) }
+  77% { transform: scale(1.06,.89) }
+  84% { transform: scale(.98,.92) }
+  91% { transform: scale(.99,1.02) }
+}
+@keyframes gd-parcel-pop {
+  0%, 33%, 60%, 77%, 94%, 100% { transform: none }
+  23%, 54%, 71% { transform: translateY(-7px) rotate(2deg) }
+  84% { transform: translateY(-40px) rotate(-4deg) }
+  91% { transform: translateY(-6px) rotate(1deg) }
+  97% { transform: translateY(-3px) }
+}
+@keyframes gd-parcel-tag {
+  0%, 40%, 71%, 100% { transform: none }
+  17%, 55%, 85% { transform: rotate(-12deg) }
+  28%, 63%, 94% { transform: rotate(9deg) }
+}
+@keyframes gd-parcel-spark {
+  0% { transform: scale(.15); opacity: .1 }
+  35% { transform: scale(1.48); opacity: 1 }
+  100% { transform: scale(1) }
+}

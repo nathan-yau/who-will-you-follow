@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="18" viewBox="0 0 24 18" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="leaf" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#b0d7ab"/><stop offset="33%" stop-color="#7cb9a4"/><stop offset="66%" stop-color="#3d897c"/><stop offset="100%" stop-color="#32706f"/></linearGradient>
+<linearGradient id="scarlet" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#ffb190"/><stop offset="33%" stop-color="#ef8265"/><stop offset="66%" stop-color="#d85040"/><stop offset="100%" stop-color="#ac3931"/></linearGradient>
+</defs>
+<g transform="translate(12 16) rotate(-40) scale(0.73 0.73)"><path d="M0 0Q-8-2-6-10Q0-10 1-18Q2-12 9-12Q5-6 6-4Q4-5 0 0" fill="url(#leaf)" stroke="#236f68" stroke-width="1"/><path d="M-.5 0L1-14M0-7L-4-9M1-10L5-11" fill="none" stroke="#fff7e7" stroke-width="0.8"/></g>
+<g transform="translate(12 16) rotate(32) scale(0.7 0.7)"><path d="M0 0Q-8-2-6-10Q0-10 1-18Q2-12 9-12Q5-6 6-4Q4-5 0 0" fill="url(#leaf)" stroke="#236f68" stroke-width="1"/><path d="M-.5 0L1-14M0-7L-4-9M1-10L5-11" fill="none" stroke="#fff7e7" stroke-width="0.8"/></g>
+<ellipse cx="11" cy="14" rx="2.9" ry="2.9" fill="url(#scarlet)" stroke="#ad4934" stroke-width="0.38"/><ellipse cx="10.072" cy="12.753" rx="0.812" ry="0.5509999999999999" fill="#ffdebf"/>
+</svg>

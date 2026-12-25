@@ -2,9 +2,15 @@
 import * as game0 from '../../games/who-will-you-follow/server/api.mjs';
 import * as game1 from '../../games/undercover/server/api.mjs';
 import * as game2 from '../../games/big-tv/server/api.mjs';
+import * as game3 from '../../games/majority/server/api.mjs';
+import * as game4 from '../../games/memory/server/api.mjs';
+import * as game5 from '../../games/gift-draw/server/api.mjs';
 
 export const GAMES = Object.freeze({
   'wwyf': game0,
   'undercover': game1,
   'bigtv': game2,
+  'majority': game3,
+  'memory': game4,
+  'gift-draw': game5,
 });

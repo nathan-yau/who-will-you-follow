@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 240">
+ <defs><linearGradient id="bank" x2="0" y2="1"><stop stop-color="#fdf8ef"/><stop offset=".5" stop-color="#f2eee2"/><stop offset="1" stop-color="#fdf8ef"/></linearGradient></defs>
+ <path fill="url(#bank)" d="M0 0h576v240H0z"/>
+ <path d="M0 143Q95 158 189 97T377 73T576 143V204Q418 121 277 138T0 204" fill="#c3dad6" opacity=".46"/>
+ <path d="M0 143Q95 158 189 97T377 73T576 143" fill="none" stroke="#6ba19c" stroke-width="1.5" opacity=".52"/>
+ <g fill="#fff"><circle cx="80" cy="160" r="4"/><circle cx="312" cy="75" r="6"/><circle cx="443" cy="134" r="3"/></g>
+</svg>

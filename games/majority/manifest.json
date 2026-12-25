@@ -1,0 +1,33 @@
+{
+  "id": "majority",
+  "name": "大多數決",
+  "shortName": "大多數決",
+  "description": "估中最多人揀嘅答案！正式比賽多人嗰邊晉級，平手兩邊都留低，玩到最後並列冠軍。",
+  "players": {
+    "min": 3,
+    "max": 100,
+    "best": "8–50"
+  },
+  "durationMin": 12,
+  "waitingScreen": null,
+  "order": 40,
+  "store": "game-majority",
+  "icon": "users",
+  "joinModes": [
+    "none"
+  ],
+  "api": "majority",
+  "phoneNotice": "今次唔使手機！倒數後一齊走位，A 左、B 右，企定唔可以轉！",
+  "entry": {
+    "tv": "tv/",
+    "phone": "../../characters/",
+    "admin": "admin/"
+  },
+  "title": "title.html",
+  "entryLabels": {
+    "none": "免手機"
+  },
+  "entryHints": {
+    "none": "熱身不淘汰。正式賽及後備題由主持人判定多數一方或平手，留到最後嘅玩家並列冠軍。"
+  }
+}

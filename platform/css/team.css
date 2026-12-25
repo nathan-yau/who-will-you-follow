@@ -88,3 +88,4 @@ html.team-login, html.team-login body {
 .team-actions { display: flex; gap: 10px; }
 #teamStatus { text-align: center; color: var(--gn-ink); font-weight: 600; }
 @media (max-width: 370px) { #teamList { grid-template-columns: 1fr; } }
+#teamPlay { margin-top: 16px; }

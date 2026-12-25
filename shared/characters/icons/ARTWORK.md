@@ -7,20 +7,34 @@
 | 草原原版 | 沿用專案原有的 `../character_NN/`。選角使用 `stale1.webp`，遊戲保留原有動作幀。 | [meadow/](meadow/) |
 | 海邊假期 | [seaside/](seaside/) | [seaside/](seaside/) |
 | 復古像素 | [pixel/](pixel/) | [pixel/](pixel/) |
+| 聖誕帽 | [christmas/](christmas/) | [christmas/](christmas/) |
 
-新增的 160 個圖示採用透明背景單幀 WebP，以兩位數編號命名，例如 [seaside/01.webp](seaside/01.webp)。各遊戲透過 `WWYF.charImg` 取得角色當前的圖，管理頁透過 `WWYF.iconUrl` 預覽指定風格。選用未分配的圖示會釋出原圖示，選用已分配的圖示會交換兩個角色的圖示編號，三套風格一起生效。
+新增的 220 個圖示採用透明背景單幀 WebP，以兩位數編號命名，例如 [seaside/01.webp](seaside/01.webp)。各遊戲透過 `WWYF.charImg` 取得角色當前的圖，管理頁透過 `WWYF.iconUrl` 預覽指定風格。選用未分配的圖示會釋出原圖示，選用已分配的圖示會交換兩個角色的圖示編號，四套風格一起生效。
+
+## 聖誕帽
+
+「聖誕同樂」、「可愛聖誕」、「極光聖誕」共用 60 隻戴帽動物，原圖保留在草原圖庫。每隻動物的帽沿位置、尺寸、方向和角度在 `tools/christmas-costume.js` 個別設定。每個透明圖示為 320 × 320，角色的眼睛及腳掌定位會一起更新。
+
+在專案根目錄使用 Playwright 和 Chromium 重建這一套，然後執行兩個動作測試。
+
+```sh
+node tools/build-warmup-sprites.mjs --style=christmas --costumes
+node tools/build-warmup-sprites.mjs --style=christmas --adventure
+node tools/warmup-motion-lab.mjs
+node tools/adventure-sprites-lab.mjs
+```
 
 ## 暖場角色動畫
 
-選角和角色管理繼續使用原圖。暖場的電視和手機從 `../motion-v2/<風格>/<編號>.webp` 讀取對應的透明動畫圖集。每張圖集由上而下是待機、跑步、衝刺、閃避、跳躍、踢球、施法、受擊、歡呼、跌落和防禦，每行六格。草原和海邊每格 96 像素，像素版每格 48 像素。播放速度在 `shared/components/bubble-battle/motion.js` 統一定義。
+選角和角色管理繼續使用原圖。暖場的電視和手機從 `../motion-v2/<風格>/<編號>.webp` 讀取對應的透明動畫圖集。每張圖集由上而下是待機、跑步、衝刺、閃避、跳躍、踢球、施法、受擊、歡呼、跌落和防禦，每行六格。草原、海邊和聖誕帽每格 96 像素，像素版每格 48 像素。播放速度在 `shared/components/bubble-battle/motion.js` 統一定義。
 
 所有暖場動作均以向右為基準。製作時 `facing.js` 根據畫風、編號及原圖版本校正身體和關節，然後再加方向特效。播放已製作好的圖集時只按遊戲方向翻轉一次。載入期間顯示原圖亦使用同一套朝向資料。正面角色保留輪廓，透過五官和動作表示方向。
 
-`../adventure-v1/<風格>/<編號>.webp` 另外包含蹲下、推撞、抱起、拋出、被抱、滑行、急降、蓄力、泡泡、翻滾、蹬牆、落地、步行、救援、使用道具、揮手和掙脫。每行六格，草原與海邊每格 72 像素，像素版 48 像素。用 `node tools/build-warmup-sprites.mjs --adventure` 重建，再用 `node tools/adventure-sprites-lab.mjs` 檢查。
+`../adventure-v1/<風格>/<編號>.webp` 另外包含蹲下、推撞、抱起、拋出、被抱、滑行、急降、蓄力、泡泡、翻滾、蹬牆、落地、步行、救援、使用道具、揮手和掙脫。每行六格，草原、海邊和聖誕帽每格 64 像素，像素版 48 像素。用 `node tools/build-warmup-sprites.mjs --adventure` 重建，再用 `node tools/adventure-sprites-lab.mjs` 檢查。
 
-製作工具直接使用上述原圖作為角色表面，草原前 20 隻亦會使用原有的跑步、受擊等圖。三份 `rig-*.js` 用 120 × 120 的等比例置中座標標記眼睛、口鼻、下巴、兩側腳掌和耳尖或尾巴。更換原圖時要一併檢查相應定位。`poses.js` 負責動作，`tools/warmup-rig.js` 在製作時投影姿勢。這些工具不會在玩家的裝置上執行。
+製作工具直接使用上述原圖作為角色表面，草原前 20 隻亦會使用原有的跑步、受擊等圖。四份 `rig-*.js` 用 120 × 120 的等比例置中座標標記眼睛、口鼻、下巴、兩側腳掌和耳尖或尾巴。更換原圖時要一併檢查相應定位。`poses.js` 負責動作，`tools/warmup-rig.js` 在製作時投影姿勢。這些工具不會在玩家的裝置上執行。
 
-在專案根目錄使用 Playwright 和 Chromium 執行 `node tools/build-warmup-sprites.mjs`。如只修改白兔，可在指令末尾加上 `02`，三套畫風會一同更新。執行 `node tools/warmup-motion-lab.mjs` 可檢查全部角色、動作及畫格。更新圖集時同步調整 `motion.js` 內的資源版本及各暖場入口的腳本版本。
+在專案根目錄使用 Playwright 和 Chromium 執行 `node tools/build-warmup-sprites.mjs`。如只修改白兔，可在指令末尾加上 `02`，四套畫風會一同更新。執行 `node tools/warmup-motion-lab.mjs` 可檢查全部角色、動作及畫格。更新圖集時同步調整 `motion.js` 內的資源版本及各暖場入口的腳本版本。
 
 ## 原圖及製作方式
 

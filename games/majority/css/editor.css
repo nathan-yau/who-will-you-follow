@@ -1,0 +1,48 @@
+/* One compact editor for the phone host and the projector's local bank. */
+.mj-editor {
+  --mj-border: var(--gn-line, #d2c9b5);
+  --mj-radius: var(--host-control, 10px);
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  margin-top: 14px; color: inherit; font: inherit;
+}
+.mj-editor[hidden], .mj-editor [hidden], .mj-editor .mj-feedback:empty { display: none; }
+.mj-editor * { box-sizing: border-box; }
+.mj-editor button, .mj-editor select, .mj-editor textarea {
+  min-width: 0; min-height: 44px; font: inherit; color: var(--gn-ink, #102e26);
+  border: 1px solid var(--mj-border); border-radius: var(--mj-radius);
+  background: var(--gn-card, #fffef7);
+}
+.mj-editor :is(button, select, textarea):focus-visible {
+  outline: 2px solid var(--gn-accent, #164b42); outline-offset: 2px;
+}
+.mj-editor button {
+  padding: 5px 9px; color: var(--gn-link, #164b42); background: var(--gn-card2, #f2eddf);
+  font-weight: 700; font-size: 15px; white-space: nowrap; cursor: pointer;
+}
+.mj-editor button:disabled { opacity: .55; cursor: default; }
+.mj-editor .mj-sections {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  padding: 4px; border-radius: calc(var(--mj-radius) + 4px); background: var(--gn-card2, #f2eddf);
+}
+.mj-editor .mj-sections button { border: 0; min-height: 40px; padding-inline: 2px; font-size: 14px; }
+.mj-editor .mj-sections span { font-size: .92em; font-variant-numeric: tabular-nums; }
+.mj-editor button[aria-pressed="true"], .mj-editor button[type="submit"] {
+  background: var(--gn-accent, #164b42); border-color: transparent; color: var(--gn-accent-ink, white);
+}
+.mj-editor .mj-select { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.mj-editor select { width: 100%; font-size: 16px; padding: 6px 9px; text-overflow: ellipsis; }
+.mj-editor .mj-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.mj-editor label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 14px; font-weight: 700; }
+.mj-editor label:nth-child(-n+2) { grid-column: 1/-1; }
+.mj-editor textarea {
+  field-sizing: content; resize: vertical; align-self: start; width: 100%; max-height: 9em; padding: 10px;
+  font-size: 16px; line-height: 1.35; font-weight: 500;
+}
+.mj-editor .mj-tools { display: grid; gap: 8px; grid-template-columns: 1fr 1.35fr 1fr 1fr; }
+.mj-editor [data-op="remove"] { background: transparent; color: var(--gn-danger, #a0342b); }
+.mj-editor .mj-feedback { margin: 0; line-height: 1.5; font-size: 14px; font-weight: 700; }
+@media (max-width: 550px) {
+  .mj-editor .mj-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mj-editor .mj-tools button { padding-inline: 4px; font-size: 14px; }
+  .mj-editor .mj-inputs { gap: 9px; }
+}

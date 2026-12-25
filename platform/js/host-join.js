@@ -35,13 +35,13 @@
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
     select.addEventListener('change', sync);
-    function reset(modes, current) {
+    function reset(modes, current, game) {
       methods = modes.filter(function (m) { return m !== 'none'; });
-      optional = modes.includes('none') && methods.length > 0;
+      optional = !game?.teamPhone && modes.includes('none') && methods.length > 0;
       remembered = '';
       select.replaceChildren();
       modes.forEach(function (mode) {
-        var item = new Option(labels[mode] || mode, mode);
+        var item = new Option(game?.entryLabels?.[mode] || labels[mode] || mode, mode);
         item.hidden = optional && mode === 'none';
         select.add(item);
       });
@@ -55,7 +55,7 @@
   // game or write a theme here. A concurrent host edit invalidates this draft.
   function shortcut(button, onExpired) {
     var game = document.documentElement.dataset.gnGame;
-    var draft, saving = false, modes;
+    var draft, saving = false, modes, manifest;
     var dialog = document.createElement('dialog');
     dialog.className = 'join-dialog';
     dialog.setAttribute('aria-labelledby', 'joinTitle');
@@ -70,7 +70,7 @@
     var warning = dialog.querySelector('#joinWarning');
     function refresh() {
       var removing = clears(draft.joinMode, select.value);
-      dialog.querySelector('#joinHint').textContent = hint(select.value);
+      dialog.querySelector('#joinHint').textContent = manifest?.entryHints?.[select.value] || hint(select.value);
       warning.textContent = removing ? '這會清空現有隊伍登記，個人角色會保留。' : '';
       apply.textContent = removing ? '確認清空並套用' : '套用設定';
       apply.disabled = draft.joinMode === select.value || saving;
@@ -83,10 +83,10 @@
         dialog.close();
         return;
       }
-      button.querySelector('b').textContent = labels[night.joinMode];
+      button.querySelector('b').textContent = manifest?.entryLabels?.[night.joinMode] || labels[night.joinMode];
       if (dialog.open && !saving && night.revision !== draft.revision) {
         draft = night;
-        choice.reset(modes, draft.joinMode);
+        choice.reset(modes, draft.joinMode, manifest);
         refresh();
         warning.textContent = '活動設定已變更，請重新選擇。';
       }
@@ -96,13 +96,14 @@
     GameNight.registry().then(function (data) {
       var current = data.games.find(function (g) { return g.id === game; });
       if (!current || !current.joinModes.includes('none') || current.joinModes.length < 2) return;
+      manifest = current;
       modes = current.joinModes;
       if (GameNight.current) sync(GameNight.current);
     }).catch(function () { /* General settings remain available. */ });
     button.addEventListener('click', function () {
       draft = GameNight.current;
       if (!modes || !draft || draft.active !== game || saving) return;
-      choice.reset(modes, draft.joinMode);
+      choice.reset(modes, draft.joinMode, manifest);
       refresh();
       dialog.showModal();
     });

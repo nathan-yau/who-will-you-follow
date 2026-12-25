@@ -1,0 +1,127 @@
+/* 聖誕同樂 · Christmas Together */
+@font-face {
+  font-family: "Huninn TV";
+  src: url("fonts/huninn-subset.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+:root[data-theme] {
+  --gn-bg: #edf3ed; --gn-bg2: #fff6e1; --gn-ink: #103e35; --gn-ink2: #345448;
+  --gn-muted: #516458; --gn-card: #fffaf0; --gn-card2: #ebf2e7; --gn-line: #dbcfb3; --gn-edge: #95632d;
+  --gn-accent: #851f39; --gn-accent-d: #63102a; --gn-accent-ink: #fff6e1; --gn-soft: #fbe2de;
+  --gn-hot: #982a41; --gn-gold: #edc376; --gn-good: #19644e; --gn-bad: #ad2d3e; --gn-cyan: #116968;
+  --gn-alert: #8c1522; --gn-action: #155746; --gn-danger: #ae2030; --gn-link: #114839;
+  --gn-font: "Chiron GoRound TC", "Huninn TV", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  --gn-font-latin: "Fredoka", "Huninn TV", system-ui, sans-serif;
+  --gn-radius: 22px; --gn-btn-radius: 999px;
+  --gn-shadow: 0 7px 24px #07271d21, 0 1px 1px #773e1830;
+  --gn-tv-bg: var(--gn-asset-tv-bg) center / 100% 100% no-repeat, #edf3ed;
+  --gn-page-bg: linear-gradient(#dcebe4,#fff6e1);
+  --sky-top: #103e35; --ink: var(--gn-ink); --ink-soft: var(--gn-ink2);
+  --green: var(--gn-accent); --green-dark: var(--gn-accent-d); --cream: var(--gn-card);
+  --pw: 576; --cs-pw: 768; --cs-scene: var(--gn-asset-login); --scene: var(--gn-asset-scene);
+}
+
+/* The phone and the short sign-in header have separate skylines. */
+.app, .cs-app { background: linear-gradient(#103e35 0 18%, #8dbfba 24%, #f4f9f1 30%); color: var(--gn-ink); }
+.app .scene {
+  top: calc(-1 * max(calc(var(--extra) * .5), min(calc(var(--extra) * .55), calc(159.7 * var(--u)))));
+  height: var(--vis); left: 0; width: 100%;
+  background: var(--gn-asset-scene) center / 100% 100% no-repeat;
+}
+.app .ground { top: calc(100% + var(--extra)); }
+.cs-app .cs-meadow { top: calc(218 * var(--U)); background: #f4f9f1; }
+.cs-app .cs-scene--top {
+  left: calc(237 * var(--U) - 50vw); top: 0;
+  width: 100vw; height: calc(250 * var(--U));
+  mask-image: linear-gradient(#000 94%,transparent);
+}
+.cs-app .cs-scene--bottom {
+  top: calc(180 * var(--U)); left: calc(237 * var(--U) - 50vw);
+  width: 100vw; height: calc(844 * var(--U) + var(--extra) * .5);
+  --cs-scene: var(--gn-asset-scene);
+  mask-image: linear-gradient(transparent 61%, #000 77%);
+}
+.cs-app .cs-ground { top: calc(1024 * var(--U) + var(--extra) * .5); }
+@media (min-aspect-ratio: 3/5) {
+  .app::before, .cs-app::before {
+    content: ""; position: absolute; inset: -8%; background: var(--gn-asset-tv-bg) center / cover;
+    filter: blur(22px); opacity: .78;
+  }
+  .app .scene { mask-image: linear-gradient(90deg,transparent,#000 6% 94%,transparent); }
+  .cs-app .cs-scene--top, .cs-app .cs-scene--bottom {
+    left: calc(-68 * var(--U)); width: calc(610 * var(--U));
+    mask-composite: intersect;
+  }
+  .cs-app .cs-scene--top { mask-image: linear-gradient(#000 94%,transparent),linear-gradient(90deg,transparent,#000 12% 88%,transparent); }
+  .cs-app .cs-scene--bottom { mask-image: linear-gradient(transparent 63%,#000 78%),linear-gradient(90deg,transparent,#000 12% 88%,transparent); }
+}
+.app .title-block { top: calc(-.16 * var(--extra)); }
+.app .title--zh:not(:has(.title__line--2)) + .subtitle { --sy: 206; }
+:is(.app,.cs-app) .title {
+  color: #fff6e1;
+  text-shadow: 0 calc(3 * var(--u)) #11332f, 0 2px 9px #052d29d9;
+}
+:is(.app,.cs-app) .subtitle,
+:is(.app,.cs-app) .title--zh .ch--blank { color: #ffda85; text-shadow: 0 2px 3px #103e35, 0 0 8px #103e35; }
+.cs-title .title-block .gn-spark-l { transform: translate(-55%, 10%); }
+.cs-title .title-block .gn-spark-r { transform: translate(55%, 10%); }
+.app .sprout { top: calc(624 * var(--u)); }
+.app .welcome { --wx: 0; color: var(--gn-ink); }
+.app .btn--primary, .cs-join { box-shadow: 0 4px 0 var(--gn-accent-d), 0 8px 20px #45231d22; }
+
+/* Character and team sign-in. */
+.cs-app .card, .cs-app .team-sheet {
+  background: var(--gn-card);
+  box-shadow: inset 0 0 0 1px #e6c783, var(--gn-shadow);
+}
+.cs-app :is(.cs-head,.name,.ready__title,.lb-head,.id-head,.vt-title,.rd-title,.lb-hello,.lb-name,.lb-wait,.lb-note,.lb-count,.lb-num,.lb-name #nameText) { color: var(--gn-ink); }
+.cs-app :is(.cs-sub,.tagline,.ready__text,.lb-sub,.id-sub) { color: var(--gn-ink2); }
+.cs-app :is(.hero,.ready,.thumb,.arrow--prev,.team-choice,.team-membership) { background: var(--gn-card2); color: var(--gn-ink); }
+.cs-app .hero { box-shadow: inset 0 -5px 0 #dae8dc; }
+.cs-app .arrow--next { background: var(--gn-accent); color: var(--gn-accent-ink); }
+.cs-app .thumb[aria-pressed="true"] { background: #fff0d3; box-shadow: inset 0 0 0 calc(3 * var(--U)) var(--gn-accent); }
+.cs-app .dot::before { background: #c8dace; }
+.cs-app .dot[aria-current="true"]::before { background: var(--gn-accent); }
+.cs-app .team-flag { background: var(--gn-ink); }
+.cs-app .team-option input:checked + .team-choice .team-flag, .cs-app .team-membership .team-flag { background: var(--gn-accent); }
+.cs-app .team-option input:checked + .team-choice { background: #fff1d4; border-color: var(--gn-accent); }
+.cs-app .team-sheet button.team-primary { background: var(--gn-accent); }
+.cs-app :is(.entering__card,.egg__card,.toast) { background: var(--gn-card); color: var(--gn-ink); border-color: var(--gn-line); }
+.cs-app .ready__title { color: var(--gn-accent); }
+.cs-app .btn:not(.cs-join):not([disabled]), .cs-app .lb-act { --green: var(--gn-accent); }
+
+/* Frame stage titles against the dark sky, with a light snowfield for the players. */
+:root[data-gn-role="tv"] .tv { color: var(--gn-ink); }
+:root[data-gn-role="tv"] :is(.tv-banner,.tv-next,.tv-qr,.tv-vote,.tv-started,.fn-title,.tq-card,.tv-speak) {
+  background-color: var(--gn-card); border-color: var(--gn-edge); color: var(--gn-ink);
+}
+:root[data-gn-role="tv"] :is(.tv-banner,.fn-title) {
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 2px var(--gn-gold), 0 4px 12px #052b2936;
+}
+:root[data-gn-role="tv"] :is(.tv-title,.tv-sub,.tv-joined,.tv-count,.tv-empty,.tv-started__big,.tv-started__sub,.rv-banner__title,.rv-count__txt,.hw-cover__title,.hw-cover__sub) { color: var(--gn-ink); }
+:root[data-gn-role="tv"] :is(.tv-ext,.tv-round__ext) { filter: blur(16px); }
+:root[data-gn-role="tv"] :is(.rv-banner__pill,.rv-count__bar) { background: var(--gn-card2); color: var(--gn-ink); }
+:root[data-gn-role="tv"] :is(.rv-count__txt b,.rv-banner__sub) { color: var(--gn-accent); }
+:root[data-gn-role="tv"] .rv-count__bar i { background: var(--gn-accent); }
+:root[data-gn-role="tv"] .bt-audiohint { color: var(--gn-ink); opacity: 1; }
+
+/* Keep A and B visually distinct when the accent and alert are both red. */
+:root[data-gn-role="tv"] .mj-stage.mj-live { --mj-left: var(--gn-ink); --mj-right: var(--gn-accent); }
+
+/* A soft wash keeps the controls and text readable over the landscape. */
+:root[data-gn-role="admin"] { --gn-admin-bg: linear-gradient(#f1f9e8aa,#fff6e170), var(--gn-asset-tv-bg) center / cover fixed; }
+:root[data-gn-role="admin"] :is(.chip,.input,.iconbtn,.game__links a,.top__back,.game) {
+  border-color: var(--gn-line); color: var(--gn-ink);
+}
+:root[data-gn-role="admin"] .game.is-on { background: var(--gn-card2); border-color: var(--gn-accent); }
+:root[data-gn-role="admin"] .chip--danger { color: var(--gn-alert); }
+:root[data-gn-role="admin"] .btn--primary { color: var(--gn-accent-ink); }
+:root[data-gn-game="undercover"][data-gn-role="phone"] .ph {
+  background: linear-gradient(#f8fae4b5,#fff9eda8), var(--gn-asset-scene) center / cover no-repeat;
+}
+@media (max-aspect-ratio: 4/5) {
+  :root[data-gn-role="admin"] { --gn-admin-bg: linear-gradient(#f1f9e8aa,#fff6e17a), var(--gn-asset-scene) center / cover fixed; }
+}

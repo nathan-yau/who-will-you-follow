@@ -133,14 +133,14 @@
   function iconScale(image) {
     if (!image || !window.GNSpriteFacing) return 1;
     var src = typeof image === 'string' ? image : image.src || image.currentSrc || '';
-    var m = /(?:^|\/)shared\/characters\/(?:icons\/(pixel|meadow|seaside)\/(\d\d)|character_(\d\d)\/((?:stale|running|hit)[12]))\.webp$/.exec(src.split(/[?#]/, 1)[0]);
+    var m = /(?:^|\/)shared\/characters\/(?:icons\/(pixel|meadow|seaside|christmas)\/(\d\d)|character_(\d\d)\/((?:stale|running|hit)[12]))\.webp$/.exec(src.split(/[?#]/, 1)[0]);
     return m ? window.GNSpriteFacing(m[1] || 'meadow', m[2] || m[3], m[4] || 0) : 1;
   }
   function sheetFor(src, adventure) {
     // Match actual preset paths, never a character id in a URL fragment
     // (custom artwork can have the same #gn-char=... binding).
     var path = src.split(/[?#]/, 1)[0];
-    var match = /(?:^|\/)shared\/characters\/(?:icons\/(pixel|meadow|seaside)\/(\d\d)|character_(\d\d)\/(?:stale|running|hit)[12])\.webp$/.exec(path);
+    var match = /(?:^|\/)shared\/characters\/(?:icons\/(pixel|meadow|seaside|christmas)\/(\d\d)|character_(\d\d)\/(?:stale|running|hit)[12])\.webp$/.exec(path);
     if (!match) return null;
     var style = match[1] || 'meadow', id = match[2] || match[3];
     if (+id < 1 || +id > (match[3] ? 20 : 60)) return null;

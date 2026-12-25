@@ -9,7 +9,7 @@ const root = new URL('../shared/characters/', import.meta.url);
 const read = file => readFileSync(new URL(file, root));
 
 test('every preset has a distinct local WebP in each style and original animations stay available', () => {
-  for (const style of ['meadow', 'pixel', 'seaside']) assert.ok(catalog.styles[style]);
+  for (const style of ['meadow', 'pixel', 'seaside', 'christmas']) assert.ok(catalog.styles[style]);
   assert.equal(catalog.icons.length, 60);
   const ids = new Set(catalog.icons.map(icon => icon.id));
   assert.equal(ids.size, catalog.icons.length);
@@ -32,6 +32,27 @@ test('every preset has a distinct local WebP in each style and original animatio
         assert.ok(!digests.has(hash), path + ' duplicates another preset');
         digests.add(hash);
       }
+    }
+  }
+});
+
+test('all four Christmas themes offer the same fitted hats and both motion sheets', () => {
+  const themes = JSON.parse(read('../themes/registry.json')).themes;
+  for (const name of ['christmas','cute-christmas','aurora','watercolor']) {
+    assert.equal(themes[name].iconStyle, 'christmas', name);
+  }
+  const distinct = new Set();
+  for (const { id } of catalog.icons) {
+    for (const [folder, width, height] of [['icons',320,320],['motion-v2',576,1056],['adventure-v1',384,2048]]) {
+      const path = folder + '/christmas/' + id + '.webp';
+      const file = read(path);
+      assert.equal(file.toString('ascii',8,16),'WEBPVP8X',path);
+      assert.ok(file[20] & 16,path + ' needs alpha');
+      assert.equal(file.readUIntLE(24,3)+1,width,path);
+      assert.equal(file.readUIntLE(27,3)+1,height,path);
+      const hash = createHash('sha256').update(file).digest('hex');
+      assert.ok(!distinct.has(hash),path);
+      distinct.add(hash);
     }
   }
 });

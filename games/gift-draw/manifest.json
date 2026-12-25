@@ -1,0 +1,33 @@
+{
+  "id": "gift-draw",
+  "name": "聖誕禮物抽獎",
+  "shortName": "禮物抽獎",
+  "description": "每人拎一個號碼。主持人逐個抽出幸運號碼，睇住 TV 領取聖誕禮物！",
+  "players": {
+    "min": 1,
+    "max": 1000,
+    "best": "10–100"
+  },
+  "durationMin": 10,
+  "waitingScreen": null,
+  "order": 60,
+  "store": "game-gift-draw",
+  "icon": "gift",
+  "joinModes": [
+    "none"
+  ],
+  "api": "gift-draw",
+  "phoneNotice": "請準備好你嘅號碼，睇住 TV 等開獎！",
+  "entry": {
+    "tv": "tv/",
+    "phone": "../../characters/",
+    "admin": "admin/"
+  },
+  "title": "title.html",
+  "entryLabels": {
+    "none": "免手機"
+  },
+  "entryHints": {
+    "none": "主持人設定號碼範圍，逐個抽出不重複的號碼。參加者按 TV 顯示的號碼領獎。"
+  }
+}

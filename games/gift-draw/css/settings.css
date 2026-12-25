@@ -1,0 +1,25 @@
+.gift-settings {
+  display: grid; gap: 13px; margin: 12px 0 0; text-align: left;
+  font: 500 16px/1.55 var(--party-font, var(--gn-font, system-ui, sans-serif));
+  color: var(--forest, var(--ink, #19372b));
+}
+.gift-settings, .gift-settings * { box-sizing: border-box; }
+.gift-settings fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.gift-settings legend { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.gift-bounds { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.gift-settings label { display: grid; gap: 4px; font-weight: 700; min-width: 0; }
+.gift-settings input {
+  width: 100%; min-width: 0; padding: 10px 12px; min-height: 45px; border-radius: var(--host-control,10px);
+  font: inherit; line-height: 1.4; font-weight: 500; font-size: 16px; color: #16251f;
+  border: 1.5px solid var(--line, #c3cabc); background: #fff;
+}
+.gift-settings input:disabled { opacity: .8; }
+.gift-settings small { display: block; margin: 5px 0 0; font-size: 14px; }
+.gift-settings small + label { margin-top: 14px; }
+.gift-settings [role=status] { margin: 0; font-size: 15px; font-weight: 700; }
+.gift-settings .gift-error { color: var(--gn-danger, #a52338); }
+.gift-settings button[type=submit] {
+  font: inherit; font-weight: 700; font-size: 17px; min-height: 48px; border-radius: var(--host-control,12px); padding: 8px;
+  background: var(--accent, var(--gn-accent, #12604b)); color: var(--gn-accent-ink, white); border: 0; cursor: pointer;
+}
+.gift-settings button:disabled { cursor: default; opacity: .55; }

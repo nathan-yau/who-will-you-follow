@@ -1,0 +1,26 @@
+/* Keep all overrides inside the local projection surface. */
+#party[data-look="aurora"] {
+  --paper:#f2f8ff;--forest:#192452;--gold:#a6ffe5;
+  --gn-ink:#182850;--gn-link:#164c77;--gn-card:#f2f8ff;--gn-card2:#dbe9ff;
+  --gn-accent:#4554a7;--gn-accent-ink:#fff;
+}
+#party[data-look="aurora"] .ps-heading {text-shadow:0 3px 16px #050d34}
+#party[data-look="aurora"] .ps-card {border:1px solid #fff;box-shadow:0 15px 30px #060f465e}
+#party[data-look="aurora"] .ps-card:after{border-color:#96bee6}
+#party[data-look="aurora"] .ps-card>span:last-child{color:#42447c}
+#party[data-look="aurora"] .ps-sides i {background:#2c6389}
+#party[data-look="aurora"] .ps-sides i+i {background:#993153}
+#party[data-look="aurora"] .ps-tools button {background:#171844ae;border-color:#bfdbec91}
+#party[data-look="aurora"] .ps-panel :is(button,select),#party[data-look="aurora"] .ps-tools button:hover {background:#374182;color:white}
+#party[data-look="aurora"] .ps-tools .ps-primary,#party[data-look="aurora"] #backup{background:var(--gold);color:var(--forest)}
+#party[data-look="aurora"] #partyStatus {color:var(--paper);text-shadow:0 2px 5px #10123d}
+#party[data-look="aurora"] :is(.mj-bar,.mem-tools,#bar) {background:#101739ed}
+#party[data-look="aurora"] .mj-stage {--mj-left:#185e75;--mj-right:#a53059;--mj-gilt:#ffe5a7}
+#party[data-look="aurora"] :is(.mj-board,.mem-stage) {background:linear-gradient(#080f3990,#111942c7),url("img/tv.svg") center/cover}
+#party[data-look="aurora"] .mem-board {--m-gold:#aafae4;background:transparent}
+#party[data-look="aurora"] .mem-score>div:not(.is-best){background:#131a42dc}
+#party[data-look="aurora"] :is(.mj-ornaments,.mem-cord){display:none}
+@media (max-width:720px){
+  #party[data-look="aurora"] #evergreen {display:none}
+  #party[data-look="aurora"] .ps-menu {background:linear-gradient(#0b123f6e,#0b123fc9),url("img/phone.svg") center/cover}
+}

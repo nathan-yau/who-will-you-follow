@@ -116,6 +116,8 @@
       apply(parts.length === 2 && info && info.versions && info.versions.includes(parts[1]) ? spec : r.default);
     }).catch(function () { if (!wanted) setTimeout(boot, 4000); });
   }
+  // A downloaded projector bundle has its own local styles and no HTTP server.
+  if (location.protocol === 'file:' && document.currentScript.hasAttribute('data-offline-pack')) return;
   boot();
   // The local photo tool also works without a event API.
   if (el.dataset.gnRole === 'app') window.addEventListener('storage', function (e) {

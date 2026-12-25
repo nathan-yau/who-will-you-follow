@@ -228,7 +228,7 @@
     c.translate(opts.x,opts.y);
     const scale=opts.size/72;
     c.scale(opts.facing<0?-scale:scale,scale);
-    if(front&&id===11&&/\/icons\/(?:seaside|meadow|pixel)\/(?:39|58)\.webp/.test(src)){
+    if(front&&id===11&&/\/icons\/(?:seaside|meadow|pixel|christmas)\/(?:39|58)\.webp/.test(src)){
       // Keep the boost emblem on the trailing side of legless animals.
       c.translate(-24,-6);c.rotate(.4);
     }

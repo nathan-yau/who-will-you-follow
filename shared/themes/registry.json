@@ -24,6 +24,38 @@
         "v1"
       ],
       "iconStyle": "pixel"
+    },
+    "christmas": {
+      "label": "聖誕同樂 Christmas",
+      "scheme": "light",
+      "versions": [
+        "v1"
+      ],
+      "iconStyle": "christmas"
+    },
+    "cute-christmas": {
+      "label": "可愛聖誕 Cute Christmas",
+      "scheme": "light",
+      "versions": [
+        "v1"
+      ],
+      "iconStyle": "christmas"
+    },
+    "aurora": {
+      "label": "極光聖誕 Aurora",
+      "scheme": "light",
+      "versions": [
+        "v1"
+      ],
+      "iconStyle": "christmas"
+    },
+    "watercolor": {
+      "label": "水彩聖誕 Watercolor",
+      "scheme": "light",
+      "versions": [
+        "v1"
+      ],
+      "iconStyle": "christmas"
     }
   },
   "requiredAssets": [

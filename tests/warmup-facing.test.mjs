@@ -46,7 +46,7 @@ function canvas() {
   return { ctx, draws, stack };
 }
 
-for (const style of ['meadow', 'pixel', 'seaside']) {
+for (const style of ['meadow', 'pixel', 'seaside', 'christmas']) {
   for (const adventure of [false, true]) {
     const names = adventure ? Object.keys(extra) : base;
     test(style + ' mirrors every frame of ' + names.length + (adventure ? ' adventure' : ' base') + ' actions in place', async () => {

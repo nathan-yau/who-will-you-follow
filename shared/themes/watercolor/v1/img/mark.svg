@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="scarlet" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#ffb190"/><stop offset="33%" stop-color="#ef8265"/><stop offset="66%" stop-color="#d85040"/><stop offset="100%" stop-color="#ac3931"/></linearGradient>
+<linearGradient id="honey" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#fff2aa"/><stop offset="33%" stop-color="#f7ca5d"/><stop offset="66%" stop-color="#e8a938"/><stop offset="100%" stop-color="#ca7925"/></linearGradient>
+</defs>
+<g transform="translate(16 20) rotate(-7) scale(0.87 0.87)"><path d="M-14-8L12-9L13 12L-13 13Z" fill="url(#scarlet)" stroke="#673f31" stroke-width="1.25"/><path d="M-15-8L-15-13L14-14L14-8Z" fill="url(#scarlet)" stroke="#673f31" stroke-width="1.1"/><path d="M-3-14L2-14L3 13L-2 13Z" fill="url(#honey)" stroke="#673f31" stroke-width="0.65"/><path d="M0-14C-24-19-6-29 0-14C17-33 15-13 0-14" fill="none" stroke="#673f31" stroke-width="3.5"/><path d="M0-14C-24-19-6-29 0-14C17-33 15-13 0-14" fill="none" stroke="url(#honey)" stroke-width="2.2"/><path d="M-10-5L-10 8" fill="none" stroke="#fff7e7" stroke-width="0.8"/><g transform="translate(8 3) rotate(0) scale(2.8 2.8)"><path d="M0-1Q.14-.16.8 0Q.14.12 0 1Q-.09.2-.8 0Q-.07-.09 0-1Z" fill="#fffcf4"/></g>
+</g>
+
+</svg>

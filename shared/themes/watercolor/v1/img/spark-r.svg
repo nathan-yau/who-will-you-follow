@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="42" height="66" viewBox="0 0 42 66" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="scarlet" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#ffb190"/><stop offset="33%" stop-color="#ef8265"/><stop offset="66%" stop-color="#d85040"/><stop offset="100%" stop-color="#ac3931"/></linearGradient>
+<linearGradient id="honey" x1="0%" y1="0%" x2="77%" y2="100%"><stop offset="0%" stop-color="#fff2aa"/><stop offset="33%" stop-color="#f7ca5d"/><stop offset="66%" stop-color="#e8a938"/><stop offset="100%" stop-color="#ca7925"/></linearGradient>
+</defs>
+<g transform="translate(22 22) rotate(0) scale(19 19)"><path d="M0-1Q.14-.16.8 0Q.14.12 0 1Q-.09.2-.8 0Q-.07-.09 0-1Z" fill="#56a799"/></g>
+<g transform="translate(10 45) rotate(14) scale(0.8 0.8)"><path d="M-.5-10Q1-10 3-4L10-3Q11-2 5 2L6 9Q5 10 0 6L-6 9Q-7 9-6 2L-10-2Q-10-3-3-4Z" fill="url(#honey)" stroke="#c9862a" stroke-width="1.4"/><path d="M-4 0L-1-1L0-4" fill="none" stroke="#fff7e7" stroke-width="1.4"/></g>
+<g transform="translate(34 55) rotate(0) scale(7 7)"><path d="M0-1Q.14-.16.8 0Q.14.12 0 1Q-.09.2-.8 0Q-.07-.09 0-1Z" fill="#e7ac37"/></g>
+<ellipse cx="38" cy="41" rx="3" ry="3" fill="url(#scarlet)" stroke="#ad4934" stroke-width="0.38"/><ellipse cx="37.04" cy="39.71" rx="0.8400000000000001" ry="0.5700000000000001" fill="#ffdebf"/>
+</svg>

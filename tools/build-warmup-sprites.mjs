@@ -1,4 +1,4 @@
-// Rebuild original game sprites: node tools/build-warmup-sprites.mjs [--adventure] [two-digit ID ...]
+// Rebuild original game sprites: node tools/build-warmup-sprites.mjs [--adventure] [--style=christmas] [--costumes] [two-digit ID ...]
 // Requires Playwright and a local Chromium browser. No network requests.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -13,7 +13,7 @@ try {
   await page.route('**/*', route => {
     const path = new URL(route.request().url()).pathname;
     if (path==='/icons/') return route.fulfill({contentType:'text/html',body:'<!doctype html>'});
-    if (!/^\/(?:character_\d\d\/(?:stale|running|hit)[12]|icons\/(?:meadow|seaside|pixel)\/\d\d)\.webp$/.test(path))
+    if (!/^\/(?:character_\d\d\/(?:stale|running|hit)[12]|icons\/(?:meadow|seaside|pixel|christmas)\/\d\d)\.webp$/.test(path))
       return route.abort();
     return route.fulfill({path:resolve('shared/characters'+path)});
   });
@@ -22,12 +22,37 @@ try {
   await page.addScriptTag({path:resolve('tools/warmup-rig.js')});
   for (const file of ['rig-meadow','rig-seaside','rig-pixel','poses'])
     await page.addScriptTag({path:resolve('shared/components/bubble-battle/' + file + '.js')});
+  if (process.argv.includes('--costumes')) {
+    // Export the paired icon and landmark tables. No costume rendering is
+    // done on players' phones, even while the character style is changing.
+    const dir = resolve('shared/characters/icons/christmas');
+    await mkdir(dir, {recursive:true});
+    await page.addScriptTag({path:resolve('tools/christmas-costume.js')});
+    const anchors=[null];
+    for (const {id} of catalog.icons) {
+      const {base64,points}=await page.evaluate(async id=>{
+        const image=new Image();
+        image.src=+id<=20?'../character_'+id+'/stale1.webp':'meadow/'+id+'.webp';
+        await image.decode();
+        const {icon,landmarks}=window.buildChristmasCostume(+id,image);
+        return {base64:icon.toDataURL('image/webp',.96).split(',')[1],points:landmarks};
+      },id);
+      await writeFile(resolve(dir,id+'.webp'),Buffer.from(base64,'base64'));
+      anchors.push(points);
+    }
+    await writeFile(resolve('tools/rig-christmas.js'),
+      '// Generated from the meadow rig by build-warmup-sprites.mjs --costumes.\nwindow.GNRigChristmas = [\n  '+
+      anchors.map(a=>JSON.stringify(a)).join(',\n  ')+'\n];\n');
+  }
+  await page.addScriptTag({path:resolve('tools/rig-christmas.js')});
+  const filter = process.argv.find(s=>s.startsWith('--style='))?.slice(8);
+  if (filter && !Object.hasOwn(catalog.styles,filter)) throw Error('Unknown character style');
   const adventure = process.argv.includes('--adventure');
   if (adventure) await page.addScriptTag({path:resolve('tools/adventure-poses.js')});
-  const only = process.argv.slice(2).filter(s => s!=='--adventure');
+  const only = process.argv.slice(2).filter(s => s!=='--adventure' && s!=='--costumes' && !s.startsWith('--style='));
   const icons = catalog.icons.filter(icon => !only.length || only.includes(icon.id));
   if (!icons.length || only.some(id => !icons.some(icon=>icon.id === id))) throw Error('Expected IDs 01 through 60.');
-  for (const style of Object.keys(catalog.styles)) {
+  for (const style of filter ? [filter] : Object.keys(catalog.styles)) {
     const dir = resolve('shared/characters', adventure?'adventure-v1':'motion-v2', style);
     await mkdir(dir, {recursive:true});
     let bytes = 0;

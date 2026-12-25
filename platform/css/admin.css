@@ -65,7 +65,7 @@ main { max-width: 900px; margin: 0 auto; padding: 8px max(8px, env(safe-area-ins
 .icon-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
 .icon-head h3, .icon-picker__head h3 { font-size: 15px; margin: 0; }
 .icon-head small { color: var(--green-d); font-weight: 700; }
-#iconStyles { margin-top: 8px; display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#iconStyles { margin-top: 8px; display: grid; gap: 8px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #iconStyles button, #iconGrid button {
   position: relative; display: grid; align-content: center; justify-items: center; min-width: 0;
   border: 2px solid var(--line); background: #fff; border-radius: var(--avatar-radius);
@@ -111,6 +111,11 @@ main { max-width: 900px; margin: 0 auto; padding: 8px max(8px, env(safe-area-ins
 #secChars button:disabled { cursor: default; }
 @media (max-width: 640px) {
   #iconStyles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #secChars #iconStyles button[data-style="auto"] {
+    grid-column: 1 / -1; grid-template-columns: 82px auto; align-items: center;
+    justify-content: center; padding-block: 8px;
+  }
+  #iconStyles [data-style="auto"] .icon-sample { height: 38px; }
   #secChars .addc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #addBtn { grid-column: 1 / -1; min-height: 44px; }
   .addc .input { padding: 0 7px; }

@@ -1,0 +1,26 @@
+.tl-library {box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:30px;border:1px solid #dad0b8;
+  width:min(470px,94vw);max-height:92dvh;color:#20392e;background:#fffaf0;border-radius:22px;text-align:left;
+  box-shadow:0 20px 80px #031a16a1;font:500 16px/1.6 var(--gn-font,system-ui),sans-serif}
+.tl-library::backdrop {background:#041612b8;backdrop-filter:blur(6px)}
+.tl-library h2 {color:#183c34;font-size:27px;font-weight:700;line-height:1.3;margin:6px 0 14px}
+.tl-library .tl-kicker {font:bold 11px/1.6 system-ui;letter-spacing:2px;color:#995437}
+.tl-library p {margin:8px 0 14px;font-size:15px;line-height:1.65;color:#42564d}
+.tl-library label {display:flex;gap:7px;align-items:center;font-weight:700;color:#173b31}
+.tl-library label input {accent-color:#2b634b;width:19px;height:19px}
+.tl-library .tl-note,.tl-album-footer {font-size:13px}
+.tl-library .tl-picks {margin:20px 0;display:flex;gap:9px;flex-wrap:wrap}
+.tl-library button {border:0;font:inherit;cursor:pointer;background:transparent;color:#763339;min-height:42px;}
+.tl-library .tl-picks button {flex:1 1 144px;background:#164737;color:white;border-radius:12px;padding:11px 8px;font-weight:700}
+.tl-library .tl-picks button[data-folder] {color:#194235;background:#e1ebdf;}
+.tl-library button.tl-close {position:absolute;top:10px;right:14px;width:44px;font-size:27px}
+.tl-library [role=status]{color:#983933}
+.tl-library [hidden],.tl-library [role=status]:empty {display:none!important}
+.tl-library .tl-album-footer {display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e6deca;padding-top:12px}
+.tl-library.tl-browse{width:min(700px,96vw);padding:20px}
+.tl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tl-grid button{border-radius:9px;background:#eee8d8;color:#113b33;overflow:hidden;padding:0;line-height:1.4}
+.tl-grid button[aria-pressed=true],.tl-grid button:hover{background:#164737;color:white;outline:3px solid #bb8938}
+.tl-grid img{display:block;width:100%;aspect-ratio:1.5;object-fit:cover}
+.tl-browse footer{display:flex;align-items:center;justify-content:space-between;padding-top:10px}
+.tl-browse button:disabled{opacity:.5}
+@media(max-width:530px){.tl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

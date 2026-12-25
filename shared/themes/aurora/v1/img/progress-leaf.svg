@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="velvet" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb7688" stop-opacity="1"/><stop offset="0.5" stop-color="#d84155" stop-opacity="1"/><stop offset="1" stop-color="#ac2148" stop-opacity="1"/></linearGradient>
+</defs>
+<g transform="translate(16 18) rotate(-5) scale(0.96)" ><circle cx="0" cy="0" r="13" fill="url(#velvet)" stroke="#6a275e" stroke-width="1.5"/><g transform="translate(0 0) scale(0.55)" ><g transform="translate(0 0)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g>
+<g transform="translate(0 0) rotate(60)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g>
+<g transform="translate(0 0) rotate(120)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g>
+<g transform="translate(0 0) rotate(180)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g>
+<g transform="translate(0 0) rotate(240)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g>
+<g transform="translate(0 0) rotate(300)" ><path d="M0 1V-16 M-4-13L0-9L4-13" fill="none" stroke="#ffe293" stroke-width="2.2"/></g><circle cx="0" cy="0" r="3.4" fill="#ffe293"/></g>
+<g transform="translate(0 -12) rotate(-4) scale(0.39)" ><path d="M-3 4L-12 19L-5 17L0 23L4 7L12 23L15 17L21 16L11 0" fill="url(#velvet)" stroke="#6a275e" stroke-width="2.4"/><g transform="scale(-1 1)" ><path d="M2-4Q30-23 29-8Q33 15 16 12L2 6Z" fill="url(#velvet)" stroke="#6a275e" stroke-width="2.4"/><path d="M10-1L18-4" fill="none" stroke="#6a275e" stroke-width="2.4"/><path d="M22-10Q28-12 26-6" fill="none" stroke="#ffbcba" stroke-width="2.4"/></g>
+<g transform="scale(1 1)" ><path d="M2-4Q30-23 29-8Q33 15 16 12L2 6Z" fill="url(#velvet)" stroke="#6a275e" stroke-width="2.4"/><path d="M10-1L18-4" fill="none" stroke="#6a275e" stroke-width="2.4"/><path d="M22-10Q28-12 26-6" fill="none" stroke="#ffbcba" stroke-width="2.4"/></g><circle cx="0" cy="0" r="7.6" fill="#d84155" stroke="#6a275e" stroke-width="2.3"/><circle cx="-2" cy="-2" r="2.6" fill="#ff8792"/></g></g>
+</svg>

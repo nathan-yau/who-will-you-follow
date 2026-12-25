@@ -1,0 +1,50 @@
+.host-workspace { max-width: 750px; }
+@media (max-width: 899px) { .host-workspace { margin-inline: auto; } }
+#notice:empty { display: none; }
+#notice { border-radius: 10px; background: var(--cream); color: var(--coral-d); margin: 0 0 12px; padding: 10px; }
+[data-host-page="live"] { display: grid; gap: var(--host-gap); }
+.mj-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 700; }
+#round { color: var(--green-d); font-size: 15px; }
+#position, #tally { color: var(--ink2); font-size: 14px; font-variant-numeric: tabular-nums; }
+#phase, #detail, .mj-choices { overflow-wrap: anywhere; }
+.mj-choices { display: grid; gap: 10px; margin-top: 14px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.mj-choices div {
+  background: color-mix(in srgb, var(--gn-action) 10%, var(--cream)); color: var(--green-d);
+  border-radius: var(--host-control); padding: clamp(10px,3vw,14px); line-height: 1.35;
+}
+.mj-choices div:nth-child(2) { color: var(--coral-d); background: color-mix(in srgb, var(--coral) 10%,var(--cream)); }
+.mj-choices b { font-size: 14px; }
+.mj-choices span { display: block; font-size: clamp(17px,4.8vw,21px); font-weight: 750; margin: 4px 0; }
+.mj-choices small { display: block; font-size: 14px; color: var(--ink2); }
+#tip { color: var(--ink); font-weight: 600; margin: 14px 0 0; line-height: 1.5; }
+#tip[data-phase="countdown"] {
+  font-size: 26px; font-weight: 800; text-align: center; color: var(--green-d);
+  padding: 6px; border-block: 1px solid var(--line); font-variant-numeric: tabular-nums;
+}
+#tip[data-phase="result"], #tip[data-phase="final"] { color: var(--green-d); }
+#actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#actions button {
+  flex: 1 0 44%; padding: 10px 5px; min-height: 46px; border-radius: var(--host-control);
+  border: 1px solid var(--line); font-size: 16px; font-weight: 700; background: var(--gn-card2);
+}
+#actions :is([data-code="next"], [data-code="countdown"]) {
+  flex-basis: 100%; order: -1; min-height: 52px; color: var(--gn-accent-ink); background: var(--gn-accent); border: 0;
+}
+#actions :is([data-code="A"],[data-code="B"],[data-code="T"]) { flex-basis: 25%; order: -1; min-height: 52px; }
+#actions [data-code="A"] { background: var(--gn-action); color: white; border-color: transparent; }
+#actions [data-code="B"] { background: var(--gn-danger); color: white; border-color: transparent; }
+#actions [data-code="reset"] { min-height: 42px; padding: 6px; border: 0; background: transparent; color: var(--ink2); font-size: 14px; }
+#tip[data-phase="final"] + #actions [data-code="reset"] { background: var(--gn-accent); color: var(--gn-accent-ink); font-size: 16px; }
+#actions button:hover { filter: brightness(.95); }
+#tally { float: right; }
+#history { padding: 0; display: grid; gap: 6px; list-style: none; grid-template-columns: repeat(auto-fill,minmax(60px,1fr)); margin-bottom: 0; }
+#history li { display: grid; gap: 3px; border-radius: var(--host-control); text-align: center; background: var(--gn-card2); padding: 8px 0; }
+#history li small { color: var(--ink2); font-size: 13px; }
+#history li[data-winner="A"] { color: var(--green-d); }
+#history li[data-winner="B"] { color: var(--coral-d); }
+#app summary { font-weight: 700; cursor: pointer; }
+#app details p, #changed { font-size: 14px; line-height: 1.7; margin: 12px 0 0; color: var(--ink2); }
+@media (max-width: 360px) {
+  #actions button { font-size: 14px; }
+  .mj-choices small { font-size: 13px; }
+}

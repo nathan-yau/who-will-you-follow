@@ -174,7 +174,7 @@
   }
 
   function models(id,style,images){
-    const anchors = {meadow:window.GNRigMeadow, seaside:window.GNRigSeaside, pixel:window.GNRigPixel}[style][id];
+    const anchors = {meadow:window.GNRigMeadow, seaside:window.GNRigSeaside, pixel:window.GNRigPixel, christmas:window.GNRigChristmas}[style][id];
     if (anchors.length!==13 || !anchors.every(Number.isFinite)) throw Error('Missing landmarks '+style+'/'+id);
     return images.map((image,index)=>GNCharacterRig.model(image,anchors,style,id,index));
   }

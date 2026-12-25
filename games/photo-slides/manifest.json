@@ -1,0 +1,13 @@
+{
+  "id": "photo-slides",
+  "name": "相片輪播 · Christmas Together",
+  "shortName": "相片輪播",
+  "kind": "app",
+  "order": 110,
+  "description": "本機相簿、全螢幕晚餐輪播及三個免手機遊戲。所有相片只在這部裝置讀取。",
+  "usesPhones": false,
+  "needsServer": false,
+  "entry": {
+    "app": "index.html"
+  }
+}

@@ -30,9 +30,10 @@ window.HostSettings = {
       $('nightApply').disabled = saving || !changed;
       $('nightApply').textContent = saving ? '套用中…' : '套用設定';
       var previous = night.modes[selected.id];
+      var hint = selected.entryHints?.[mode] || HostJoin.hint(mode);
       $('nightHint').textContent = HostJoin.clears(previous, mode)
-        ? '更改後會清空原有隊伍登記，保留個人角色。' + HostJoin.hint(mode)
-        : HostJoin.hint(mode);
+        ? '更改後會清空原有隊伍登記，保留個人角色。' + hint
+        : hint;
     }
     function selectGame(g) {
       selected = g;
@@ -44,7 +45,7 @@ window.HostSettings = {
         options.add(new Option('靜態等候（不玩小遊戲）', 'none'));
         options.value = night.warmups?.[g.id] || g.waitingScreen;
       }
-      entry.reset(g.joinModes, night.modes[g.id]);
+      entry.reset(g.joinModes, night.modes[g.id], g);
       $('games').querySelectorAll('[data-game]').forEach(function (b) {
         b.setAttribute('aria-pressed', String(b.dataset.game === g.id));
         b.closest('.game').classList.toggle('is-on', b.dataset.game === g.id);

@@ -1,0 +1,40 @@
+{
+  "id": "memory",
+  "name": "小組回憶大考驗",
+  "shortName": "回憶大考驗",
+  "description": "由相片線索猜出小組故事，揭曉完整相片。可以現場舉牌、由隊長提交或全隊各自投票。",
+  "players": {
+    "min": 2,
+    "max": 60,
+    "best": "6–30"
+  },
+  "durationMin": 15,
+  "waitingScreen": null,
+  "order": 50,
+  "store": "game-memory",
+  "icon": "photo",
+  "joinModes": [
+    "none",
+    "captain",
+    "team"
+  ],
+  "api": "memory",
+  "teamPhone": true,
+  "phoneNotice": "請看 TV，跟隊友一起猜！",
+  "entry": {
+    "tv": "tv/",
+    "phone": "phone/",
+    "admin": "admin/"
+  },
+  "title": "title.html",
+  "entryLabels": {
+    "none": "免手機",
+    "captain": "隊長代表",
+    "team": "每人一手機"
+  },
+  "entryHints": {
+    "none": "各隊現場舉牌，主持人揭曉後為答對的隊伍加分。",
+    "captain": "每隊由一位隊長選隊，用手機代表全隊作答。",
+    "team": "每人先選角色，再選隊伍。隊內最多票的答案代表全隊，平票不計分。"
+  }
+}

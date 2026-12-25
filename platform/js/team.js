@@ -15,6 +15,13 @@
     document.documentElement.classList.add('team-login');
     $('Page').hidden = false;
     $('Captain').hidden = !captain;
+    const play = $('Play');
+    if (manifest.teamPhone === true) {
+      play.hidden = false;
+      play.addEventListener('click', function () {
+        if (member && !busy) location.assign(GameCatalog.destination(manifest, 'phone'));
+      });
+    }
     $('Mode').textContent = captain ? '隊長代表' : '每人入隊';
     $('Edit').textContent = captain ? '轉隊或改名' : '轉換隊伍';
     document.title = '隊伍登記 · ' + manifest.name;
@@ -97,7 +104,7 @@
       if (!captain) $('Mode').textContent = joined || editing ? '每人入隊' : '第 2 步 / 共 2 步';
       $('Title').textContent = joined ? '已加入隊伍' : editing && captain ? '更改登記' : '選擇隊伍';
       if (joined) {
-        $('Hint').textContent = '請留意 TV，等候主持人開始遊戲。';
+        $('Hint').textContent = manifest.teamPhone ? '請看 TV 題目，按「前往作答」用手機回答。' : '請留意 TV，等候主持人開始遊戲。';
         $('Flag').textContent = String(current.index + 1);
         $('Joined').textContent = current.name;
         $('Self').textContent = captain ? '隊長代表 · ' + member.name : '全隊 ' + current.count + ' 人';
@@ -105,6 +112,7 @@
         $('Hint').textContent = !available ? '目前沒有空位，請聯絡主持人。' :
           captain ? '每隊只需一部手機，由隊長代表加入。' : '選擇所屬隊伍，以角色名稱加入。';
       }
+      play.disabled = busy || !joined;
       name.disabled = busy || !captain;
       $('Choices').disabled = $('Change').disabled = $('Cancel').disabled = $('Edit').disabled = $('Leave').disabled = busy;
       submit.textContent = busy ? '儲存中…' : editing ? '儲存更改' : captain ? '代表隊伍加入' : '加入隊伍';

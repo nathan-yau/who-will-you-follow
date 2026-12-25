@@ -33,11 +33,46 @@
       ],
       "waitingScreen": null,
       "icon": "tv"
+    },
+    {
+      "id": "majority",
+      "api": "majority",
+      "store": "game-majority",
+      "joinModes": [
+        "none"
+      ],
+      "waitingScreen": null,
+      "icon": "users"
+    },
+    {
+      "id": "memory",
+      "api": "memory",
+      "store": "game-memory",
+      "joinModes": [
+        "none",
+        "captain",
+        "team"
+      ],
+      "waitingScreen": null,
+      "icon": "photo"
+    },
+    {
+      "id": "gift-draw",
+      "api": "gift-draw",
+      "store": "game-gift-draw",
+      "joinModes": [
+        "none"
+      ],
+      "waitingScreen": null,
+      "icon": "gift"
     }
   ],
   "apps": [
     {
       "id": "photo-pick"
+    },
+    {
+      "id": "photo-slides"
     }
   ],
   "warmupCatalog": {

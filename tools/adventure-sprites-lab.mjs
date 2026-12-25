@@ -28,7 +28,7 @@ try {
   }
   // Worn items have no individual WebP files. Exercise both actual canvas
   // layers and ensure each style works even with motion or effects reduced.
-  const equipment=await page.evaluate(()=>{
+  const equipment=await page.evaluate(styles=>{
     const {power}=window.GNAdventureReactions;
     const tile=document.createElement('canvas');
     tile.width=tile.height=120;
@@ -52,7 +52,7 @@ try {
       return hash;
     }
     let tested=0;
-    for(const style of ['meadow','seaside','pixel']){
+    for(const style of styles){
       const seen=new Set();
       for(let id=6;id<=13;id++){
         const first=render(style,id,0,false,false,1);
@@ -65,11 +65,11 @@ try {
       }
     }
     return tested;
-  });
+  },Object.keys(catalog.styles));
   const results=new Set();
   const problems=[];
   let minDelta=Infinity, minArea=Infinity;
-  for(const style of ['meadow','seaside','pixel']){
+  for(const style of Object.keys(catalog.styles)){
     for(const {id} of catalog.icons){
       const file=style+'/'+id+'.webp';
       const sheet=await readFile(resolve('shared/characters/adventure-v1',file));
@@ -125,7 +125,7 @@ try {
     }
   }
   console.log({atlases:results.size,clips:results.size*actions.length,frames:results.size*total,equipment,minDelta,minArea});
-  assert.equal(results.size,180);
+  assert.equal(results.size,Object.keys(catalog.styles).length*catalog.icons.length);
   assert.equal(problems.length,0,problems.slice(0,20).join('\n'));
 } finally {
   await browser.close();

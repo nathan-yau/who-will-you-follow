@@ -1,0 +1,129 @@
+/* The projector can override its look without changing the group's TV. */
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) {
+  --wc-red:#af3929;--wc-teal:#205f56;--wc-ink:#4b3025;--wc-sheet:#fffcf4;--wc-ocher:#c29250;
+  --wc-script:"Kaiti TC","DFKai-SB","KaiTi","STKaiti",var(--party-font,system-ui);
+}
+#party[data-look="watercolor"]{
+  --forest:var(--wc-ink);--gold:var(--wc-red);--paper:var(--wc-sheet);
+  --gn-font:var(--party-font);--gn-ink:var(--wc-ink);--gn-card:var(--wc-sheet);
+  --gn-accent:var(--wc-teal);--gn-accent-ink:white;
+}
+#party[data-look="watercolor"] .ps-menu{color:var(--wc-ink);background:#fff4e3}
+#party[data-look="watercolor"] .ps-content{width:min(72vw,130vh,1250px)}
+#party[data-look="watercolor"] .ps-heading h1{
+  position:relative;width:80%;height:min(12.5vw,22.4vh,213px);
+  margin:.4vh auto 1vh;background:url("img/lettering.webp") center / 100% auto no-repeat;
+  line-height:0;font-size:0;letter-spacing:0;color:transparent
+}
+#party[data-look="watercolor"] .ps-eyebrow,
+#party[data-look="watercolor"] .ps-tag{color:var(--wc-teal);text-shadow:0 1px 2px #fff}
+#party[data-look="watercolor"] .ps-cards{margin:3.4vh 0;gap:min(1.06vw,20px)}
+#party[data-look="watercolor"] .ps-card{
+  border-radius:10px 20px 12px 18px / 15px 11px 18px 9px;
+  background:linear-gradient(118deg,#fffef9fa,#fffaedf7);border:1px solid #be8c4f;
+  box-shadow:0 5px 12px #6f441822,0 2px #93502042
+}
+#party[data-look="watercolor"] .ps-card::after{border:1px dashed #d9b68a}
+#party[data-look="watercolor"] .ps-card strong{font-size:clamp(14px,1.76vw,30px);color:var(--wc-red)}
+#party[data-look="watercolor"] .ps-card>span:last-child{color:var(--wc-teal)}
+#party[data-look="watercolor"] .ps-menu .ps-tools button{
+  color:var(--wc-ink);border:1px solid var(--wc-ocher);background:var(--wc-sheet);
+  box-shadow:0 3px 6px #77512029
+}
+#party[data-look="watercolor"] .ps-menu .ps-tools button:hover{background:#ffefd1}
+#party[data-look="watercolor"] .ps-menu .ps-tools #album{background:var(--wc-red);color:#fff;border-color:var(--wc-red)}
+#party[data-look="watercolor"] .ps-menu .ps-tools #album:hover{background:#972d20!important}
+#party[data-look="watercolor"] :is(#partyStatus,#onlineHost){
+  color:var(--wc-teal);background:#fff9edcc;border-radius:22px;
+  width:fit-content;margin:10px auto 0;padding:5px 14px
+}
+#party[data-look="watercolor"] #bar{background:#194f46ee}
+#party[data-look="watercolor"] #bar kbd{color:#ffe8b6}
+#party[data-look="watercolor"] .ps-panel{--accent:#a93423;--muted:#654739;--tint:#be482108;--rule:#a8734b5e}
+#party[data-look="watercolor"] .ps-sides i{background:var(--wc-teal)}
+#party[data-look="watercolor"] .ps-sides i+i{background:var(--wc-red)}
+#party[data-look="watercolor"] :is(.ps-photos,.ps-recall) canvas{visibility:hidden}
+#party[data-look="watercolor"] :is(.ps-photos,.ps-recall)::before,
+#party[data-look="watercolor"] .ps-photos::after{
+  content:"";position:absolute;left:17%;top:10%;width:46%;height:65%;transform:rotate(-12deg);
+  background:#fbf8eb url("img/forest.webp") left bottom / 300% auto;border:.25em solid #fff;
+  border-bottom-width:.57em;box-shadow:0 2px 6px #573b296b
+}
+#party[data-look="watercolor"] .ps-photos::after{transform:rotate(10deg);left:39%;background-image:url("img/tv.webp");background-position:96% 78%;background-size:400% auto}
+#party[data-look="watercolor"] .ps-recall::before{background-image:url("img/santa.webp");background-position:0 79%;background-size:325% auto;width:54%}
+#party[data-look="watercolor"] .ps-recall::after{
+  content:"?";position:absolute;left:54%;top:20%;height:63%;aspect-ratio:1;
+  background:var(--wc-red);color:white;border:2px solid #efc377;border-radius:50%;
+  font:italic bold clamp(26px,min(3.3vw,5.4vh),52px)/1 Georgia,serif;display:grid;place-items:center
+}
+
+/* Keep the four choices above the reindeer, reserving the snowy foreground. */
+@media(min-width:870px) and (min-height:528px) and (min-aspect-ratio:4/3){
+  #party[data-look="watercolor"] .ps-menu{padding:9.9vh 0 0;align-items:start}
+  #party[data-look="watercolor"] .ps-content{width:min(67vw,119vh,1432px);margin:0 auto}
+  #party[data-look="watercolor"] .ps-heading h1{width:77%;height:min(10.9vw,19.4vh,232px)}
+  #party[data-look="watercolor"] .ps-cards{margin:2vh auto 4.6vh}
+  #party[data-look="watercolor"] .ps-card{padding:6% 3% 8%}
+  #party[data-look="watercolor"] .ps-art{width:74%;margin-bottom:0}
+  #party[data-look="watercolor"] .ps-card strong{margin-top:2%;font-size:clamp(14px,min(1.71vw,3.05vh),30px)}
+  #party[data-look="watercolor"] .ps-tools button{padding-inline:clamp(8px,7vw - 56px,20px)}
+  #party[data-look="watercolor"] .ps-sides i{font-size:min(3.2vw,5.8vh,54px)}
+}
+@media(max-width:710px) and (orientation:portrait){
+  #party[data-look="watercolor"] #evergreen{display:none}
+  #party[data-look="watercolor"] .ps-menu{background:url("img/phone.webp") center / 100% 100%}
+  #party[data-look="watercolor"] .ps-content{width:min(99%,450px)}
+  #party[data-look="watercolor"] .ps-heading h1{height:21.5vw;width:94%}
+  #party[data-look="watercolor"] .ps-cards{gap:10px;margin:2.4vh 0}
+  #party[data-look="watercolor"] .ps-card{min-height:80px}
+  #party[data-look="watercolor"] .ps-card strong{font-size:clamp(16px,5vw,21px)}
+  #party[data-look="watercolor"] .ps-tag{letter-spacing:.04em}
+}
+@media(max-height:510px) and (orientation:landscape){
+  #party[data-look="watercolor"] .ps-content{width:min(90vw,158vh)}
+  #party[data-look="watercolor"] .ps-heading h1{width:65%;height:19vh}
+  #party[data-look="watercolor"] .ps-card{padding:5% 3% 7%}
+}
+
+/* Shared by group TV and the offline projector. */
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-stage {
+  --mj-title:var(--wc-ink);--mj-gilt:#a63725;--mj-left:var(--wc-teal);--mj-right:var(--wc-red);
+  background:#f5e5cf
+}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-board{
+  background:url("img/forest.webp") center / cover no-repeat
+}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mj-ornaments,.mem-cord){display:none}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-frame{border:0;padding-top:3.1%}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-eyebrow{background:#fff8ebdd;padding:0 1.4em;border-radius:1em}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-ask h1{color:var(--wc-red);font-family:var(--wc-script)}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-sides{width:88%}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mj-panel,.mj-badge){--mj-gilt:#f7cb83;box-shadow:0 .4cqw .5cqw #57331c40;border-radius:1.35cqw}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is([data-result="A"] .mj-B,[data-result="B"] .mj-A){background:#796e67;opacity:1;filter:none}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mj-rule{background:#fffaf2e6;border-radius:1.4cqw;padding:1.25cqw 2cqw;max-width:78%}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mem-screen .mem-stage{background:url("img/santa.webp") center / cover;color:var(--wc-ink)}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mem-board{--m-gold:var(--wc-teal);--m-ink:var(--wc-ink);--m-hot:var(--wc-red);--m-ivory:var(--wc-sheet)}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mem-board:before{border-color:transparent;outline:none}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mem-stage:not(.mem-lobby) .mem-board{background:#fff9eeee}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .mem-welcome h1{color:var(--wc-red);font-family:var(--wc-script);text-shadow:0 1px #fff}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mem-instructions,.mem-answer){background:#fffbf2ec;padding:1.4cqw 2cqw;border-radius:1.7cqw;border:1px solid #e8c89d}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mem-choice,.mem-score>div){background:var(--wc-sheet);box-shadow:0 .3cqw #87482b25;border:.18cqw solid #e0aa75}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mem-answer strong,.mem-medal,.mem-score .is-best){background:var(--wc-red);color:var(--wc-sheet)}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.mem-tools,.mj-bar){background:#224e46f7}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.gd-live,.gd-local) {
+  --gd-ink:var(--wc-ink);--gd-trim:var(--wc-teal);--gd-card:#fffaf0;--gd-accent:var(--wc-red);
+  --gd-edge:#bf8945;--gd-dark:var(--wc-teal);--gd-bar:#22544b;--gd-glow:transparent
+}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-live{background:url("img/tv.webp") center / cover}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-heading h1{font-family:var(--wc-script);color:var(--wc-red)}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-heading div{background:#fff7ebc9;border-radius:1em;padding:0 1.3em}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-info{background:#fffaefdb;border-radius:1.6cqw;padding:1.2cqh 2cqw}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-present{visibility:hidden}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) :is(.gd-box,.ps-present)::before{
+  content:"";position:absolute;inset:1%;background:url("img/gift.webp") center / contain no-repeat
+}
+:is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-ticket{background:#fffdf1f5;border-radius:2.2cqw 1.3cqw 2cqw 1.6cqw}
+@media(prefers-reduced-motion:no-preference){
+  :is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-rolling .gd-box::before{animation:gd-parcel-shake 1.75s ease-in-out}
+  :is(html[data-theme="watercolor"][data-gn-role="tv"],#party[data-look="watercolor"]) .gd-won .gd-box::before{animation:gd-reveal .52s ease-out}
+}
